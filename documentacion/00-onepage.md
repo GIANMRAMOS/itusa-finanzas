@@ -1,6 +1,6 @@
 # OnePage — ITUSA Sistema Financiero
 
-> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06.
+> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D12).
 > Fuente: exploración funcional del prototipo `itusa-sistema-financiero.html` (31 pantallas y paneles, 41 escenarios).
 
 ## Objetivo
@@ -82,6 +82,7 @@ El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario d
 
 1. **Meses abiertos:**
    - No se registra, cambia, anula ni revierte nada en un mes cerrado.
+   - Excepciones, solo para el vínculo (D10 y D11): marcar como facturado un ticket de un mes cerrado y vincular un egreso de un mes cerrado. Montos, fechas, estados y clasificación no cambian.
    - Los meses migrados quedan cerrados hasta septiembre 2026.
 2. **Unicidad:** no se repiten los números de factura, los tickets, los códigos de servicio ni los nombres de cliente (sin distinguir mayúsculas, espacios ni tildes).
 3. **Errores y advertencias:**
@@ -139,6 +140,9 @@ El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario d
 | D7 | Cambio de parámetros | **Se recalculan los meses abiertos.** Los cerrados quedan fijos | HU-06.3 |
 | D8 | Bitácora de maestros | **Sí:** también se registran servicios, contratos, proyectos, técnicos, subcategorías y parámetros | HU-09.2 |
 | D9 | Egresos «NOT approved» de QuickBooks | **Se migran como Pendiente** | HU-10.1, HU-10.2 |
+| D10 | Facturar horas de un mes cerrado | **Se permite.** El ticket pasa a "facturado" y el ingreso cuenta en el mes de la factura | HU-03.3, EP-07 |
+| D11 | Vincular un egreso de un mes cerrado | **Se permite.** Solo cambia el vínculo, con registro en la bitácora. Puede cambiar el margen por cliente o línea de un mes ya reportado; el estado de resultados del mes no cambia | HU-02.4, EP-07 |
+| D12 | Reabrir un mes | **Se recalcula con los parámetros vigentes:** al reabrir se descartan los valores congelados del cierre | HU-07.3 |
 
 ## Preguntas abiertas
 
@@ -152,6 +156,8 @@ El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario d
 ## Documentos relacionados
 
 - [01-epicas.md](01-epicas.md): detalle de las épicas.
+- [02-arquitectura.md](02-arquitectura.md): stack, estructura y modelo de datos inicial.
+- [03-modelo-datos.md](03-modelo-datos.md): modelo de datos detallado y migración inicial.
 - [historias/](historias/): historias de usuario con criterios Gherkin y casos de prueba, un archivo por épica.
 - [ux-revision-sistema-financiero.md](ux-revision-sistema-financiero.md): revisión de UX del prototipo y criterios responsive.
 - Prototipo: [../itusa-sistema-financiero.html](../itusa-sistema-financiero.html).

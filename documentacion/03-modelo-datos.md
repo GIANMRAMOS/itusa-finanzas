@@ -1,0 +1,236 @@
+# Modelo de datos — ITUSA Sistema Financiero — 2026-12-06
+
+> Autor: Data/DBA · Modo: **diseño nuevo**, sobre la propuesta inicial de [02-arquitectura.md](02-arquitectura.md#modelo-de-datos-inicial).
+> Insumos: [OnePage](00-onepage.md) (D1 a D9), [historias](historias/) y los datos del prototipo.
+> Entregables:
+> - Migración [`supabase/migrations/20261206120000_esquema_inicial.sql`](../supabase/migrations/20261206120000_esquema_inicial.sql) y su rollback (`.down.sql`).
+> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17.
+
+## Contexto del dominio
+
+El modelo gira en torno a una idea del prototipo: **la línea de factura es el centro**, y a ella se unen los costos (egresos) y la mano de obra (tickets). **El mes es el candado:** cuando se cierra, nada de lo que cae en él cambia.
+
+```
+clientes ─┬─< contratos ─┐
+          ├─< proyectos ─┤ (la referencia siempre es del mismo cliente)
+          │              ▼
+          ├─< facturas ─< factura_lineas ─< egresos   (costo directo vinculado)
+          │                     ▲
+          └─< tickets ──────────┘                      (horas facturadas)
+                 │
+           tecnicos (costo hora)          categorias_gasto ─< egresos
+
+periodos (candado por mes) · lotes (origen de cargas) · bitacora (solo inserción)
+perfiles ─< usuario_roles (varios roles por usuario)
+```
+
+**Volumen:** unas 13,000 filas al migrar y unos pocos miles por año. Con esto, el diseño prioriza la **integridad** sobre el rendimiento.
+
+---
+
+## Cambios respecto de la propuesta de Architect
+
+| # | Severidad | Hallazgo | Decisión |
+|---|---|---|---|
+| H1 | 🔴 | **Unificar clientes choca con el mes cerrado.** HU-05.2 dice que las facturas del origen "pasan al destino". Si se cambia el `cliente_id` de facturas históricas, el trigger de mes cerrado lo rechaza, y si se permitiera, se reescribiría lo ya reportado | **No se mueve nada.** El origen queda con `unificado_en = destino` y las vistas resuelven el **cliente efectivo** (`cliente_efectivo_id`). Los reportes agrupan por ese campo. El escenario de la HU se cumple sin tocar el histórico, y la unificación se puede deshacer |
+| H2 | 🔴 | **Encontrado en las pruebas:** en un trigger BEFORE, Postgres todavía no calculó las columnas generadas. El trigger de mes cerrado leía `mes` vacío y **dejaba insertar en meses cerrados** | El trigger calcula el mes desde `fecha`. Lo cubren los casos 1 y 3 |
+| H3 | 🟠 | **Supabase da todos los permisos de tabla** a `anon` y `authenticated` por defecto. Un permiso por columna no anula uno de tabla: con eso, el rol Maestros podía tocar `unificado_en` | La migración **quita todos los permisos** y da solo los necesarios. Lo cubre el caso 26 |
+| H4 | 🟠 | **Vínculos de un mes cerrado:** facturar en diciembre un ticket de noviembre, o vincular después un egreso de noviembre, con noviembre ya cerrado, cambia una fila de un mes cerrado | **Excepción acotada solo al vínculo (D10, D11):** en `tickets` solo puede cambiar `factura_linea_id`; en `egresos`, solo `factura_linea_id`, `cliente_id`, `contrato_id` y `proyecto_id`. Montos, fechas, estado y clasificación siguen bloqueados. Lo cubren los casos 5 a 8 |
+| H5 | 🟠 | **Usuarios y bitácora:** si la Edge Function crea el perfil con la service role, no hay `auth.uid()` y la bitácora quedaría sin usuario | La Edge Function **solo crea la cuenta** en Auth. Perfil y roles se guardan con una RPC llamada con la sesión del admin. Cambia el alcance de A11 |
+| H6 | 🟡 | `segmento` lo fijaba un trigger | **Columna generada** a partir de la referencia: no se puede escribir ni desalinear (regla 4) |
+| H7 | 🟡 | `contrato_id` y `cliente_id` podían ser de clientes distintos | **FK compuestas** `(contrato_id, cliente_id)` y `(proyecto_id, cliente_id)` en facturas, egresos y tickets. Lo cubre el caso 12 |
+| H8 | 🟡 | Claves de negocio como clave primaria (`num`, `CTR-###`…) | Clave **`bigint` identity** en todas las tablas, más un `codigo` legible, único y generado (C001, CTR-001, PRY-1001, E-00001, L-001, T01). Excepciones con clave natural: `servicios.codigo` (formato fijo), `facturas.num` (viene de QuickBooks) y `tickets.codigo` (viene de NinjaOne) |
+| H9 | 🟡 | El mes como `char(7)` | `date` con el día 1 (`2026-11-01`), generado desde `fecha`. Permite comparar y ordenar fechas sin convertir texto |
+
+---
+
+## Decisiones justificadas
+
+### Normalización
+- **Tercera forma normal** en todo, con tres desnormalizaciones deliberadas:
+  1. **Valores `_cierre`** en `egresos` (naturaleza y grupo) y en `tickets` (horas a cobrar, tarifa y costo hora). Son una foto que se toma al cerrar el mes (D6, D7). Mientras el mes está abierto quedan nulos y las vistas calculan en vivo con `coalesce(_cierre, valor en vivo)`.
+  2. **`mes`** generado en facturas, egresos y tickets: evita repetir `date_trunc` en cada filtro y permite indexarlo.
+  3. **`subtotal`** generado en `factura_lineas`, redondeado a 2 decimales.
+- **No se guarda** ningún total de factura, margen ni estado de facturación de los tickets: se calculan en vistas. Con este volumen no hace falta guardarlos, y así no hay riesgo de descuadres.
+
+### Integridad (la base de datos hace imposible el estado inválido)
+
+| Regla | Cómo se aplica |
+|---|---|
+| Mes cerrado (regla 1) | Trigger `exigir_mes_abierto` en facturas, líneas, egresos, tickets y excedentes. Mira el mes de **antes y de después**, así que tampoco se puede mover un registro hacia o desde un mes cerrado |
+| Cerrar en orden y reabrir desde el más reciente | Trigger en `periodos`: `MES_ANTERIOR_ABIERTO` y `MES_POSTERIOR_CERRADO` |
+| Unicidad sin mayúsculas, espacios ni tildes (regla 2) | `nombre_norm` generado con `interno.normalizar()` (con `unaccent`) y una restricción `unique`. Lo mismo para los alias |
+| Un alias no es el nombre de otro cliente vigente | Trigger `validar_alias` |
+| Unificación sin cadenas | Trigger `validar_unificacion` y un `check` que exige que el cliente unificado quede inactivo |
+| Una sola referencia por factura, egreso o ticket | `check (num_nonnulls(contrato_id, proyecto_id) <= 1)` |
+| Egreso vinculado a una línea **o** a un cliente con contrato o proyecto | `check` de exclusión |
+| Monto negativo solo si es devolución | `check (monto > 0 or devolucion)` |
+| Anular exige motivo; rechazar exige motivo | `check ((estado = 'anulada') = (motivo no vacío))` y su equivalente en egresos |
+| Origen "carga" exige lote | `check ((origen = 'carga') = (lote_id is not null))` |
+| Subcategoría directa exige grupo | `check ((naturaleza = 'directo') = (grupo is not null))` |
+| Código de servicio `LÍNEA:SUBSERVICIO:TIPO` | `check` con una expresión regular. Línea y tipo son columnas generadas, y la línea tiene FK a `lineas_servicio` |
+| Horas de un ticket entre 0 y 12 | `check (horas > 0 and horas <= 12)` |
+| Excedente de bolsa facturado una sola vez | PK `(contrato_id, mes)` en `excedentes_facturados` |
+| Valores `_cierre` completos o vacíos | `check (num_nulls(...) in (0, 3))` en tickets |
+| Siempre un administrador activo (HU-11.2) | Constraint trigger **diferido** `exigir_un_admin`: permite pasar el rol a otra persona dentro de una sola transacción |
+| Toda acción de la app con usuario real (HU-11.1) | `interno.registrar` rechaza escribir sin sesión, salvo en el script de migración (`sifi.migracion = on`), que queda marcado como `origen = 'migracion'` |
+
+**Borrados (`ON DELETE`):**
+- `restrict` (el valor por defecto) en todas las FK de negocio. No se borran clientes, contratos ni técnicos con historia: se desactivan.
+- `cascade` solo en: líneas al borrar un borrador, alias al borrar su cliente y excedentes al borrar su factura.
+- `set null` en `tickets.factura_linea_id`: al borrar un borrador, sus tickets quedan libres.
+- Un egreso vinculado **impide** borrar la línea (`restrict`). Esto cumple "revertir un lote exige que no tenga egresos vinculados" (EP-04).
+
+### Índices
+Postgres **no indexa las FK** por sí solo. Con este volumen, solo se agregan índices donde hay una consulta real:
+
+| Índice | Consulta que acelera |
+|---|---|
+| `mes` en facturas, egresos y tickets | Reportes por periodo, lista de cierre e Inicio |
+| `facturas (cliente_id, fecha)` | Detalle del cliente y duplicados probables (±7 días) |
+| `egresos (normalizar(proveedor), monto, fecha)` | Duplicados probables (±3 días) |
+| FK de referencia (contrato, proyecto, línea, lote), **parciales** `where … is not null` | Costo vinculado, bolsas, revertir un lote. Son parciales porque la mayoría de las filas no tiene esa referencia |
+| `facturas (mes) where estado = 'borrador'` y `egresos (mes) where estado = 'pendiente'` | Bloqueos del cierre y tarjetas de Inicio |
+| `tickets (cliente_id) where sin factura y sin contrato` | "Horas a demanda sin facturar" |
+| `tickets (tecnico_id, fecha)` | Productividad por técnico |
+| `bitacora (ts desc)` y `(entidad, registro)` | Bitácora completa e historial de un registro |
+
+**Sin índice a propósito:** estados con poca variedad (fuera de los índices parciales), `descripcion` y `notas`. No se busca texto completo; si hiciera falta, se agregaría `pg_trgm`.
+
+### RLS y permisos
+
+| Tablas | Leer | Escribir |
+|---|---|---|
+| Todas las de negocio, `bitacora` y `perfiles` | Cualquier usuario **activo** (`interno.usuario_activo()`) | — |
+| Movimientos (`facturas`, `factura_lineas`, `egresos`, `tickets`, `excedentes_facturados`), `periodos`, `lotes`, `bitacora`, `perfiles`, `usuario_roles` | (arriba) | **Sin permiso directo.** Solo las RPC `security definer`, que validan el rol con `interno.tiene_rol()` |
+| Maestros (`clientes`, `cliente_alias`, `servicios`, `contratos`, `proyectos`, `categorias_gasto`, `tecnicos`, `lineas_servicio`) | (arriba) | Insert y update con la política `tiene_rol('maestros')`. Sin delete (se desactivan), salvo los alias |
+| `clientes.unificado_en` | (arriba) | Solo la RPC `unificar_clientes` (permiso por columna) |
+| `parametros` | (arriba) | Update de columnas con `tiene_rol('maestros')`. `migrado_hasta` solo lo escribe la migración |
+| `usuario_roles` | El propio usuario, o el admin | Solo la RPC de usuarios |
+| Todo, para `anon` | ❌ | ❌ |
+
+- Las **vistas** usan `security_invoker = true`: aplican la RLS de quien consulta, no la de su dueño.
+- Las funciones internas viven en el esquema **`interno`**, que la API de Supabase no expone.
+- Todas las funciones fijan `search_path = ''` para que no las puedan secuestrar con objetos de otro esquema.
+- Un usuario **desactivado** no ve ninguna fila aunque conserve su token. Cubierto por los casos 29 y 30.
+
+### Tipos y convenciones
+- Nombres en español y en `snake_case`. Tablas en plural.
+- **Dinero:** `numeric(12,2)`; los montos de lote, `numeric(14,2)`. **Horas:** `numeric(5,2)`.
+- **Fechas** de negocio como `date`; marcas de tiempo como `timestamptz`. "Hoy" es `interno.hoy()` en `America/New_York` (A7).
+- **Estados y catálogos** como `text` con `check`, no como `enum` de Postgres. Agregar o quitar un valor es un `alter … check` reversible, y los valores se leen tal cual en las consultas.
+- **Valores internos en minúscula y sin tildes** (`a_demanda`, `en_curso`, `no_operativo`). El frontend los traduce al texto de pantalla, por ejemplo "Recurrente (anual)".
+- **Errores de negocio** con código legible (`MES_CERRADO`, `ULTIMO_ADMIN`, `SIN_USUARIO`…) que `dominio/` traduce al texto del prototipo (A4).
+
+---
+
+## Vistas base (incluidas en la migración)
+
+| Vista | Qué entrega |
+|---|---|
+| `v_clientes` | Clientes con su `cliente_efectivo_id` (H1) |
+| `v_costo_hora` | Costo hora de cada técnico = (pago × (1 + cargas) + otros) / horas productivas. Nulo para subcontratados o si faltan horas productivas |
+| `v_tickets` | Horas a cobrar, tarifa, valor, costo y estado de facturación (`facturado`, `bolsa` o `sin_facturar`). Toma los valores congelados si existen y, si no, los calcula en vivo |
+| `v_egresos` | Naturaleza y grupo efectivos (congelados o en vivo), categoría y la marca `directo_sin_vinculo` (observación del cierre) |
+| `v_facturas` | Total, costo directo aprobado, mano de obra y margen, más el cliente efectivo |
+
+Las vistas de cada pantalla (`v_bolsas_mes`, `v_pendientes_inicio`, `v_estado_cierre`, `v_cuadre_migracion` y los reportes) se agregan en la migración de su épica.
+
+**Comprobado en las pruebas** (con fracción 0.25, mínimo 0.5 y tarifa 65):
+- 1.10 h → 1.25 h a cobrar; 0.30 h → 0.50 h.
+- Tarifa del contrato $75 cuando tiene tarifa extra.
+- Costo hora de Carlos Medina: (4,200 × 1.22 + 150) / 152 = **$34.70**.
+
+---
+
+## Contrato de las RPC (las escribe Developer, épica por épica)
+
+Todas siguen el mismo patrón:
+1. `security definer`, con `set search_path = ''`.
+2. Valida el rol con `interno.tiene_rol()`.
+3. Vuelve a validar las invariantes.
+4. Escribe.
+5. Llama a `interno.registrar()`.
+
+Todo ocurre en una sola transacción: o se hace completo o no se hace nada.
+
+| RPC | Rol | Puntos que no puede olvidar |
+|---|---|---|
+| `guardar_borrador`, `emitir_factura` | analista | Cliente activo y **no unificado**. Al emitir con tickets: fijar su `factura_linea_id`. Con excedente: insertar en `excedentes_facturados` |
+| `eliminar_borrador` | analista | Solo en estado `borrador`. La cascada borra las líneas y `set null` libera los tickets |
+| `anular_factura` | analista | Exige motivo. Poner `factura_linea_id = null` en sus tickets y borrar su excedente (EP-03) |
+| `registrar_egreso` | analista | Estado `aprobado` si el monto es menor al umbral; `pendiente` si llega al umbral |
+| `aprobar_egreso`, `rechazar_egreso` | aprobador | Se puede aprobar un egreso propio (D1): no comparar `registrado_por` |
+| `vincular_egreso` | analista | Se permite aunque el egreso sea de un mes cerrado (D11): cambiar **solo** las columnas del vínculo y dejar en la bitácora el vínculo anterior y el nuevo |
+| `registrar_horas` | analista | Rechazar a un técnico de planilla sin horas productivas (EP-06) |
+| `unificar_clientes` | maestros | Fijar `unificado_en` y el estado `inactivo`; copiar el nombre y los alias del origen como alias del destino. **No mover facturas** (H1) |
+| `contabilizar_lote` | analista | Crear el lote `en_proceso`, insertar en bloque con `jsonb_to_recordset` y pasarlo a `contabilizado` |
+| `revertir_lote` | analista | Borrar sus registros. El trigger rechaza si el mes está cerrado y la FK rechaza si hay egresos vinculados |
+| `cerrar_mes` | cierre | 1) Validar los bloqueos. 2) **Congelar** los valores `_cierre` de tickets y egresos del mes. 3) Recién entonces marcar `cerrado`. En ese orden el trigger no necesita ninguna excepción |
+| `reabrir_mes` | cierre (D2) | Exige motivo. Marcar `abierto` y **vaciar los `_cierre`** del mes para que vuelva a calcularse con los parámetros vigentes (D7, D12) |
+| `guardar_usuario` | admin | Perfil y roles con la sesión del admin (H5). La Edge Function solo crea la cuenta en Auth |
+
+---
+
+## Migración
+
+| | |
+|---|---|
+| **SQL** | [`20261206120000_esquema_inicial.sql`](../supabase/migrations/20261206120000_esquema_inicial.sql): 19 tablas, 5 vistas, 12 funciones internas, triggers, índices, permisos y RLS |
+| **Reversible** | **SÍ**, con [`20261206120000_esquema_inicial.down.sql`](../supabase/migrations/20261206120000_esquema_inicial.down.sql). Probado: quita todo y la migración vuelve a aplicarse limpia |
+| **Destructiva** | La migración, **NO** (solo crea objetos). El rollback, **SÍ**: borra todas las tablas. DevOps debe exigir un respaldo verificado antes de usarlo en un ambiente con datos |
+| **Dependencias** | La extensión `unaccent` (incluida en Supabase), en el esquema `extensions` |
+
+### Orden de carga para la migración del histórico (EP-10)
+1. Ejecutar con la service role y `set sifi.migracion = 'on'`: las entradas de la bitácora quedan con `origen = 'migracion'`.
+2. Cargar maestros, después facturas y líneas, después egresos y tickets, **con todos los meses abiertos**.
+3. **Crear los contratos antes que las facturas.** Las facturas "Recurring" de QuickBooks que no tengan contrato quedarían como `a_demanda`, porque el segmento sale de la referencia.
+4. Cargar los valores `_cierre` y **al final** insertar los periodos de enero 2025 a septiembre 2026 como `cerrado`. Así el trigger no necesita ninguna excepción para la migración.
+
+### Pruebas
+- **Archivos:** [`supabase/tests/stub_supabase.sql`](../supabase/tests/stub_supabase.sql) simula lo mínimo de Supabase (`auth.users`, `auth.uid()`, roles y permisos por defecto). Con eso se prueba en un Postgres local, sin Docker.
+- **Casos:** [`supabase/tests/humo_esquema_inicial.sql`](../supabase/tests/humo_esquema_inicial.sql) tiene 32 casos y todos deben dar ✅.
+- **Más adelante:** cuando exista la CLI de Supabase, pasar estos casos a pgTAP (A18).
+
+---
+
+## Criterios verificables (para Demoleitor y Auditor)
+
+- [ ] Ninguna tabla de `public` tiene RLS desactivada (`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity` devuelve 0 filas).
+- [ ] `anon` no puede leer ninguna tabla ni vista (caso 21).
+- [ ] `authenticated` no tiene `insert`, `update` ni `delete` sobre movimientos, periodos, lotes, bitácora ni usuarios (casos 23 y 28).
+- [ ] No se puede insertar, modificar, borrar ni mover un registro hacia o desde un mes cerrado por ninguna vía (casos 1 a 4).
+- [ ] Las únicas excepciones al mes cerrado son el vínculo de tickets y egresos (casos 5 a 8): el monto y el estado de un egreso de un mes cerrado no cambian.
+- [ ] No se puede cerrar un mes con uno anterior abierto (caso 10).
+- [ ] No existen dos clientes con el mismo nombre normalizado (caso 11).
+- [ ] Una factura, egreso o ticket no puede referir a un contrato o proyecto de otro cliente (caso 12).
+- [ ] Un usuario desactivado no ve filas ni escribe, aunque conserve su token (casos 29 y 30).
+- [ ] Siempre queda al menos un administrador activo (caso 31).
+- [ ] Toda entrada de la bitácora con `origen = 'app'` tiene `usuario_id` (check y caso 32).
+- [ ] Todas las funciones `security definer` fijan `search_path`.
+
+---
+
+## Decisiones de negocio sobre el modelo (Gianmarco, 2026-12-06)
+
+Las preguntas P1 a P3 se respondieron y quedaron en el OnePage como D10 a D12:
+
+| # | Pregunta | Decisión | Efecto en el esquema |
+|---|---|---|---|
+| D10 (P1) | ¿Facturar horas de un mes cerrado? | **Sí** | Excepción del trigger para `tickets.factura_linea_id` |
+| D11 (P2) | ¿Vincular un egreso de un mes cerrado? | **Sí** | Excepción del trigger para las columnas del vínculo de `egresos`. El estado de resultados del mes no cambia (el egreso ya contaba por su naturaleza), pero sí el margen por cliente o línea de ese mes |
+| D12 (P3) | ¿Reabrir recalcula con los parámetros vigentes? | **Sí** | `reabrir_mes` vacía los valores `_cierre` del mes |
+
+Sigue pendiente la **pregunta abierta 1 del OnePage** (egresos «NOT approved»). Con la opción (c) no hace falta tocar este esquema.
+
+## Coordinación necesaria
+
+- **Con Architect:** H5 cambia el alcance de la Edge Function `admin-usuarios` (A11): solo crea la cuenta y el resto lo hace una RPC. H1 hace que los reportes agrupen por `cliente_efectivo_id`.
+- **Con Developer:**
+  - Seguir el contrato de las RPC.
+  - Traducir los códigos de error en `dominio/`.
+  - No calcular márgenes en el navegador: leerlos de las vistas.
+- **Con DevOps:**
+  - Aplicar primero en staging.
+  - El rollback es destructivo.
+  - Confirmar que `unaccent` esté disponible en el esquema `extensions` de ambos proyectos.
