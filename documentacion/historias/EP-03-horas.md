@@ -14,6 +14,7 @@ Como **analista de finanzas**, quiero **registrar las horas de un ticket con su 
 - Origen: NinjaOne u horas de proyecto.
 - Se puede vincular el ticket a una línea de factura existente.
 - Se puede ajustar a mano las horas a cobrar.
+- **Decisión D3:** los tickets de NinjaOne también se pueden cargar por archivo (ver HU-04.5).
 
 **Criterios de aceptación:**
 ```gherkin

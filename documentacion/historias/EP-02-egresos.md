@@ -129,7 +129,7 @@ Escenario 6: Vínculo a un contrato o proyecto
 Como **aprobador de egresos**, quiero **aprobar o rechazar con motivo los egresos pendientes**, para **que solo los gastos validados afecten el resultado**.
 **Prioridad:** Must
 
-> ⚠️ **Pendiente EP-11:** definir si quien registró el egreso puede aprobarlo (segregación de funciones). El prototipo no lo controla.
+> **Decisión D1:** quien registró el egreso **puede aprobarlo**, siempre que tenga el permiso de aprobador (EP-11). No hay control de segregación de funciones: la trazabilidad queda en la bitácora.
 
 **Criterios de aceptación:**
 ```gherkin
@@ -155,6 +155,18 @@ Escenario 4: Mes cerrado o histórico
   Dado un egreso de un mes cerrado o migrado de QuickBooks
   Cuando abro su detalle
   Entonces no hay acciones de aprobación y se explica por qué
+
+Escenario 5: Aprobar un egreso propio
+  Dado que registré un egreso pendiente y tengo el permiso de aprobador
+  Cuando lo apruebo
+  Entonces queda "Aprobado"
+  Y su detalle muestra quién lo registró y quién lo aprobó (el mismo usuario)
+  Y la bitácora tiene ambas entradas con mi usuario
+
+Escenario 6: Sin permiso de aprobador
+  Dado un usuario sin el permiso de aprobador
+  Cuando abre un egreso pendiente
+  Entonces no ve las acciones "Aprobar" ni "Rechazar"
 ```
 
 **Casos de prueba:**
@@ -165,6 +177,8 @@ Escenario 4: Mes cerrado o histórico
 | CP-02.3.2 | Rechazar | Egreso pendiente | 1. Rechazar. 2. Motivo "Duplicado de E-S004". 3. Confirmar | Rechazado; motivo visible | Esc. 2 |
 | CP-02.3.3 | Motivo corto | — | 1. Rechazar. 2. Motivo "no" | Confirmar deshabilitado | Esc. 3 |
 | CP-02.3.4 | Egreso de mes cerrado | Escenario "egreso · cerrado" | 1. Abrir el detalle | Alerta de mes cerrado; sin acciones | Esc. 4 |
+| CP-02.3.5 | Autoaprobación | Usuario con rol de analista y de aprobador | 1. Registrar un egreso de $2,310. 2. Aprobarlo | Aprobado; registrado y aprobado por el mismo usuario | Esc. 5 |
+| CP-02.3.6 | Sin permiso | Usuario solo analista | 1. Abrir un egreso pendiente | Sin botones de aprobación | Esc. 6 |
 
 ---
 

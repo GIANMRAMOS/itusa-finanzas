@@ -73,10 +73,12 @@ Escenario 2: Validaciones
   Cuando reviso la validación
   Entonces se muestra el error correspondiente
 
-Escenario 3: Reclasificar con registros en meses cerrados
-  Dado una subcategoría con egresos en meses cerrados
+Escenario 3: Reclasificar solo hacia adelante (D6)
+  Dado una subcategoría con egresos en meses cerrados y en meses abiertos
   Cuando cambio su naturaleza
-  Entonces se advierte "N egresos, $X: sus resultados cerrados cambiarán."
+  Entonces solo los egresos de los meses abiertos toman la nueva naturaleza
+  Y los de los meses cerrados conservan la naturaleza con la que se cerraron
+  Y se informa "N egresos de meses abiertos, $X, cambian de naturaleza; los meses cerrados no se modifican."
 
 Escenario 4: Dejar de ser directa con egresos vinculados
   Dado una subcategoría directa con egresos vinculados
@@ -92,10 +94,10 @@ Escenario 4: Dejar de ser directa con egresos vinculados
 | CP-06.2.1 | Crear subcategoría | — | 1. Nueva subcategoría. 2. Guardar | Disponible en el registro de egresos | Esc. 1 |
 | CP-06.2.2 | Directa sin grupo | — | 1. Naturaleza Directo, grupo vacío | Error | Esc. 2 |
 | CP-06.2.3 | Repetida | Existe "Hardware" | 1. Subcategoría "Hardware" | Error de repetida | Esc. 2 |
-| CP-06.2.4 | Impacto en meses cerrados | Subcategoría con histórico | 1. Cambiar la naturaleza | Advertencia con el conteo y el monto | Esc. 3 |
+| CP-06.2.4 | Meses cerrados intactos | Subcategoría con egresos en Sep (cerrado) y Nov (abierto) | 1. Cambiar la naturaleza. 2. Ver Reportes de Sep y Nov | Sep sin cambios; Nov con la nueva naturaleza | Esc. 3 |
 | CP-06.2.5 | Utilidad operativa sin cambio | Reportes antes y después | 1. Reclasificar Directo → General. 2. Comparar | Utilidad operativa igual; la utilidad bruta cambia | Esc. 4 |
 
-> ⚠️ **A validar:** el prototipo permite reclasificar aunque afecte meses cerrados (solo advierte). Hay que confirmar si en el sistema real eso debe bloquearse por la regla de inmutabilidad del cierre (EP-07).
+> **Decisión D6:** reclasificar es **solo hacia adelante**. Esto cambia el prototipo, que modificaba también los meses cerrados. Implica guardar la naturaleza de cada egreso al cerrar su mes (nota para Data/Architect).
 
 ---
 
@@ -132,6 +134,12 @@ Escenario 5: Cierre de la migración
   Dado el campo "Meses migrados cerrados hasta"
   Cuando lo veo
   Entonces es de solo lectura (Sep 2026)
+
+Escenario 6: Recálculo solo en meses abiertos (D7)
+  Dado tickets en un mes cerrado y en un mes abierto
+  Cuando cambio la fracción facturable de 0.25 a 0.5
+  Entonces las horas a cobrar de los tickets del mes abierto se recalculan con 0.5
+  Y las del mes cerrado conservan el valor con que se cerró
 ```
 
 **Casos de prueba:**
@@ -143,5 +151,6 @@ Escenario 5: Cierre de la migración
 | CP-06.3.3 | Alerta fuera de rango | — | 1. Alerta 200 | Error | Esc. 2 |
 | CP-06.3.4 | Mínimo no múltiplo | — | 1. Mínimo 0.6 | Advertencia | Esc. 3 |
 | CP-06.3.5 | Descartar | Cambios hechos | 1. Descartar cambios | Vuelven los valores guardados | Esc. 4 |
+| CP-06.3.6 | Recálculo selectivo | Ticket de 1.10 h en Sep (cerrado) y en Nov (abierto) | 1. Fracción 0.5. 2. Guardar. 3. Ver ambos | Nov: 1.50 h a cobrar; Sep: 1.25 h sin cambio | Esc. 6 |
 
-> ⚠️ **A validar:** confirmar si un cambio de parámetros recalcula los meses abiertos ya registrados (en el prototipo, los cálculos se rehacen al vuelo con el valor vigente).
+> **Decisión D7:** los meses abiertos se recalculan con el valor vigente y los cerrados quedan fijos. Implica guardar los parámetros vigentes (o los valores calculados) al cerrar cada mes (nota para Data/Architect).

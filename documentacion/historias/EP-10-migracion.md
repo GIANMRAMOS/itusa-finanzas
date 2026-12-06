@@ -17,6 +17,7 @@ Como **responsable de cierre**, quiero **que el histórico de QuickBooks quede c
   - IT Services → A demanda.
 - Contratos derivados de la facturación recurrente, con el fee derivado de QuickBooks y sin fecha fin ni bolsa de horas.
 - Meses cerrados hasta septiembre 2026, según el parámetro "Meses migrados cerrados hasta".
+- **Decisión D9:** los 197 egresos marcados «NOT approved» en QuickBooks se migran como **Pendiente**.
 
 **Criterios de aceptación:**
 ```gherkin
@@ -76,7 +77,8 @@ Escenario 2: Movimientos por origen
 Escenario 3: Egresos "NOT approved" en QuickBooks
   Dado 197 egresos marcados «NOT approved» en el origen
   Cuando veo la observación
-  Entonces se lista cada uno con su ID, fecha, proveedor y subcategoría, junto con el monto total, para decidir su tratamiento
+  Entonces se lista cada uno con su ID, fecha, proveedor y subcategoría, junto con el monto total
+  Y todos figuran en estado "Pendiente" (D9) y no suman al resultado
 ```
 
 **Casos de prueba:**
@@ -85,6 +87,11 @@ Escenario 3: Egresos "NOT approved" en QuickBooks
 |---|---|---|---|---|---|
 | CP-10.2.1 | Cuadre en cero | Migración completa | 1. Abrir el Cuadre | Todos los controles con diferencia 0 | Esc. 1 |
 | CP-10.2.2 | Origen L-### | Lote contabilizado | 1. Ver Movimientos por origen | El lote aparece con sus montos | Esc. 2 |
-| CP-10.2.3 | NOT approved | — | 1. Ver la observación | 197 filas y su total | Esc. 3 |
+| CP-10.2.3 | NOT approved | — | 1. Ver la observación | 197 filas en estado Pendiente y su total; el resultado histórico no las incluye | Esc. 3 |
 
-> ⚠️ **A validar:** el tratamiento de los 197 egresos «NOT approved» en el sistema real. Opciones: excluirlos, cargarlos como Pendiente o como Rechazado.
+> ⚠️ **Pregunta abierta (OnePage, pregunta 1):** con D9, estos egresos quedan Pendiente en meses cerrados y de solo lectura, así que nadie podría aprobarlos ni rechazarlos. Falta elegir entre:
+> - (a) Reabrir cada mes afectado.
+> - (b) Una excepción para decidirlos aunque su mes esté cerrado.
+> - (c) Decidirlos antes de migrar.
+>
+> Además, al estar pendientes no cuentan en el resultado histórico, así que el cuadre de montos aprobados debe excluirlos.

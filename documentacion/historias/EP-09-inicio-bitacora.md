@@ -81,10 +81,10 @@ Escenario 2: La bitácora no se edita
   Cuando la consulto
   Entonces no hay acciones para editar ni borrar entradas
 
-Escenario 3: Maestros sin registro
-  Dado que en el prototipo guardar un servicio, contrato, proyecto, técnico o subcategoría no aparece en la bitácora
-  Cuando se construya el sistema real
-  Entonces esas acciones también deben registrarse
+Escenario 3: Registro de los maestros (D8)
+  Dado que guardo un servicio, contrato, proyecto, técnico o subcategoría
+  Cuando se guarda
+  Entonces la bitácora registra "Crear …" o "Modificar …" con el registro y los campos que cambiaron
 ```
 
 **Casos de prueba:**
@@ -94,6 +94,6 @@ Escenario 3: Maestros sin registro
 | CP-09.2.1 | Acción registrada | — | 1. Emitir una factura. 2. Abrir la bitácora | Primera fila: "Emitir factura", con el cliente y el total | Esc. 1 |
 | CP-09.2.2 | Motivo en el detalle | — | 1. Anular con motivo. 2. Bitácora | El motivo aparece en el detalle | Esc. 1 |
 | CP-09.2.3 | Inmutable | — | 1. Inspeccionar la bitácora | Sin acciones de editar o borrar | Esc. 2 |
-| CP-09.2.4 | Cobertura de maestros | — | 1. Guardar un contrato. 2. Bitácora | Aparece una entrada "Guardar contrato" (requisito nuevo) | Esc. 3 |
+| CP-09.2.4 | Cobertura de maestros | — | 1. Crear un contrato. 2. Editar un técnico. 3. Bitácora | Entradas "Crear contrato" y "Modificar técnico" con su detalle | Esc. 3 |
 
-> ⚠️ **Hallazgo:** el Escenario 3 es una **brecha del prototipo**. Se propone como requisito porque la regla del OnePage dice "toda acción que cambia datos queda en la bitácora". Hay que validarlo con Gianmarco.
+> **Decisión D8:** los maestros también quedan en la bitácora. El prototipo no lo hacía.

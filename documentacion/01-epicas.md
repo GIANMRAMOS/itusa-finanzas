@@ -1,6 +1,6 @@
 # Épicas — ITUSA Sistema Financiero
 
-> Versión 0.1 · 2026-12-06 · Prioridad MoSCoW, sin estimación de esfuerzo.
+> Versión 0.2 · 2026-12-06 · Prioridad MoSCoW, sin estimación de esfuerzo. Incluye las decisiones D1 a D9 del OnePage.
 > Anclaje: [00-onepage.md](00-onepage.md).
 
 | # | Épica | Prioridad | HU | Archivo |
@@ -8,14 +8,14 @@
 | EP-01 | Facturación | Must | 5 | [historias/EP-01-facturacion.md](historias/EP-01-facturacion.md) |
 | EP-02 | Egresos y aprobación | Must | 5 | [historias/EP-02-egresos.md](historias/EP-02-egresos.md) |
 | EP-03 | Horas y tickets | Must | 4 | [historias/EP-03-horas.md](historias/EP-03-horas.md) |
-| EP-04 | Carga masiva | Should | 4 | [historias/EP-04-carga-masiva.md](historias/EP-04-carga-masiva.md) |
+| EP-04 | Carga masiva | Should | 5 | [historias/EP-04-carga-masiva.md](historias/EP-04-carga-masiva.md) |
 | EP-05 | Maestros comerciales | Must | 6 | [historias/EP-05-maestros-comerciales.md](historias/EP-05-maestros-comerciales.md) |
 | EP-06 | Maestros de costos y parámetros | Must | 3 | [historias/EP-06-maestros-costos.md](historias/EP-06-maestros-costos.md) |
 | EP-07 | Cierre de periodo | Must | 3 | [historias/EP-07-cierre.md](historias/EP-07-cierre.md) |
 | EP-08 | Reportes de rentabilidad | Should | 5 | [historias/EP-08-reportes.md](historias/EP-08-reportes.md) |
 | EP-09 | Inicio y bitácora | Should | 2 | [historias/EP-09-inicio-bitacora.md](historias/EP-09-inicio-bitacora.md) |
 | EP-10 | Migración del histórico | Must | 2 | [historias/EP-10-migracion.md](historias/EP-10-migracion.md) |
-| EP-11 | Acceso y roles | Must | — | Pendiente de definir |
+| EP-11 | Acceso y roles | Must | 3 | [historias/EP-11-acceso-roles.md](historias/EP-11-acceso-roles.md) |
 
 **Orden sugerido de construcción:**
 1. Base: EP-11, los maestros (EP-05 y EP-06) y la migración (EP-10).
@@ -63,12 +63,12 @@ El cierre (EP-07) depende de que existan facturas, egresos y horas, y los report
   - Ver las horas a demanda sin facturar, agrupadas por cliente.
   - Ver las bolsas de horas del mes y sus excedentes.
   - Crear facturas prellenadas desde los tickets o desde un excedente.
-- **Fuera de alcance:** la integración automática con NinjaOne (ver las preguntas abiertas del OnePage).
+- **Fuera de alcance:** la integración por API con NinjaOne. Los tickets llegan por registro manual o por archivo (D3, HU-04.5).
 - **Done cuando:** al emitir una factura de horas, sus tickets quedan como "facturado" y el excedente como "facturado"; y al anularla, los tickets vuelven a "sin facturar".
 
 ## EP-04 · Carga masiva
 
-- **Objetivo:** importar facturas (Revenue de QuickBooks) y egresos (banco y tarjeta) en lote, con las mismas reglas que los formularios.
+- **Objetivo:** importar facturas (Revenue de QuickBooks), egresos (banco y tarjeta) y tickets de NinjaOne (D3) en lote, con las mismas reglas que los formularios.
 - **Prioridad:** Should.
 - **Alcance:**
   - Asistente de 4 pasos: archivo, columnas, validación y resultado.
@@ -76,6 +76,7 @@ El cierre (EP-07) depende de que existan facturas, egresos y horas, y los report
   - Estado de cada fila: correcta, advertencia o error.
   - Correcciones rápidas: guardar un alias o crear un cliente.
   - Contabilizar el lote y revertirlo.
+  - Tickets de NinjaOne por archivo (HU-04.5). Falta un archivo de ejemplo.
 - **Fuera de alcance:** archivos de más de 10,000 filas.
 - **Done cuando:** solo se contabilizan las filas sin error; el lote queda con su ID (L-###); y revertirlo elimina sus registros si su mes sigue abierto y no tiene egresos vinculados.
 
@@ -154,12 +155,17 @@ El cierre (EP-07) depende de que existan facturas, egresos y horas, y los report
   - Reporte de cuadre.
 - **Done cuando:** el reporte de cuadre muestra diferencia cero en conteos y montos, y ningún registro histórico se puede editar.
 
-## EP-11 · Acceso y roles (pendiente)
+## EP-11 · Acceso y roles
 
 - **Objetivo:** que cada persona entre con su usuario y solo haga lo que le corresponde según su rol.
 - **Prioridad:** Must.
-- **Estado:** **no se exploró porque no existe en el prototipo.** No se redactan historias hasta responder las preguntas abiertas 1 y 2 del OnePage (roles y segregación de funciones).
-- **Insumos ya conocidos:**
-  - La bitácora registra al usuario de cada acción.
-  - Los egresos guardan "registrado por".
-  - Aprobar, cerrar y reabrir son las acciones sensibles candidatas a tener un permiso propio.
+- **Alcance:**
+  - Inicio y cierre de sesión.
+  - Administración de usuarios con uno o varios roles.
+  - Matriz de permisos aplicada en la pantalla y en el servidor.
+- **Decisiones:**
+  - D1: quien registra un egreso puede aprobarlo si tiene el rol de aprobador.
+  - D2: solo el Responsable de cierre reabre meses.
+- **Fuera de alcance:** el método técnico de inicio de sesión (lo define Architect).
+- **Done cuando:** ninguna acción sensible se puede ejecutar sin el rol que corresponde, ni desde la pantalla ni llamando directo al servidor, y toda entrada de la bitácora tiene un usuario real.
+- **Pendiente:** confirmar la lista final de roles y quién es el administrador del sistema.

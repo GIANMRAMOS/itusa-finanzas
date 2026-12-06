@@ -1,6 +1,6 @@
 # EP-04 · Carga masiva — Historias de usuario
 
-> Prioridad de la épica: **Should** · Ver [01-epicas.md](../01-epicas.md)
+> Prioridad de la épica: **Should** · Ver [01-epicas.md](../01-epicas.md) · Incluye tickets de NinjaOne (D3).
 > Tipos de carga:
 > - **Facturas (Revenue de QuickBooks).** Columnas: Transaction date, Customer, Invoice, Product/Service, Description, Amount, R/P.
 > - **Egresos (banco y tarjeta).** Columnas: fecha, proveedor, monto, categoría, subcategoría, concepto, cliente, clase y factura QBO.
@@ -175,3 +175,47 @@ Escenario 3: Egresos vinculados a sus facturas
 | CP-04.4.1 | Revertir | Lote recién contabilizado | 1. Abrir el lote. 2. Motivo "Archivo equivocado". 3. Revertir | Registros eliminados; lote revertido; bitácora | Esc. 1 |
 | CP-04.4.2 | Mes cerrado | Lote de un mes ya cerrado | 1. Abrir el lote | Alerta; sin acción | Esc. 2 |
 | CP-04.4.3 | Egreso vinculado | Escenario "lote con dependencias" | 1. Abrir el lote | Alerta con los IDs | Esc. 3 |
+
+---
+
+## HU-04.5: Cargar los tickets de NinjaOne por archivo
+
+Como **analista de finanzas**, quiero **importar la exportación de tickets de NinjaOne**, para **no digitar las horas una por una**.
+**Prioridad:** Should · **Origen:** decisión D3 (no existe en el prototipo).
+
+> ⚠️ **Falta un archivo de ejemplo** de la exportación de NinjaOne para fijar las columnas. Los campos mínimos que se esperan son los del formulario de horas (HU-03.1): ID de ticket, fecha, técnico, cliente, referencia, código de servicio, horas y descripción.
+
+**Notas de negocio:** sigue el mismo asistente de 4 pasos (archivo, columnas, validación y resultado) y cada fila se valida con las reglas de HU-03.1.
+
+**Criterios de aceptación:**
+```gherkin
+Escenario 1: Tipo de carga "Tickets (NinjaOne)"
+  Dado la pantalla de Carga masiva
+  Cuando elijo el tipo "Tickets (NinjaOne)" y subo la exportación
+  Entonces paso al mapeo de columnas con los campos del formulario de horas
+
+Escenario 2: Validación por fila
+  Dado filas con un ticket ya registrado, un técnico o cliente inexistente, un mes cerrado, 0 horas o más de 12 h
+  Cuando se valida el archivo
+  Entonces cada fila muestra el error correspondiente, con el mismo texto que en el formulario
+
+Escenario 3: Técnico o cliente por nombre
+  Dado que la exportación trae nombres en lugar de IDs
+  Cuando se valida
+  Entonces el técnico y el cliente se buscan por nombre o alias, y se sugiere el más parecido si no hay coincidencia
+
+Escenario 4: Contabilizar y revertir
+  Dado filas válidas
+  Cuando contabilizo
+  Entonces los tickets se crean con origen L-### y se pueden revertir como cualquier lote (HU-04.4), salvo que alguno ya esté facturado
+```
+
+**Casos de prueba:**
+
+| ID | Caso | Precondición | Pasos | Resultado esperado | Criterio |
+|---|---|---|---|---|---|
+| CP-04.5.1 | Elegir tipo y mapear | Archivo de ejemplo de NinjaOne | 1. Tipo Tickets. 2. Subir | Mapeo con los campos de horas | Esc. 1 |
+| CP-04.5.2 | Ticket repetido | Fila con NJ-48213 ya registrado | 1. Validar | "El ticket NJ-48213 ya está registrado." | Esc. 2 |
+| CP-04.5.3 | Más de 12 h | Fila con 14 h | 1. Validar | "Máximo 12 h por ticket." | Esc. 2 |
+| CP-04.5.4 | Técnico parecido | Fila con un nombre mal escrito | 1. Validar | Sugerencia del técnico más parecido | Esc. 3 |
+| CP-04.5.5 | Revertir con un ticket facturado | Lote con un ticket ya facturado | 1. Abrir el lote | No se puede revertir; se indica el ticket | Esc. 4 |

@@ -109,7 +109,7 @@ Escenario 6: Inmutabilidad
 Como **responsable de cierre**, quiero **reabrir un mes cerrado indicando el motivo**, para **corregir un error imprescindible dejando rastro**.
 **Prioridad:** Must
 
-> ⚠️ **Pendiente EP-11:** definir quién puede reabrir y si requiere la aprobación de otra persona.
+> **Decisión D2:** solo el rol **Responsable de cierre** puede reabrir un mes. Necesita un motivo, pero no la aprobación de otra persona.
 
 **Criterios de aceptación:**
 ```gherkin
@@ -128,6 +128,11 @@ Escenario 3: Motivo corto
   Dado un motivo de menos de 10 caracteres
   Cuando reviso la acción
   Entonces "Reabrir mes" está deshabilitado
+
+Escenario 4: Usuario sin el rol
+  Dado un usuario que no es Responsable de cierre
+  Cuando abre un mes cerrado
+  Entonces ve el resumen del mes, pero no la sección "Reabrir mes"
 ```
 
 **Casos de prueba:**
@@ -137,3 +142,4 @@ Escenario 3: Motivo corto
 | CP-07.3.1 | Reabrir el último | Sep 2026 cerrado y Oct abierto | 1. Abrir Sep. 2. Motivo de 10 o más caracteres. 3. Reabrir | Abierto; bitácora | Esc. 1 |
 | CP-07.3.2 | Reabrir uno intermedio | Ago y Sep cerrados | 1. Abrir Ago | Error; botón deshabilitado | Esc. 2 |
 | CP-07.3.3 | Motivo corto | — | 1. Motivo "error" | Botón deshabilitado | Esc. 3 |
+| CP-07.3.4 | Sin el rol | Usuario analista | 1. Abrir un mes cerrado | No aparece "Reabrir mes" | Esc. 4 |

@@ -1,6 +1,6 @@
 # OnePage — ITUSA Sistema Financiero
 
-> Versión 0.1 · 2026-12-06 · Autor: ProductOwner
+> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06.
 > Fuente: exploración funcional del prototipo `itusa-sistema-financiero.html` (31 pantallas y paneles, 41 escenarios).
 
 ## Objetivo
@@ -40,9 +40,9 @@ Hoy esos datos viven en QuickBooks y en planillas Excel. Con eso no se puede cal
 - **Inicio:** pendientes que afectan el cierre. **Bitácora:** registro de todas las acciones.
 - **Migración histórica:** QuickBooks de enero 2025 a octubre 2026, de solo lectura.
 
-## Fuera de alcance (según el prototipo)
+## Fuera de alcance
 
-- Emitir o enviar facturas al cliente: el documento fiscal sigue saliendo de QuickBooks.
+- Emitir o enviar facturas al cliente: **QuickBooks sigue emitiendo el documento fiscal** (decisión D4). El sistema registra las facturas a mano o por carga masiva y calcula los márgenes.
 - Cobranza, cuentas por cobrar y conciliación bancaria.
 - Pagar a proveedores: el sistema registra egresos, no los paga.
 - Planilla: solo se usa el costo mensual de cada técnico para calcular su costo hora.
@@ -50,13 +50,13 @@ Hoy esos datos viven en QuickBooks y en planillas Excel. Con eso no se puede cal
 
 ## Usuarios y roles
 
-El prototipo funciona con **un solo usuario** ("Tú") y no tiene inicio de sesión ni roles. Los roles de abajo salen de las acciones que se ven en el prototipo y **hay que validarlos**:
+El prototipo funciona con **un solo usuario** ("Tú") y no tiene inicio de sesión ni roles. Los roles de abajo salen de las acciones que se ven en el prototipo. Sus permisos están en [EP-11](historias/EP-11-acceso-roles.md):
 
 | Rol (propuesto) | Qué hace en el sistema |
 |---|---|
 | Analista de finanzas | Registra facturas, egresos y horas. Hace cargas masivas. Vincula costos. |
-| Aprobador de egresos | Aprueba o rechaza los egresos desde el umbral ($1,000 por defecto). |
-| Responsable de cierre | Cierra y reabre meses, y justifica las observaciones. |
+| Aprobador de egresos | Aprueba o rechaza los egresos desde el umbral ($1,000 por defecto). Puede aprobar los que registró él mismo (D1). |
+| Responsable de cierre | Cierra meses y justifica las observaciones. **Es el único rol que puede reabrir un mes** (D2). |
 | Administrador de maestros | Mantiene clientes, servicios, contratos, proyectos, personal, categorías y parámetros. |
 | Gerencia / account manager | Consulta reportes y el inicio. |
 
@@ -67,14 +67,14 @@ El prototipo funciona con **un solo usuario** ("Tú") y no tiene inicio de sesi�
 | EP-01 | Facturación | Must | Registrar facturas válidas y conocer su margen por línea |
 | EP-02 | Egresos y aprobación | Must | Registrar gastos, aprobarlos y unir los costos directos a lo facturado |
 | EP-03 | Horas y tickets | Must | Costear las horas técnicas y cobrar las horas a demanda y los excedentes |
-| EP-04 | Carga masiva | Should | Importar facturas y egresos en lote con las mismas reglas que los formularios |
+| EP-04 | Carga masiva | Should | Importar facturas, egresos y tickets de NinjaOne en lote con las mismas reglas que los formularios |
 | EP-05 | Maestros comerciales | Must | Clientes, servicios, contratos y proyectos limpios y completos |
 | EP-06 | Maestros de costos y parámetros | Must | Costo hora, naturaleza de los gastos y reglas de cálculo configurables |
 | EP-07 | Cierre de periodo | Must | Cerrar meses sin descuadres y dejarlos inmutables |
 | EP-08 | Reportes de rentabilidad | Should | Ver resultados y márgenes desde lo registrado |
 | EP-09 | Inicio y bitácora | Should | Saber qué resolver hoy y quién hizo qué |
 | EP-10 | Migración del histórico | Must | Traer QuickBooks 2025–2026 de solo lectura y cuadrado |
-| EP-11 | Acceso y roles | Must | **Pendiente de definir:** no existe en el prototipo |
+| EP-11 | Acceso y roles | Must | Entrar con un usuario propio y actuar según el rol |
 
 El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario de [historias/](historias/).
 
@@ -95,10 +95,13 @@ El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario d
    - Facturas con el mismo cliente y el mismo total en ±7 días.
    - Egresos con el mismo proveedor y el mismo monto en ±3 días.
 6. **Solo cuenta lo confirmado:** solo las facturas *emitidas* son ingreso y solo los egresos *aprobados* afectan el resultado.
-7. **Trazabilidad:** toda acción que cambia datos queda en la bitácora con fecha, usuario, registro y detalle.
+7. **Trazabilidad:** toda acción que cambia datos queda en la bitácora con fecha, usuario, registro y detalle, **incluidos los maestros** (D8).
 8. **Histórico:**
    - Lo migrado es de solo lectura y se corrige con ajustes en un mes abierto.
    - Lo cargado en lote se corrige revirtiendo el lote.
+9. **Lo cerrado no cambia por configuración:**
+   - Reclasificar una subcategoría solo afecta a los meses abiertos (D6).
+   - Un cambio de parámetros recalcula los meses abiertos y deja los cerrados con los valores vigentes al cerrarlos (D7).
 
 ## Fórmulas clave (observadas)
 
@@ -115,20 +118,36 @@ El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario d
 | Tema | Estado |
 |---|---|
 | Pantallas, formularios, validaciones, fórmulas y estados | ✅ Observado en el prototipo |
-| Roles, permisos e inicio de sesión | ⚠️ No existe en el prototipo: pendiente (EP-11) |
-| Segregación de funciones (¿quien registra un egreso puede aprobarlo?) | ⚠️ Pendiente. El prototipo guarda "registrado por", pero no lo controla |
-| Integración con QuickBooks y NinjaOne (API o archivo) | ⚠️ El prototipo solo muestra la carga por archivo y tickets con origen "NinjaOne" |
-| Guardado de datos | ⚠️ El prototipo es local y pierde los datos al recargar |
-| Idioma de la interfaz | ⚠️ El prototipo está en español y el DS de IT USA pide inglés de EE. UU. para el público externo. Al ser un sistema interno, hay que confirmar el idioma |
+| Roles, permisos e inicio de sesión | ✅ Definido en EP-11 (D1, D2). Falta confirmar la lista final de roles y quién ocupa cada uno |
+| Integración con QuickBooks | ✅ Sin integración: QuickBooks emite y el sistema registra a mano o por carga masiva (D4) |
+| Integración con NinjaOne | ✅ Carga por archivo (D3). ⚠️ Falta un archivo de ejemplo para definir las columnas |
+| Guardado de datos | ⚠️ El prototipo es local y pierde los datos al recargar. Lo define Architect |
+| Idioma de la interfaz | ✅ Español (D5) |
 | Formato de fecha | ⚠️ El prototipo usa AAAA-MM-DD (ver el informe de UX) |
+| Egresos «NOT approved» migrados como Pendiente | ⚠️ Choca con el cierre (ver la pregunta abierta 1) |
 
-## Preguntas abiertas para Gianmarco
+## Decisiones tomadas (Gianmarco, 2026-12-06)
 
-1. ¿Quiénes usarán el sistema y con qué roles? ¿Una misma persona puede registrar y aprobar el mismo egreso?
-2. ¿Quién puede reabrir un mes cerrado? ¿Necesita aprobación de otra persona?
-3. ¿Los tickets de NinjaOne llegan por integración automática o se cargan a mano o por archivo?
-4. ¿El sistema convive con QuickBooks (QuickBooks emite y el sistema analiza) o algún día lo reemplaza?
-5. ¿La interfaz queda en español o pasa a inglés?
+| # | Tema | Decisión | Afecta |
+|---|---|---|---|
+| D1 | Aprobar egresos propios | **Se permite.** Quien registra un egreso puede aprobarlo, si tiene el permiso de aprobador. La bitácora registra quién registró y quién aprobó | HU-02.3, EP-11 |
+| D2 | Reabrir un mes cerrado | **Solo el rol Responsable de cierre**, con motivo obligatorio. No necesita una segunda aprobación | HU-07.3, EP-11 |
+| D3 | Tickets de NinjaOne | **Carga por archivo**, además del registro manual | HU-04.5 (nueva) |
+| D4 | QuickBooks | **Convive:** QuickBooks emite la factura fiscal. El sistema la registra a mano (primera instancia) o por carga masiva | EP-01, EP-04 |
+| D5 | Idioma | **Español** | Toda la interfaz |
+| D6 | Reclasificar subcategorías | **Solo hacia adelante:** los meses cerrados conservan su clasificación | HU-06.2 |
+| D7 | Cambio de parámetros | **Se recalculan los meses abiertos.** Los cerrados quedan fijos | HU-06.3 |
+| D8 | Bitácora de maestros | **Sí:** también se registran servicios, contratos, proyectos, técnicos, subcategorías y parámetros | HU-09.2 |
+| D9 | Egresos «NOT approved» de QuickBooks | **Se migran como Pendiente** | HU-10.1, HU-10.2 |
+
+## Preguntas abiertas
+
+1. **D9 frente al cierre:** los 197 egresos «NOT approved» son de meses que la migración deja cerrados (hasta septiembre 2026). Un egreso pendiente en un mes cerrado no se puede aprobar ni rechazar sin reabrir el mes, y la migración es de solo lectura. Alternativas:
+   - (a) Reabrir cada mes afectado para decidirlos.
+   - (b) Permitir decidir solo esos egresos aunque su mes esté cerrado, como excepción registrada en la bitácora.
+   - (c) Revisarlos antes de la migración y cargarlos ya decididos.
+2. **Roles finales:** ¿la lista de 5 roles de arriba es la correcta? ¿Una persona puede tener varios roles?
+3. **Columnas de NinjaOne:** se necesita un archivo de ejemplo de la exportación.
 
 ## Documentos relacionados
 
