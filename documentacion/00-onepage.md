@@ -1,7 +1,7 @@
 # OnePage — ITUSA Sistema Financiero
 
 > Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D12).
-> Fuente: exploración funcional del prototipo `itusa-sistema-financiero.html` (31 pantallas y paneles, 41 escenarios).
+> Fuente: exploración funcional del prototipo `prototipo/itusa-sistema-financiero.html` (31 pantallas y paneles, 41 escenarios).
 
 ## Objetivo
 
@@ -160,4 +160,4 @@ El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario d
 - [03-modelo-datos.md](03-modelo-datos.md): modelo de datos detallado y migración inicial.
 - [historias/](historias/): historias de usuario con criterios Gherkin y casos de prueba, un archivo por épica.
 - [ux-revision-sistema-financiero.md](ux-revision-sistema-financiero.md): revisión de UX del prototipo y criterios responsive.
-- Prototipo: [../itusa-sistema-financiero.html](../itusa-sistema-financiero.html).
+- Prototipo: [../prototipo/itusa-sistema-financiero.html](../prototipo/itusa-sistema-financiero.html).

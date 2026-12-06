@@ -1,4 +1,4 @@
-# Revisión UX — ITUSA Sistema financiero (`itusa-sistema-financiero.html`) — 06/12/2026
+# Revisión UX — ITUSA Sistema financiero (`prototipo/itusa-sistema-financiero.html`) — 06/12/2026
 
 ## Objetivo del usuario y dispositivos
 Equipo interno de IT USA Services (administración y finanzas, account managers): registrar facturas, egresos y horas, cargar archivos en lote, mantener los maestros y cerrar el mes sin descuadres. El uso principal es en escritorio. El celular sirve para consultas y acciones rápidas: revisar pendientes, aprobar o registrar algo puntual.

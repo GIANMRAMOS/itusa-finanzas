@@ -1,7 +1,7 @@
 # Arquitectura — ITUSA Sistema Financiero — 2026-12-06
 
 > Autor: Architect · Modo: **diseño nuevo**
-> Insumos: [OnePage](00-onepage.md) (decisiones D1 a D9), [épicas](01-epicas.md), [historias](historias/) y el prototipo `itusa-sistema-financiero.html`.
+> Insumos: [OnePage](00-onepage.md) (decisiones D1 a D9), [épicas](01-epicas.md), [historias](historias/) y el prototipo `prototipo/itusa-sistema-financiero.html`.
 > Restricciones confirmadas por Gianmarco:
 > - Stack Vue 3 + Vite + Supabase + Vercel.
 > - De 1 a 5 usuarios.
@@ -98,12 +98,11 @@ El prototipo es un **único HTML de 302 KB**: el antipatrón que hay que evitar.
 | Bitácora | `/bitacora` | `views/BitacoraView.vue` | — |
 | Ayuda | `/ayuda` | `views/AyudaView.vue` | — |
 | *(EP-11)* Usuarios | `/admin/usuarios` | `views/admin/UsuariosView.vue` | `nuevo`, `:id` |
-| *(EP-11)* Iniciar sesión | `/login` | `views/LoginView.vue` | — |
+| *(EP-11)* Iniciar sesión | `/ingresar` | `views/IngresarView.vue` | — |
 
 ```ts
 // src/router/index.ts (extracto)
 { path: '/facturacion', component: () => import('@/views/facturacion/FacturacionView.vue'),
-  meta: { roles: ['analista', 'aprobador', 'cierre', 'maestros', 'gerencia'] },
   children: [
     { path: 'nueva', component: () => import('@/views/facturacion/FacturaFormPanel.vue'), meta: { roles: ['analista'] } },
     { path: ':num', component: () => import('@/views/facturacion/FacturaDetallePanel.vue') },
@@ -111,6 +110,8 @@ El prototipo es un **único HTML de 302 KB**: el antipatrón que hay que evitar.
 ```
 
 El `meta.roles` del router solo sirve para la navegación. La autorización real está en RLS y en las RPC (A12).
+
+Regla: una ruta sin `meta.roles` la puede abrir cualquier usuario con sesión válida (con al menos un rol). Las rutas de acción (por ejemplo `facturacion/nueva`) sí declaran `meta.roles`; el guardia evalúa todos los registros de `to.matched`, incluidas las rutas hijas.
 
 ---
 
@@ -120,7 +121,7 @@ El `meta.roles` del router solo sirve para la navegación. La autorización real
 SiFi/
 ├─ documentacion/                 backlog, arquitectura, UX
 ├─ prototipo/
-│  └─ itusa-sistema-financiero.html   (se mueve aquí desde la raíz)
+│  └─ itusa-sistema-financiero.html
 ├─ src/
 │  ├─ main.ts · App.vue
 │  ├─ router/index.ts
@@ -130,7 +131,7 @@ SiFi/
 │  │  ├─ datos/                   DataTable (con modo tarjetas en móvil), FilterBar, Paginador
 │  │  ├─ form/                    Campo, SelectCliente, LineasFactura
 │  │  └─ feedback/                PanelValidacion, Toast, Alerta, KpiCard
-│  ├─ stores/                     auth · facturacion · egresos · horas · carga · maestros · cierre · reportes
+│  ├─ stores/                     sesion · facturacion · egresos · horas · carga · maestros · cierre · reportes
 │  ├─ servicios/                  supabase.ts · facturas.ts · egresos.ts · … (vistas y RPC)
 │  ├─ dominio/                    sin Vue y sin Supabase
 │  │  ├─ dinero.ts · fechas.ts · normalizar.ts (norm, levenshtein, similar)
@@ -248,8 +249,9 @@ Los maestros simples (servicios, contratos, proyectos, técnicos y categorías) 
   - **Cómo resolverlo:** dentro de la RPC, insertar en bloque desde `jsonb_to_recordset`, en lugar de fila por fila. Si aun así pasa del límite, partir en bloques de 2,000 filas dentro del mismo lote, con el estado `en_proceso`.
 
 ### 🟢 Bajo
-- [ ] **Prototipo en la raíz del repositorio.**
+- [x] **Prototipo en la raíz del repositorio.**
   - **Cómo resolverlo:** moverlo a `prototipo/` cuando se cree el proyecto Vue, para que no se confunda con el `index.html` de Vite.
+  - Resuelto: movido a `prototipo/`.
 
 ---
 

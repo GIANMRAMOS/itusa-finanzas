@@ -1,0 +1,22 @@
+/* ── Complementos de la app: clases nuevas que no existen en el prototipo ──
+   Solo usa tokens del IT USA DS. No modifica itusa-ds.css ni app.css. */
+
+/* Pantalla de ingreso */
+.app-ingreso { min-height: 100vh; display: grid; place-items: center; padding: var(--space-24) var(--space-16); background: var(--color-bg-page); box-sizing: border-box; }
+.app-ingreso__tarjeta { width: 100%; max-width: 400px; padding: 0; overflow: hidden; gap: 0; }
+.app-ingreso__marca { display: flex; justify-content: center; padding: var(--space-24); background: var(--color-bg-brand-strong); }
+.app-ingreso__marca img { height: 32px; width: auto; }
+.app-ingreso__cuerpo { display: flex; flex-direction: column; gap: var(--space-16); padding: var(--space-24); }
+.app-ingreso__cuerpo form { display: flex; flex-direction: column; gap: var(--space-16); }
+
+/* Nombre del usuario en la barra superior */
+.app-usuario { max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--color-text-on-brand); font-size: 14px; }
+
+/* Bloque de "En construcción" */
+.app-construccion { min-height: 160px; justify-content: center; }
+
+@media (max-width: 600px) {
+  .app-usuario { display: none; }
+  .app-ingreso .itu-field__value { font-size: 16px; }
+  .app-ingreso .itu-btn { min-height: 44px; font-size: 16px; }
+}

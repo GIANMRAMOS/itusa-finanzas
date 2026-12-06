@@ -1,6 +1,6 @@
 # Documentación — ITUSA Sistema Financiero
 
-Backlog ágil del sistema, armado a partir de la exploración funcional del prototipo [`itusa-sistema-financiero.html`](../itusa-sistema-financiero.html).
+Backlog ágil del sistema, armado a partir de la exploración funcional del prototipo [`prototipo/itusa-sistema-financiero.html`](../prototipo/itusa-sistema-financiero.html).
 
 | Documento | Contenido |
 |---|---|

@@ -1,1 +1,18 @@
 .DS_Store
+
+# Variables de entorno (llaves de Supabase): nunca al repositorio
+.env
+.env.*
+!.env.example
+
+# Archivos temporales de la CLI de Supabase
+supabase/.temp/
+supabase/.branches/
+
+# Dependencias y build (Vite)
+node_modules/
+dist/
+
+# Cobertura de pruebas y archivos de compilación incremental
+coverage/
+*.tsbuildinfo

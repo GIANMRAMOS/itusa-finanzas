@@ -1,0 +1,346 @@
+/* itusa-ds.css · Tokens + componentes del IT USA Services DS v1.0
+   Basado en la marca de itusaservices.com (Open Sans, azul marino + cian del logo).
+   Pegar completo dentro del <style> de la página. No editar los valores. */
+:root {
+  /* Primitivos · marca (tomados de itusaservices.com y del logo) */
+  --navy-900: #17213A;   /* texto más oscuro del sitio */
+  --navy-800: #1B2B4F;   /* footer, barras y heros */
+  --navy-700: #213662;   /* azul del logo */
+  --navy-600: #25365F;   /* títulos y botones del sitio */
+  --navy-500: #2E4B88;   /* links y estados de marca */
+  --navy-100: #E9EDF5;
+  --cyan-600: #0089BF;   /* cian para texto sobre blanco (derivado del logo, mejor contraste) */
+  --cyan-500: #00A9E3;   /* cian del logo */
+  --cyan-450: #00ADF1;   /* cian del sitio */
+  --sky-400: #2EA3F2;    /* azul claro del sitio */
+  --cyan-100: #E5F6FD;
+  --cyan-50: #F2FAFE;
+  --white: #FFFFFF;
+  --gray-800: #4A4A4A;
+  --gray-700: #666666;   /* texto de párrafos del sitio */
+  --gray-600: #706F6F;   /* texto de apoyo del sitio */
+  --gray-500: #9A9A9A;
+  --gray-400: #B8B8B8;
+  --gray-300: #E2E2E2;   /* bordes */
+  --gray-200: #EDEDED;
+  --gray-150: #F3F2F2;   /* fondos neutros del sitio */
+  --gray-100: #F6F7F6;   /* fondo de secciones del sitio */
+  --gray-disable: #C4C4C4;
+  --estado-exito-100: #E7F6EF;
+  --estado-exito-600: #1A8F5F;
+  --estado-pendiente-100: #FCEFE0;
+  --estado-pendiente-600: #B86F0A;
+  --estado-error-100: #FBE7E8;
+  --estado-error-600: #D23440;
+  --overlay-60: #17213A99;
+  /* Semánticos (usar estos en componentes) */
+  --color-bg-brand: var(--navy-600);
+  --color-bg-brand-hover: var(--navy-800);
+  --color-bg-brand-pressed: var(--navy-900);
+  --color-bg-brand-subtle: var(--cyan-100);
+  --color-bg-brand-strong: var(--navy-800);
+  --color-bg-accent: var(--cyan-450);
+  --color-bg-surface: var(--white);
+  --color-bg-subtle: var(--cyan-50);
+  --color-bg-page: var(--gray-100);
+  --color-bg-neutral: var(--gray-150);
+  --color-bg-disabled: var(--gray-200);
+  --color-bg-inverse: var(--navy-900);
+  --color-bg-overlay: var(--overlay-60);
+  --color-text-primary: var(--gray-700);
+  --color-text-strong: var(--navy-600);
+  --color-text-secondary: var(--gray-600);
+  --color-text-placeholder: var(--gray-500);
+  --color-text-disabled: var(--gray-disable);
+  --color-text-on-brand: var(--white);
+  --color-text-on-accent: var(--navy-900);
+  --color-text-inverse: var(--white);
+  --color-text-brand: var(--navy-500);
+  --color-text-accent: var(--cyan-600);
+  --color-text-accent-on-dark: var(--cyan-450);
+  --color-text-link: var(--navy-500);
+  --color-text-error: var(--estado-error-600);
+  --color-text-success: var(--estado-exito-600);
+  --color-text-warning: var(--estado-pendiente-600);
+  --color-border-default: var(--gray-300);
+  --color-border-strong: var(--gray-400);
+  --color-border-focus: var(--sky-400);
+  --color-border-brand: var(--navy-600);
+  --color-border-error: var(--estado-error-600);
+  --color-border-disabled: var(--gray-200);
+  --color-border-on-brand: var(--white);
+  --color-border-on-dark: #FFFFFF59;
+  --color-icon-default: var(--gray-600);
+  --color-icon-strong: var(--navy-600);
+  --color-icon-brand: var(--navy-500);
+  --color-icon-accent: var(--cyan-500);
+  --color-icon-on-brand: var(--white);
+  --color-icon-disabled: var(--gray-disable);
+  --color-icon-info: var(--sky-400);
+  --color-icon-error: var(--estado-error-600);
+  --color-icon-success: var(--estado-exito-600);
+  --color-icon-warning: var(--estado-pendiente-600);
+  --color-status-exito-bg: var(--estado-exito-100);
+  --color-status-exito-text: var(--estado-exito-600);
+  --color-status-exito-border: var(--estado-exito-600);
+  --color-status-pendiente-bg: var(--estado-pendiente-100);
+  --color-status-pendiente-text: var(--estado-pendiente-600);
+  --color-status-pendiente-border: var(--estado-pendiente-600);
+  --color-status-error-bg: var(--estado-error-100);
+  --color-status-error-text: var(--estado-error-600);
+  --color-status-error-border: var(--estado-error-600);
+  --color-status-info-bg: var(--cyan-100);
+  --color-status-info-text: var(--navy-500);
+  --color-status-info-border: var(--cyan-500);
+  /* Espaciado, radios y tamaños */
+  --space-0: 0px;
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-48: 48px;
+  --space-64: 64px;
+  --space-80: 80px;
+  --radius-none: 0px;
+  --radius-xs: 4px;
+  --radius-chip: 4px;
+  --radius-button: 4px;   /* botones rectos, como en el sitio */
+  --radius-card: 12px;    /* cards del sitio */
+  --radius-input: 8px;
+  --radius-modal: 16px;
+  --radius-full: 999px;
+  --button-height-web-l: 56px;
+  --button-height-web-m: 48px;
+  --button-height-web-s: 40px;
+  --button-height-mobile-l: 48px;
+  --button-height-mobile-m: 44px;
+  --button-height-mobile-s: 36px;
+  --input-height-web: 56px;
+  --input-height-mobile: 52px;
+  --icon-s: 16px;
+  --icon-m: 20px;
+  --icon-l: 24px;
+  --border-width: 1px;
+  --border-width-focus: 2px;
+  /* Fuente y elevaciones */
+  --font-sans: 'Open Sans', Arial, Helvetica, sans-serif;
+  --elevacion-baja: 0 2px 5px #17213A1A;
+  --elevacion-media: 0 6px 16px #17213A1F;
+  --elevacion-alta: 0 16px 40px #17213A33;
+}
+
+/* IT USA Services DS · componentes de UI en CSS. Clases con prefijo itu-. */
+
+.itu-ui { font-family: var(--font-sans); color: var(--color-text-primary); -webkit-font-smoothing: antialiased; }
+.itu-ui *, .itu-ui *::before, .itu-ui *::after { box-sizing: border-box; }
+.itu-icon { width: var(--icon-m); height: var(--icon-m); flex: none; }
+.itu-icon--s { width: var(--icon-s); height: var(--icon-s); }
+
+/* ───── Button ───── */
+.itu-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8); height: var(--button-height-web-m); padding: 0 var(--space-24); border: var(--border-width) solid transparent; border-radius: var(--radius-button); font: 600 14px/1 var(--font-sans); letter-spacing: .2px; cursor: pointer; white-space: nowrap; background: var(--color-bg-brand); color: var(--color-text-on-brand); text-decoration: none; }
+.itu-btn:hover { background: var(--color-bg-brand-hover); }
+.itu-btn:focus-visible { outline: var(--border-width-focus) solid var(--color-border-focus); outline-offset: 2px; }
+.itu-btn--l { height: var(--button-height-web-l); padding: 0 var(--space-32); font-size: 16px; }
+.itu-btn--s { height: var(--button-height-web-s); padding: 0 var(--space-16); font-size: 12px; }
+.itu-btn--mobile { height: var(--button-height-mobile-m); }
+.itu-btn--mobile.itu-btn--l { height: var(--button-height-mobile-l); }
+.itu-btn--mobile.itu-btn--s { height: var(--button-height-mobile-s); }
+.itu-btn--secondary { background: transparent; color: var(--color-text-brand); border-color: var(--color-border-brand); }
+.itu-btn--secondary:hover, .itu-btn--tertiary:hover { background: var(--color-bg-brand-subtle); }
+.itu-btn--tertiary { background: transparent; color: var(--color-text-brand); }
+.itu-btn--block { display: flex; width: 100%; }
+.itu-btn--on-dark { background: var(--color-bg-surface); color: var(--color-text-brand); }
+.itu-btn--on-dark.itu-btn--secondary { background: transparent; color: var(--color-text-on-brand); border-color: var(--color-border-on-brand); }
+.itu-btn:disabled, .itu-btn--disabled { background: var(--color-bg-disabled); color: var(--color-text-disabled); border-color: transparent; cursor: not-allowed; }
+.itu-btn--loading { color: transparent; position: relative; pointer-events: none; }
+.itu-btn--loading::after { content: ""; position: absolute; width: 18px; height: 18px; border: 2px solid var(--color-text-on-brand); border-right-color: transparent; border-radius: 50%; animation: itu-spin .8s linear infinite; }
+@keyframes itu-spin { to { transform: rotate(360deg); } }
+
+/* ───── Input / Dropdown ───── */
+.itu-field { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.itu-field__box { position: relative; display: flex; align-items: center; gap: var(--space-8); height: var(--input-height-web); padding: 0 var(--space-16); background: var(--color-bg-surface); border: var(--border-width) solid var(--color-border-default); border-radius: var(--radius-input); }
+.itu-field--mobile .itu-field__box { height: var(--input-height-mobile); }
+.itu-field__text { display: flex; flex-direction: column; justify-content: center; flex: 1; min-width: 0; gap: var(--space-2); }
+.itu-field__label { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.itu-field__value { font-size: 16px; line-height: 22px; color: var(--color-text-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 0; outline: 0; padding: 0; background: transparent; font-family: inherit; }
+.itu-field__placeholder { font-size: 16px; color: var(--color-text-placeholder); }
+.itu-field__help { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); padding-left: var(--space-16); }
+.itu-field__chevron { color: var(--color-icon-default); }
+.itu-field--focus .itu-field__box { border: var(--border-width-focus) solid var(--color-border-focus); }
+.itu-field--error .itu-field__box { border-color: var(--color-border-error); }
+.itu-field--error .itu-field__help { color: var(--color-text-error); }
+.itu-field--disabled .itu-field__box { background: var(--color-bg-disabled); border-color: var(--color-border-disabled); }
+.itu-field--disabled .itu-field__value { color: var(--color-text-disabled); }
+.itu-menu { margin-top: var(--space-4); background: var(--color-bg-surface); border-radius: var(--radius-card); box-shadow: var(--elevacion-media); padding: var(--space-8) 0; }
+.itu-menu__opt { padding: var(--space-12) var(--space-16); font-size: 14px; color: var(--color-text-primary); }
+.itu-menu__opt--active { background: var(--color-bg-brand-subtle); color: var(--color-text-brand); font-weight: 500; }
+
+/* ───── Checkbox / Radio / Switch ───── */
+.itu-check { display: inline-flex; align-items: flex-start; gap: var(--space-12); font-size: 14px; line-height: 20px; color: var(--color-text-primary); cursor: pointer; }
+.itu-check__box { width: 20px; height: 20px; flex: none; border: var(--border-width-focus) solid var(--color-border-strong); border-radius: var(--radius-xs); background: var(--color-bg-surface); display: grid; place-items: center; }
+.itu-check--on .itu-check__box { background: var(--color-bg-brand); border-color: var(--color-bg-brand); }
+.itu-check--on .itu-check__box::after { content: ""; width: 10px; height: 6px; border: solid var(--color-text-on-brand); border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+.itu-check--radio .itu-check__box { border-radius: 50%; }
+.itu-check--radio.itu-check--on .itu-check__box { background: var(--color-bg-surface); }
+.itu-check--radio.itu-check--on .itu-check__box::after { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--color-bg-brand); transform: none; }
+.itu-check__desc { display: block; font-size: 12px; color: var(--color-text-secondary); margin-top: var(--space-2); }
+.itu-check--card { padding: var(--space-16); border: var(--border-width) solid var(--color-border-default); border-radius: var(--radius-card); background: var(--color-bg-surface); }
+.itu-check--card.itu-check--on { border-color: var(--color-border-brand); background: var(--color-bg-brand-subtle); }
+.itu-switch { display: inline-flex; align-items: center; gap: var(--space-12); font-size: 14px; color: var(--color-text-primary); }
+.itu-switch__track { width: 40px; height: 24px; border-radius: var(--radius-full); background: var(--color-border-strong); position: relative; flex: none; }
+.itu-switch__track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--color-bg-surface); box-shadow: var(--elevacion-baja); }
+.itu-switch--on .itu-switch__track { background: var(--color-bg-brand); }
+.itu-switch--on .itu-switch__track::after { left: 18px; }
+
+/* ───── Tag / Badge / Chip ───── */
+.itu-tag { display: inline-flex; align-items: center; gap: var(--space-4); height: 28px; padding: 0 var(--space-8); border-radius: var(--radius-chip); font: 500 12px/1 var(--font-sans); white-space: nowrap; background: var(--color-bg-brand-subtle); color: var(--color-text-brand); }
+.itu-tag--s { height: 22px; padding: 0 var(--space-4); font-size: 11px; }
+.itu-tag--info { background: var(--color-status-info-bg); color: var(--color-status-info-text); }
+.itu-tag--success { background: var(--color-status-exito-bg); color: var(--color-status-exito-text); }
+.itu-tag--warning { background: var(--color-status-pendiente-bg); color: var(--color-status-pendiente-text); }
+.itu-tag--error { background: var(--color-status-error-bg); color: var(--color-status-error-text); }
+.itu-tag--neutral { background: var(--color-bg-neutral); color: var(--color-text-primary); }
+.itu-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-full); background: var(--color-status-error-text); color: var(--color-text-on-brand); font: 700 11px/1 var(--font-sans); }
+.itu-chip { display: inline-flex; align-items: center; gap: var(--space-4); height: 36px; padding: 0 var(--space-16); border: var(--border-width) solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--color-bg-surface); font: 500 14px/1 var(--font-sans); color: var(--color-text-primary); }
+.itu-chip--on { background: var(--color-bg-inverse); border-color: var(--color-bg-inverse); color: var(--color-text-inverse); }
+
+/* ───── Selector (tabs) ───── */
+.itu-tabs { display: inline-flex; padding: var(--space-4); gap: var(--space-4); background: var(--color-bg-brand-subtle); border-radius: var(--radius-card); }
+.itu-tabs__tab { height: 40px; padding: 0 var(--space-16); border-radius: var(--radius-button); display: grid; place-items: center; font: 500 14px/1 var(--font-sans); color: var(--color-text-secondary); }
+.itu-tabs__tab--on { background: var(--color-bg-surface); color: var(--color-text-brand); box-shadow: var(--elevacion-baja); }
+
+/* ───── Stepper ───── */
+.itu-stepper { display: flex; align-items: flex-start; }
+.itu-step { flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--space-8); position: relative; font-size: 12px; color: var(--color-text-secondary); text-align: center; }
+.itu-step::before { content: ""; position: absolute; top: 16px; left: calc(-50% + 20px); right: calc(50% + 20px); height: 2px; background: var(--color-border-default); }
+.itu-step:first-child::before { display: none; }
+.itu-step__dot { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; border: var(--border-width-focus) solid var(--color-border-default); background: var(--color-bg-surface); font: 700 14px/1 var(--font-sans); color: var(--color-text-secondary); position: relative; }
+.itu-step--done .itu-step__dot, .itu-step--current .itu-step__dot { background: var(--color-bg-brand); border-color: var(--color-bg-brand); color: var(--color-text-on-brand); }
+.itu-step--done::before, .itu-step--current::before { background: var(--color-bg-brand); }
+.itu-step--current { color: var(--color-text-strong); font-weight: 500; }
+
+/* ───── Notificación / Alert ───── */
+.itu-note { display: flex; gap: var(--space-12); padding: var(--space-16); border-radius: var(--radius-card); background: var(--color-status-info-bg); border-left: 4px solid var(--color-status-info-border); font-size: 14px; line-height: 20px; color: var(--color-text-primary); }
+.itu-note__title { font-weight: 700; color: var(--color-text-strong); margin: 0 0 var(--space-4); }
+.itu-note__icon { color: var(--color-status-info-border); }
+.itu-note--success { background: var(--color-status-exito-bg); border-left-color: var(--color-status-exito-border); }
+.itu-note--success .itu-note__icon { color: var(--color-status-exito-text); }
+.itu-note--warning { background: var(--color-status-pendiente-bg); border-left-color: var(--color-status-pendiente-border); }
+.itu-note--warning .itu-note__icon { color: var(--color-status-pendiente-text); }
+.itu-note--error { background: var(--color-status-error-bg); border-left-color: var(--color-status-error-border); }
+.itu-note--error .itu-note__icon { color: var(--color-status-error-text); }
+.itu-link { color: var(--color-text-link); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+
+/* ───── Card ───── */
+.itu-card { background: var(--color-bg-surface); border-radius: var(--radius-modal); box-shadow: var(--elevacion-baja); padding: var(--space-24); display: flex; flex-direction: column; gap: var(--space-8); }
+.itu-card--bordered { box-shadow: none; border: var(--border-width) solid var(--color-border-default); }
+.itu-card--featured { background: var(--color-bg-brand); color: var(--color-text-on-brand); }
+.itu-card__label { font-size: 12px; font-weight: 500; color: var(--color-text-brand); text-transform: none; }
+.itu-card--featured .itu-card__label { color: var(--cyan-450); }
+.itu-card__title { font-size: 20px; line-height: 26px; font-weight: 700; color: var(--color-text-strong); margin: 0; }
+.itu-card--featured .itu-card__title { color: var(--color-text-on-brand); }
+.itu-card__price { font-size: 28px; font-weight: 700; color: var(--color-text-strong); }
+.itu-card__price small { font-size: 14px; font-weight: 400; color: var(--color-text-secondary); }
+.itu-card__list { list-style: none; margin: var(--space-8) 0; padding: 0; display: grid; gap: var(--space-8); font-size: 14px; }
+.itu-card__list li::before { content: "✓"; color: var(--color-icon-success); font-weight: 700; margin-right: var(--space-8); }
+
+/* ───── Header público ───── */
+.itu-header { height: 72px; display: flex; align-items: center; gap: var(--space-32); padding: 0 var(--space-32); background: var(--color-bg-surface); border-bottom: var(--border-width) solid var(--color-border-default); }
+.itu-header__logo { height: 28px; }
+.itu-header__product { font-weight: 700; color: var(--color-text-strong); padding-left: var(--space-24); border-left: var(--border-width) solid var(--color-border-default); }
+.itu-header__nav { display: flex; gap: var(--space-24); margin-left: auto; font-size: 14px; color: var(--color-text-primary); }
+
+/* ───── Apps internas y portal de clientes: barra superior, navegación lateral, tabla, KPI ───── */
+.itu-topbar { height: 56px; display: flex; align-items: center; gap: var(--space-16); padding: 0 var(--space-24); background: var(--color-bg-brand-strong); color: var(--color-text-on-brand); }
+.itu-topbar__logo { height: 22px; }
+.itu-topbar__app { font-weight: 700; font-size: 16px; }
+.itu-topbar__module { font-size: 14px; opacity: .85; padding-left: var(--space-16); border-left: 1px solid var(--color-border-on-dark); }
+.itu-topbar__right { margin-left: auto; display: flex; align-items: center; gap: var(--space-12); }
+.itu-topbar__profile { height: 32px; padding: 0 var(--space-12); border: var(--border-width) solid var(--color-border-on-brand); border-radius: var(--radius-button); display: flex; align-items: center; font-size: 12px; }
+.itu-avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--color-bg-accent); color: var(--color-text-on-accent); font: 700 12px/1 var(--font-sans); }
+.itu-sidenav { width: 240px; background: var(--color-bg-surface); border-right: var(--border-width) solid var(--color-border-default); padding: var(--space-16) var(--space-12); display: flex; flex-direction: column; gap: var(--space-4); }
+.itu-sidenav__section { font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--color-text-secondary); padding: var(--space-12) var(--space-12) var(--space-4); }
+.itu-navitem { display: flex; align-items: center; gap: var(--space-12); height: 40px; padding: 0 var(--space-12); border-radius: var(--radius-button); font-size: 14px; color: var(--color-text-primary); }
+.itu-navitem--on { background: var(--color-bg-brand-subtle); color: var(--color-text-brand); font-weight: 500; }
+.itu-navitem .itu-badge { margin-left: auto; }
+.itu-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--color-bg-surface); border: var(--border-width) solid var(--color-border-default); border-radius: var(--radius-card); overflow: hidden; font-size: 14px; }
+.itu-table th { text-align: left; font-size: 12px; font-weight: 500; color: var(--color-text-secondary); background: var(--color-bg-subtle); padding: var(--space-12) var(--space-16); border-bottom: var(--border-width) solid var(--color-border-default); }
+.itu-table td { padding: var(--space-12) var(--space-16); border-bottom: var(--border-width) solid var(--color-border-default); color: var(--color-text-primary); vertical-align: middle; }
+.itu-table tr:last-child td { border-bottom: 0; }
+.itu-table tr.itu-table__row--selected td { background: var(--color-bg-brand-subtle); }
+.itu-table__main { font-weight: 500; color: var(--color-text-strong); }
+.itu-table__code { display: block; font-size: 12px; color: var(--color-text-secondary); }
+.itu-filters { display: flex; flex-wrap: wrap; gap: var(--space-12); align-items: center; padding: var(--space-16); background: var(--color-bg-surface); border: var(--border-width) solid var(--color-border-default); border-radius: var(--radius-card); }
+.itu-filter { height: 40px; min-width: 160px; display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); padding: 0 var(--space-12); border: var(--border-width) solid var(--color-border-default); border-radius: var(--radius-button); font-size: 14px; color: var(--color-text-primary); background: var(--color-bg-surface); }
+.itu-filter__label { color: var(--color-text-secondary); margin-right: var(--space-4); }
+.itu-kpi { background: var(--color-bg-surface); border: var(--border-width) solid var(--color-border-default); border-radius: var(--radius-button); padding: var(--space-16); display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+.itu-kpi__label { font-size: 12px; color: var(--color-text-secondary); }
+.itu-kpi__value { font-size: 28px; line-height: 34px; font-weight: 700; color: var(--color-text-strong); }
+.itu-kpi__ref { font-size: 12px; color: var(--color-text-secondary); }
+.itu-kpi__delta { align-self: flex-start; display: inline-flex; gap: var(--space-4); align-items: center; height: 24px; padding: 0 var(--space-8); border-radius: var(--radius-full); font-size: 12px; font-weight: 500; background: var(--color-bg-neutral); color: var(--color-text-primary); }
+.itu-kpi__delta--bad { background: var(--color-status-error-bg); color: var(--color-status-error-text); }
+.itu-kpi__delta--good { background: var(--color-status-exito-bg); color: var(--color-status-exito-text); }
+
+/* ───── Comercial: resumen de cotización (Quote summary) ───── */
+.itu-quote { width: 400px; max-width: 100%; background: var(--color-bg-surface); border: var(--border-width) solid var(--color-border-default); border-radius: var(--radius-card); padding: var(--space-24); display: flex; flex-direction: column; gap: var(--space-16); }
+.itu-quote__head { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--color-text-secondary); }
+.itu-quote__amount { font-size: 32px; font-weight: 700; color: var(--color-text-strong); }
+.itu-quote__amount small { font-size: 14px; font-weight: 400; color: var(--color-text-secondary); }
+.itu-quote__rows { display: grid; gap: var(--space-8); padding-top: var(--space-16); border-top: var(--border-width) solid var(--color-border-default); font-size: 14px; }
+.itu-quote__row { display: flex; justify-content: space-between; }
+.itu-quote__row b { color: var(--color-text-strong); }
+
+/* ───── Layout de app interna ───── */
+.itu-app { display: grid; grid-template-rows: 56px 1fr; min-height: 100%; background: var(--color-bg-page); }
+.itu-app__body { display: grid; grid-template-columns: 240px 1fr; min-height: 0; }
+.itu-app__main { padding: var(--space-32); display: flex; flex-direction: column; gap: var(--space-24); min-width: 0; }
+.itu-page-title { font-size: 28px; line-height: 34px; font-weight: 700; color: var(--color-text-strong); margin: 0; }
+.itu-page-sub { font-size: 14px; color: var(--color-text-secondary); margin: var(--space-4) 0 0; }
+
+/* ───── Títulos de sección, tarjeta de gráfico, celdas numéricas ───── */
+.itu-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-16); }
+.itu-section-title { font-size: 20px; line-height: 26px; font-weight: 700; color: var(--color-text-strong); margin: 0; }
+.itu-chart { background: var(--color-bg-surface); border: var(--border-width) solid var(--color-border-default); border-radius: var(--radius-card); padding: var(--space-24); display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
+.itu-chart__kicker { font-size: 12px; color: var(--color-text-brand); }
+.itu-chart__title { font-size: 16px; font-weight: 700; color: var(--color-text-strong); margin: 2px 0 0; }
+.itu-chart__legend { display: flex; gap: var(--space-16); font-size: 12px; color: var(--color-text-secondary); }
+.itu-chart__legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.itu-progress { height: 6px; border-radius: var(--radius-full); background: var(--color-bg-neutral); overflow: hidden; }
+.itu-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--color-bg-accent); }
+.itu-table__main, .itu-table__code, .itu-table__num { white-space: nowrap; }
+.itu-table__num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ───── Sitio público: hero, cifras, servicios, footer ───── */
+.itu-hero { position: relative; background: var(--color-bg-brand-strong); color: var(--color-text-on-brand); padding: var(--space-80) var(--space-32); overflow: hidden; }
+.itu-hero__inner { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-20); position: relative; }
+.itu-hero__title { font-size: 52px; line-height: 1.15; font-weight: 700; margin: 0; max-width: 780px; color: var(--color-text-on-brand); }
+.itu-hero__title em { font-style: normal; color: var(--color-text-accent-on-dark); }
+.itu-hero__lead { font-size: 18px; line-height: 1.6; max-width: 680px; margin: 0; opacity: .9; }
+.itu-kicker { font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--color-text-accent); }
+.itu-hero .itu-kicker { color: var(--color-text-accent-on-dark); }
+.itu-h2 { font-size: 40px; line-height: 1.2; font-weight: 700; color: var(--color-text-strong); margin: 0; }
+.itu-h2 em { font-style: normal; color: var(--color-text-accent); }
+.itu-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-24); }
+.itu-stat { display: flex; flex-direction: column; gap: var(--space-4); padding-left: var(--space-16); border-left: 3px solid var(--color-bg-accent); }
+.itu-stat__value { font-size: 36px; line-height: 1.1; font-weight: 700; color: var(--color-text-strong); }
+.itu-stat__label { font-size: 14px; color: var(--color-text-secondary); }
+.itu-hero .itu-stat__value { color: var(--color-text-on-brand); }
+.itu-hero .itu-stat__label { color: var(--color-text-on-brand); opacity: .8; }
+.itu-service { background: var(--color-bg-surface); border: var(--border-width) solid var(--color-border-default); border-radius: var(--radius-card); padding: var(--space-24); display: flex; flex-direction: column; gap: var(--space-12); }
+.itu-service__icon { width: 48px; height: 48px; border-radius: var(--radius-card); display: grid; place-items: center; background: var(--color-bg-brand-subtle); color: var(--color-icon-accent); }
+.itu-service__title { font-size: 20px; line-height: 1.3; font-weight: 700; color: var(--color-text-strong); margin: 0; }
+.itu-service__text { font-size: 15px; line-height: 1.6; color: var(--color-text-primary); margin: 0; }
+.itu-footer { background: var(--color-bg-brand-strong); color: var(--color-text-on-brand); padding: var(--space-48) var(--space-32); font-size: 14px; }
+.itu-footer a { color: var(--color-text-on-brand); opacity: .85; text-decoration: none; }
+@media (max-width: 767px) {
+  .itu-hero { padding: var(--space-48) var(--space-16); }
+  .itu-hero__title { font-size: 34px; }
+  .itu-h2 { font-size: 28px; }
+  .itu-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
