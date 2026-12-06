@@ -3,8 +3,9 @@
 > Autor: Data/DBA · Modo: **diseño nuevo**, sobre la propuesta inicial de [02-arquitectura.md](02-arquitectura.md#modelo-de-datos-inicial).
 > Insumos: [OnePage](00-onepage.md) (D1 a D9), [historias](historias/) y los datos del prototipo.
 > Entregables:
-> - Migración [`supabase/migrations/20261206120000_esquema_inicial.sql`](../supabase/migrations/20261206120000_esquema_inicial.sql) y su rollback (`.down.sql`).
-> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17.
+> - Migración [`supabase/migrations/20261206120000_esquema_inicial.sql`](../supabase/migrations/20261206120000_esquema_inicial.sql) y su rollback en `supabase/rollback/`.
+> - Migración 002 de maestros [`supabase/migrations/20261206130000_maestros.sql`](../supabase/migrations/20261206130000_maestros.sql) y su rollback en `supabase/rollback/`.
+> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17 (esquema inicial) y todos los casos de `humo_maestros.sql` ✅.
 
 ## Contexto del dominio
 
@@ -134,6 +135,15 @@ Postgres **no indexa las FK** por sí solo. Con este volumen, solo se agregan í
 | `v_egresos` | Naturaleza y grupo efectivos (congelados o en vivo), categoría y la marca `directo_sin_vinculo` (observación del cierre) |
 | `v_facturas` | Total, costo directo aprobado, mano de obra y margen, más el cliente efectivo |
 
+**Vistas de la migración 002 (maestros, EP-05 y EP-06).** Todas con `security_invoker = true`; `anon` no las lee.
+
+| Vista | Qué entrega |
+|---|---|
+| `v_clientes_listado` | Cliente con sus alias (arreglo), el nombre del cliente en que fue unificado, y `facturas` y `facturado` ya agrupados por cliente efectivo (suma el historial de los unificados) |
+| `v_contratos` | Contrato con cliente efectivo, nombre del servicio, `valor_anual` (fee × 12), `estado` (`vigente`, `por_vencer`, `vencido`, `sin_fecha_fin`, según `fecha_hoy()` y `alerta_dias`) e `incompleto` (sin fin o sin horas incluidas) |
+| `v_proyectos` | Proyecto con facturado (solo emitidas), horas, mano de obra, egresos directos aprobados por grupo, `pendientes`, `costo_total`, `utilidad`, `margen`, `desvio_costo`, `avance_venta` y `sobrecosto`. Sin movimientos devuelve 0, no nulo |
+| `v_categorias` | Subcategoría con `registros`, `monto_aprobado` y el impacto de reclasificar (D6): `abiertos_n`, `abiertos_monto` y `abiertos_vinculados`, que cuentan los egresos aprobados con `naturaleza_cierre is null` |
+
 Las vistas de cada pantalla (`v_bolsas_mes`, `v_pendientes_inicio`, `v_estado_cierre`, `v_cuadre_migracion` y los reportes) se agregan en la migración de su épica.
 
 **Comprobado en las pruebas** (con fracción 0.25, mínimo 0.5 y tarifa 65):
@@ -163,7 +173,8 @@ Todo ocurre en una sola transacción: o se hace completo o no se hace nada.
 | `aprobar_egreso`, `rechazar_egreso` | aprobador | Se puede aprobar un egreso propio (D1): no comparar `registrado_por` |
 | `vincular_egreso` | analista | Se permite aunque el egreso sea de un mes cerrado (D11): cambiar **solo** las columnas del vínculo y dejar en la bitácora el vínculo anterior y el nuevo |
 | `registrar_horas` | analista | Rechazar a un técnico de planilla sin horas productivas (EP-06) |
-| `unificar_clientes` | maestros | Fijar `unificado_en` y el estado `inactivo`; copiar el nombre y los alias del origen como alias del destino. **No mover facturas** (H1) |
+| `guardar_cliente` | maestros | **Implementada (migración 002).** Crea o edita el cliente, sincroniza sus alias y, si recibe `p_parecidos`, deja la nota «Parecido revisado» en la bitácora. Errores: `SIN_PERMISO`, `CLIENTE_NO_EXISTE`, `CLIENTE_YA_UNIFICADO`, `CLIENTE_DUPLICADO`, `ALIAS_DUPLICADO` |
+| `unificar_clientes` | maestros | **Implementada (migración 002).** Fija `unificado_en` y el estado `inactivo`; mueve los alias del origen al destino y agrega el nombre del origen como alias. **No mueve facturas** (H1). Devuelve `{facturas, monto}`. Errores: `SIN_PERMISO`, `UNIFICAR_MISMO_CLIENTE`, `CLIENTE_NO_EXISTE`, `CLIENTE_YA_UNIFICADO`, `UNIFICACION_EN_CADENA` |
 | `contabilizar_lote` | analista | Crear el lote `en_proceso`, insertar en bloque con `jsonb_to_recordset` y pasarlo a `contabilizado` |
 | `revertir_lote` | analista | Borrar sus registros. El trigger rechaza si el mes está cerrado y la FK rechaza si hay egresos vinculados |
 | `cerrar_mes` | cierre | 1) Validar los bloqueos. 2) **Congelar** los valores `_cierre` de tickets y egresos del mes. 3) Recién entonces marcar `cerrado`. En ese orden el trigger no necesita ninguna excepción |
@@ -177,9 +188,18 @@ Todo ocurre en una sola transacción: o se hace completo o no se hace nada.
 | | |
 |---|---|
 | **SQL** | [`20261206120000_esquema_inicial.sql`](../supabase/migrations/20261206120000_esquema_inicial.sql): 19 tablas, 5 vistas, 12 funciones internas, triggers, índices, permisos y RLS |
-| **Reversible** | **SÍ**, con [`20261206120000_esquema_inicial.down.sql`](../supabase/migrations/20261206120000_esquema_inicial.down.sql). Probado: quita todo y la migración vuelve a aplicarse limpia |
+| **Reversible** | **SÍ**, con [`20261206120000_esquema_inicial.down.sql`](../supabase/rollback/20261206120000_esquema_inicial.down.sql). Probado: quita todo y la migración vuelve a aplicarse limpia |
 | **Destructiva** | La migración, **NO** (solo crea objetos). El rollback, **SÍ**: borra todas las tablas. DevOps debe exigir un respaldo verificado antes de usarlo en un ambiente con datos |
 | **Dependencias** | La extensión `unaccent` (incluida en Supabase), en el esquema `extensions` |
+
+### Migración 002 · Maestros (EP-05 y EP-06)
+
+| | |
+|---|---|
+| **SQL** | [`20261206130000_maestros.sql`](../supabase/migrations/20261206130000_maestros.sql): catálogo de `lineas_servicio` (idempotente), `fecha_hoy()`, bitácora «Cambiar parámetros» (`interno.bitacora_maestro` acepta un tercer argumento con el nombre fijo de la acción), RPC `guardar_cliente` y `unificar_clientes`, el trigger `proyectos_validar_cierre` (`PROYECTO_CON_PENDIENTES`: no se cierra un proyecto con egresos pendientes de aprobación) y las vistas `v_clientes_listado`, `v_contratos`, `v_proyectos` y `v_categorias` |
+| **Reversible** | **SÍ**, con [`20261206130000_maestros.down.sql`](../supabase/rollback/20261206130000_maestros.down.sql). Quita las vistas, las funciones y el trigger nuevos, y restaura `interno.bitacora_maestro` y `parametros_bitacora` como estaban. **El rollback conserva `lineas_servicio`**, porque los servicios la referencian |
+| **Destructiva** | **NO**, ni la migración ni el rollback: no borran datos ni la bitácora |
+| **Dependencias** | La migración 001 |
 
 ### Orden de carga para la migración del histórico (EP-10)
 1. Ejecutar con la service role y `set sifi.migracion = 'on'`: las entradas de la bitácora quedan con `origen = 'migracion'`.
@@ -190,6 +210,7 @@ Todo ocurre en una sola transacción: o se hace completo o no se hace nada.
 ### Pruebas
 - **Archivos:** [`supabase/tests/stub_supabase.sql`](../supabase/tests/stub_supabase.sql) simula lo mínimo de Supabase (`auth.users`, `auth.uid()`, roles y permisos por defecto). Con eso se prueba en un Postgres local, sin Docker.
 - **Casos:** [`supabase/tests/humo_esquema_inicial.sql`](../supabase/tests/humo_esquema_inicial.sql) tiene 32 casos y todos deben dar ✅.
+- **Maestros:** [`supabase/tests/humo_maestros.sql`](../supabase/tests/humo_maestros.sql) prueba la migración 002 (unificar, guardar cliente, vistas, cierre de proyecto, reclasificación D6, parámetros, permisos y `search_path`). La línea del catálogo de `humo_esquema_inicial.sql` usa `on conflict do nothing` para convivir con la migración 002.
 - **Más adelante:** cuando exista la CLI de Supabase, pasar estos casos a pgTAP (A18).
 
 ---
@@ -222,6 +243,16 @@ Las preguntas P1 a P3 se respondieron y quedaron en el OnePage como D10 a D12:
 | D12 (P3) | ¿Reabrir recalcula con los parámetros vigentes? | **Sí** | `reabrir_mes` vacía los valores `_cierre` del mes |
 
 Sigue pendiente la **pregunta abierta 1 del OnePage** (egresos «NOT approved»). Con la opción (c) no hace falta tocar este esquema.
+
+## Hallazgos abiertos para Data/DBA
+
+Detectados al construir los maestros. No se tocaron: cada uno necesita decisión o una migración propia.
+
+1. **`interno.normalizar` no quita signos.** «S.B.K. Legal» y «SBK LEGAL» son distintos para el `unique` de la base, pero iguales para la interfaz. La UI lo bloquea (CP-05.1.2), pero por la API directa entraría. Cambiarlo exige recalcular `nombre_norm` y `alias_norm` (columnas generadas *stored*): es una migración propia.
+2. **Formato del subservicio.** La base exige subservicio de 2 letras (`[A-Z]{2}`) y el prototipo aceptaba de 2 a 4 caracteres alfanuméricos. La interfaz se alineó con la base (2 letras). Hay que confirmar con negocio que no existan códigos de 3 o 4 caracteres que migrar.
+3. **D6 depende de EP-07.** La reclasificación solo protege los meses cerrados si `cerrar_mes` congela `naturaleza_cierre` y `grupo_cierre`. Mientras exista un mes `cerrado` con egresos sin congelar, reclasificar **sí** los cambiaría. Por eso `v_categorias` cuenta «los que cambian» como `naturaleza_cierre is null`, que es lo verdadero.
+
+---
 
 ## Coordinación necesaria
 

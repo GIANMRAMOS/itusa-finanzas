@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppTopbar from './AppTopbar.vue'
 import AppSidebar from './AppSidebar.vue'
+import AvisoFlotante from '@/components/feedback/AvisoFlotante.vue'
 
 const route = useRoute()
 const menuAbierto = ref(false)
@@ -45,5 +46,6 @@ onUnmounted(() => document.removeEventListener('keydown', cerrarConEscape))
     </div>
     <!-- Destino de los paneles laterales: fuera del fondo inerte, pero dentro de #app. -->
     <div id="paneles" class="app-cv"></div>
+    <AvisoFlotante />
   </div>
 </template>

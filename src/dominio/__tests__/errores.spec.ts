@@ -22,6 +22,14 @@ describe('traducirError: códigos de negocio (P0001)', () => {
       'UNIFICACION_EN_CADENA',
       'No se puede unificar: el cliente destino ya está unificado en otro, o hay clientes unificados en este.',
     ],
+    ['SIN_PERMISO', 'No tienes permiso para esta acción.'],
+    ['CLIENTE_NO_EXISTE', 'El cliente ya no existe. Recarga la lista.'],
+    ['CLIENTE_YA_UNIFICADO', 'Ese cliente ya fue unificado en otro.'],
+    ['UNIFICAR_MISMO_CLIENTE', 'Elige un cliente distinto para unificar.'],
+    ['CLIENTE_DUPLICADO', 'Ya existe un cliente con ese nombre (sin distinguir mayúsculas, espacios ni tildes).'],
+    ['ALIAS_DUPLICADO', 'El alias ya pertenece a otro cliente.'],
+    ['NOMBRE_INVALIDO', 'El nombre debe tener al menos 3 letras.'],
+    ['PROYECTO_CON_PENDIENTES', 'No se puede cerrar: tiene egresos pendientes de aprobación.'],
   ]
 
   it.each(casos)('%s se traduce a su texto en español', (codigo, texto) => {
@@ -39,6 +47,11 @@ describe('traducirError: códigos de negocio (P0001)', () => {
       details: 'egresos: el mes 2026-09 está cerrado.',
     })
     expect(msg).toBe('Sep 2026 está cerrado: no admite registros, cambios, anulaciones ni reversiones.')
+  })
+
+  it('PROYECTO_CON_PENDIENTES con el monto en details lo muestra en dólares', () => {
+    const msg = traducirError({ code: 'P0001', message: 'PROYECTO_CON_PENDIENTES', details: '1250.5' })
+    expect(msg).toBe('No se puede cerrar: tiene $1,250.50 en egresos pendientes de aprobación.')
   })
 
   it('MES_CERRADO con details sin mes válido usa el texto general', () => {

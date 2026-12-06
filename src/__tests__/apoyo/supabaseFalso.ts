@@ -16,7 +16,16 @@ export interface RespuestaTabla {
 type CallbackAuth = (evento: string, sesion: { user: { id: string } } | null) => void
 
 const respuestas: Record<string, RespuestaTabla> = {}
+const respuestasRpc: Record<string, RespuestaTabla> = {}
+const escrituras: Record<string, EscrituraRegistrada> = {}
 let callbackAuth: CallbackAuth | null = null
+
+/** Última escritura (insert o update) hecha contra una tabla, para verificar el payload. */
+export interface EscrituraRegistrada {
+  tipo: 'insert' | 'update'
+  payload: unknown
+  filtros: Array<[string, unknown]>
+}
 
 function crearConstructor(tabla: string) {
   const responder = (): Promise<RespuestaTabla> => {
@@ -24,9 +33,26 @@ function crearConstructor(tabla: string) {
     if (!respuesta) return Promise.reject(new Error(`Sin respuesta configurada para la tabla ${tabla}`))
     return Promise.resolve(respuesta)
   }
+  // Los filtros se anotan solo en la escritura de ESTE constructor (una lectura posterior no los mezcla).
+  let propia: EscrituraRegistrada | undefined
+  const registrar = (tipo: 'insert' | 'update', payload: unknown) => {
+    propia = { tipo, payload, filtros: [] }
+    escrituras[tabla] = propia
+    return constructor
+  }
+  const filtrar = (columna: string, valor: unknown) => {
+    propia?.filtros.push([columna, valor])
+    return constructor
+  }
   const constructor = {
     select: vi.fn(() => constructor),
-    eq: vi.fn(() => constructor),
+    eq: vi.fn((columna: string, valor: unknown) => filtrar(columna, valor)),
+    neq: vi.fn(() => constructor),
+    in: vi.fn(() => constructor),
+    order: vi.fn(() => constructor),
+    insert: vi.fn((payload: unknown) => registrar('insert', payload)),
+    update: vi.fn((payload: unknown) => registrar('update', payload)),
+    single: vi.fn(responder),
     maybeSingle: vi.fn(responder),
     // Permite hacer `await from(t).select().eq()`.
     then: (alResolver: (r: RespuestaTabla) => unknown, alRechazar?: (e: unknown) => unknown) =>
@@ -43,11 +69,18 @@ export const supabaseFalso = {
     onAuthStateChange: vi.fn(),
   },
   from: vi.fn((tabla: string) => crearConstructor(tabla)),
+  rpc: vi.fn((nombre: string, _argumentos?: unknown) => {
+    const respuesta = respuestasRpc[nombre]
+    if (!respuesta) return Promise.reject(new Error(`Sin respuesta configurada para la RPC ${nombre}`))
+    return Promise.resolve(respuesta)
+  }),
 }
 
 /** Deja el falso en estado limpio: sin sesión guardada, signOut ok y sin tablas configuradas. */
 export function reiniciarSupabaseFalso(): void {
   for (const clave of Object.keys(respuestas)) delete respuestas[clave]
+  for (const clave of Object.keys(respuestasRpc)) delete respuestasRpc[clave]
+  for (const clave of Object.keys(escrituras)) delete escrituras[clave]
   callbackAuth = null
   supabaseFalso.auth.signInWithPassword.mockReset()
   supabaseFalso.auth.signOut.mockReset().mockResolvedValue({ error: null })
@@ -57,10 +90,21 @@ export function reiniciarSupabaseFalso(): void {
     return { data: { subscription: { unsubscribe: vi.fn() } } }
   })
   supabaseFalso.from.mockReset().mockImplementation((tabla: string) => crearConstructor(tabla))
+  supabaseFalso.rpc.mockClear()
 }
 
-export function responderTabla(tabla: 'perfiles' | 'usuario_roles', data: unknown, error: unknown = null): void {
+export function responderTabla(tabla: string, data: unknown, error: unknown = null): void {
   respuestas[tabla] = { data, error }
+}
+
+/** Configura lo que devuelve `supabase.rpc(nombre, …)`. */
+export function responderRpc(nombre: string, data: unknown, error: unknown = null): void {
+  respuestasRpc[nombre] = { data, error }
+}
+
+/** Última escritura (insert/update) hecha contra la tabla; undefined si no hubo. */
+export function ultimaEscritura(tabla: string): EscrituraRegistrada | undefined {
+  return escrituras[tabla]
 }
 
 /** Configura un usuario con perfil y roles tal como los devolvería la BD. */

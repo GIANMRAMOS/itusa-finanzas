@@ -8,7 +8,7 @@ insert into auth.users (id) values ('00000000-0000-0000-0000-00000000000a'),('00
 insert into perfiles (id, nombre) values ('00000000-0000-0000-0000-00000000000a','Admin'),('00000000-0000-0000-0000-00000000000b','Analista'),('00000000-0000-0000-0000-00000000000c','Maestros'),('00000000-0000-0000-0000-00000000000d','Inactivo');
 insert into usuario_roles (usuario_id, rol) values ('00000000-0000-0000-0000-00000000000a','admin'),('00000000-0000-0000-0000-00000000000a','cierre'),('00000000-0000-0000-0000-00000000000b','analista'),('00000000-0000-0000-0000-00000000000b','aprobador'),('00000000-0000-0000-0000-00000000000c','maestros'),('00000000-0000-0000-0000-00000000000d','maestros');
 update perfiles set activo = false where nombre = 'Inactivo';
-insert into lineas_servicio values ('MI','Managed IT','MI'),('BI','Break-fix','BI'),('NC','Cableado','NC');
+insert into lineas_servicio values ('MI','Managed IT','MI'),('BI','Break-fix','BI'),('NC','Cableado','NC') on conflict (codigo) do nothing;
 insert into servicios (codigo, nombre, unidad, precio_ref) values ('MI:MS:LA','Managed services','Mes',1850),('BI:OS:LA','Visita en sitio','Hora',150),('NC:CT:HW','Cable Cat6','Caja',210);
 insert into clientes (nombre) values ('Brickell Dental Group'),('Doral Logistics LLC'),('Reardon Yacht'),('Reardon Yatch');
 insert into contratos (cliente_id, servicio_codigo, inicio, fee, horas_incluidas, tarifa_extra) values (1,'MI:MS:LA','2026-01-01',1850,20,75);

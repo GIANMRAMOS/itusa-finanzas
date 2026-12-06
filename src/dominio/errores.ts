@@ -2,6 +2,8 @@
  * Traducción de errores al español. Los códigos nuevos de negocio
  * (FACTURA_DUPLICADA, etc.) se agregan aquí con cada épica.
  */
+import { formatoMoneda } from './dinero'
+import { nombreMes } from './fechas'
 
 export type CodigoNegocio =
   | 'MES_CERRADO'
@@ -11,6 +13,14 @@ export type CodigoNegocio =
   | 'SIN_USUARIO'
   | 'ALIAS_ES_OTRO_CLIENTE'
   | 'UNIFICACION_EN_CADENA'
+  | 'SIN_PERMISO'
+  | 'CLIENTE_NO_EXISTE'
+  | 'CLIENTE_YA_UNIFICADO'
+  | 'UNIFICAR_MISMO_CLIENTE'
+  | 'CLIENTE_DUPLICADO'
+  | 'ALIAS_DUPLICADO'
+  | 'NOMBRE_INVALIDO'
+  | 'PROYECTO_CON_PENDIENTES'
 
 const MENSAJE_GENERICO = 'No se pudo completar la acción. Intenta de nuevo.'
 const MENSAJE_CONEXION = 'No se pudo conectar con el servidor. Revisa tu conexión.'
@@ -30,6 +40,14 @@ export const MENSAJES_NEGOCIO: Record<CodigoNegocio, string> = {
   ALIAS_ES_OTRO_CLIENTE: 'El alias coincide con el nombre de otro cliente.',
   UNIFICACION_EN_CADENA:
     'No se puede unificar: el cliente destino ya está unificado en otro, o hay clientes unificados en este.',
+  SIN_PERMISO: 'No tienes permiso para esta acción.',
+  CLIENTE_NO_EXISTE: 'El cliente ya no existe. Recarga la lista.',
+  CLIENTE_YA_UNIFICADO: 'Ese cliente ya fue unificado en otro.',
+  UNIFICAR_MISMO_CLIENTE: 'Elige un cliente distinto para unificar.',
+  CLIENTE_DUPLICADO: 'Ya existe un cliente con ese nombre (sin distinguir mayúsculas, espacios ni tildes).',
+  ALIAS_DUPLICADO: 'El alias ya pertenece a otro cliente.',
+  NOMBRE_INVALIDO: 'El nombre debe tener al menos 3 letras.',
+  PROYECTO_CON_PENDIENTES: 'No se puede cerrar: tiene egresos pendientes de aprobación.',
 }
 
 const MENSAJES_CODIGO: Record<string, string> = {
@@ -38,16 +56,6 @@ const MENSAJES_CODIGO: Record<string, string> = {
   '23503': 'El registro está en uso por otros datos.',
   '23514': 'Algún dato no cumple las reglas del sistema.',
   PGRST301: 'Tu sesión expiró. Vuelve a ingresar.',
-}
-
-const MESES_ABREVIADOS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
-
-/** '2026-09' → 'Sep 2026'; devuelve null si el texto no es un mes válido. */
-function nombreMes(ym: string): string | null {
-  const coincidencia = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(ym)
-  if (!coincidencia) return null
-  const mes = MESES_ABREVIADOS[Number(coincidencia[2]) - 1]
-  return mes ? `${mes} ${coincidencia[1]}` : null
 }
 
 function esCodigoNegocio(valor: string): valor is CodigoNegocio {
@@ -78,6 +86,12 @@ export function traducirError(e: unknown): string {
         const mes = /\b(\d{4}-\d{2})\b/.exec(leerCampo(e, 'details') ?? '')?.[1]
         const nombre = mes ? nombreMes(mes) : null
         if (nombre) return `${nombre} ${SUFIJO_MES_CERRADO}`
+      }
+      if (mensaje === 'PROYECTO_CON_PENDIENTES') {
+        const monto = Number.parseFloat(leerCampo(e, 'details') ?? '')
+        if (Number.isFinite(monto)) {
+          return `No se puede cerrar: tiene ${formatoMoneda(monto)} en egresos pendientes de aprobación.`
+        }
       }
       return MENSAJES_NEGOCIO[mensaje]
     }

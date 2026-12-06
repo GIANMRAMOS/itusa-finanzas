@@ -162,3 +162,30 @@ describe('guardia tras cerrar sesión', () => {
     expect(router.currentRoute.value.query.redirect).toBe('/bitacora')
   })
 })
+
+describe('guardia de los paneles de maestros', () => {
+  it('/maestros/clientes/nuevo con rol gerencia va a sin-permiso', async () => {
+    conSesion(['gerencia'])
+    await router.push('/maestros/clientes/nuevo')
+    expect(router.currentRoute.value.name).toBe('sin-permiso')
+  })
+
+  it('/maestros/clientes/nuevo con rol maestros se permite', async () => {
+    conSesion(['maestros'])
+    await router.push('/maestros/clientes/nuevo')
+    expect(router.currentRoute.value.name).toBe('clientes-nuevo')
+  })
+
+  it('/maestros/clientes/7/editar con rol analista va a sin-permiso', async () => {
+    conSesion(['analista'])
+    await router.push('/maestros/clientes/7/editar')
+    expect(router.currentRoute.value.name).toBe('sin-permiso')
+  })
+
+  it('el detalle de un servicio con rol analista se permite (solo lectura)', async () => {
+    conSesion(['analista'])
+    await router.push('/maestros/servicios/MI:MS:LA')
+    expect(router.currentRoute.value.name).toBe('servicios-detalle')
+    expect(router.currentRoute.value.params.codigo).toBe('MI:MS:LA')
+  })
+})

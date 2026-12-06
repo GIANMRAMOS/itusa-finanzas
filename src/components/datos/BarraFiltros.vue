@@ -1,0 +1,34 @@
+<script setup lang="ts">
+import Icono from '@/components/layout/Icono.vue'
+
+withDefaults(defineProps<{ placeholder?: string; chips?: string[] }>(), {
+  placeholder: 'Buscar',
+  chips: () => [],
+})
+
+const busqueda = defineModel<string>('busqueda', { default: '' })
+const chip = defineModel<string>('chip', { default: '' })
+</script>
+
+<template>
+  <div class="itu-filters">
+    <label class="app-search">
+      <Icono nombre="search" />
+      <span class="app-vh">Buscar</span>
+      <input v-model="busqueda" type="search" :placeholder="placeholder" />
+    </label>
+    <div v-if="chips.length" class="app-chips" role="group">
+      <button
+        v-for="texto in chips"
+        :key="texto"
+        type="button"
+        class="itu-chip"
+        :class="{ 'itu-chip--on': chip === texto }"
+        :aria-pressed="chip === texto"
+        @click="chip = texto"
+      >
+        {{ texto }}
+      </button>
+    </div>
+  </div>
+</template>

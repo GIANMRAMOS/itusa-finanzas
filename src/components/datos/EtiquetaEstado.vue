@@ -1,0 +1,22 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+const props = defineProps<{ texto: string; tono?: 'ink' | 'mut' }>()
+
+const VERDES = ['Activo', 'Vigente', 'Emitida', 'Aprobado']
+const AMARILLOS = ['Por vencer', 'Sin fecha fin', 'sin tipo', 'falta', 'Suspendido', 'Golondrino', 'Nuevo', 'Borrador', 'Pendiente']
+const ROJOS = ['Vencido', 'Inactivo', 'Unificado', 'Sobrecosto', 'Anulada', 'Rechazado']
+
+const variante = computed(() => {
+  if (props.tono === 'ink') return 'info'
+  if (props.tono === 'mut') return 'neutral'
+  if (VERDES.includes(props.texto)) return 'success'
+  if (AMARILLOS.includes(props.texto)) return 'warning'
+  if (ROJOS.includes(props.texto)) return 'error'
+  return 'neutral'
+})
+</script>
+
+<template>
+  <span class="itu-tag itu-tag--s" :class="`itu-tag--${variante}`">{{ texto }}</span>
+</template>
