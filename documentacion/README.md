@@ -4,7 +4,7 @@ Backlog ágil del sistema, armado a partir de la exploración funcional del prot
 
 | Documento | Contenido |
 |---|---|
-| [00-onepage.md](00-onepage.md) | Objetivo, alcance, roles, reglas transversales, fórmulas, decisiones (D1 a D12) y preguntas abiertas |
+| [00-onepage.md](00-onepage.md) | Objetivo, alcance, roles, reglas transversales, fórmulas, decisiones (D1 a D13) y preguntas abiertas |
 | [01-epicas.md](01-epicas.md) | 11 épicas con su prioridad MoSCoW, alcance y criterio de "done" |
 | [02-arquitectura.md](02-arquitectura.md) | Stack, decisiones A1 a A18, rutas, estructura del repositorio, modelo de datos inicial y riesgos |
 | [03-modelo-datos.md](03-modelo-datos.md) | Modelo de datos revisado por Data/DBA: integridad, índices, RLS, contrato de las RPC y la migración inicial probada |
@@ -35,5 +35,5 @@ Backlog ágil del sistema, armado a partir de la exploración funcional del prot
   - Casos de prueba: `CP-NN.M.K`. Cada caso indica el escenario Gherkin que cubre.
 - **Datos de prueba:** los del prototipo, con "hoy" = 2026-12-05 y los meses Oct, Nov y Dic 2026 abiertos.
 - **Marcas ⚠️:** decisiones que hay que validar con negocio antes de construir.
-- **D1 a D12:** decisiones ya tomadas, listadas en el OnePage.
+- **D1 a D13:** decisiones ya tomadas, listadas en el OnePage.
 - Los casos de prueba son el insumo de **Demoleitor**.

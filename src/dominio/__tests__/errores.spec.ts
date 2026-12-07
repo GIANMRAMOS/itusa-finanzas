@@ -30,6 +30,29 @@ describe('traducirError: códigos de negocio (P0001)', () => {
     ['ALIAS_DUPLICADO', 'El alias ya pertenece a otro cliente.'],
     ['NOMBRE_INVALIDO', 'El nombre debe tener al menos 3 letras.'],
     ['PROYECTO_CON_PENDIENTES', 'No se puede cerrar: tiene egresos pendientes de aprobación.'],
+    ['FACTURA_NUM_INVALIDO', 'El número de factura debe ser un entero.'],
+    ['FACTURA_DUPLICADA', 'Ese número de factura ya existe.'],
+    ['FECHA_FUTURA', 'La fecha no puede ser futura.'],
+    ['FECHA_INVALIDA', 'La fecha no es válida.'],
+    ['CLIENTE_INACTIVO', 'El cliente está inactivo.'],
+    ['CLIENTE_UNIFICADO', 'El cliente fue unificado en otro: factura al cliente destino.'],
+    ['REFERENCIA_DOBLE', 'Elige un contrato o un proyecto, no ambos.'],
+    ['REFERENCIA_OTRO_CLIENTE', 'El contrato o proyecto no es de este cliente.'],
+    ['CONTRATO_NO_INICIA', 'El contrato aún no inicia en la fecha de la factura.'],
+    ['CONTRATO_VENCIDO', 'El contrato está vencido en la fecha de la factura.'],
+    ['PROYECTO_CERRADO', 'El proyecto está cerrado.'],
+    ['PERIODO_INCOMPLETO', 'Periodo de servicio: indica ambas fechas o ninguna.'],
+    ['PERIODO_INVERTIDO', 'Periodo de servicio: el fin es anterior al inicio.'],
+    ['FACTURA_SIN_LINEAS', 'Agrega al menos una línea.'],
+    ['LINEA_INVALIDA', 'Hay líneas incompletas o con valores inválidos.'],
+    ['TOTAL_CERO', 'El total debe ser mayor que $0.'],
+    ['FACTURA_NO_EXISTE', 'La factura ya no existe. Recarga la lista.'],
+    ['FACTURA_NO_BORRADOR', 'La factura ya no es un borrador. Recarga la lista.'],
+    ['FACTURA_NO_EMITIDA', 'Solo se puede anular una factura emitida.'],
+    ['FACTURA_HISTORICA', 'Registro migrado de QuickBooks: solo lectura.'],
+    ['FACTURA_DE_LOTE', 'Factura de una carga: se corrige revirtiendo el lote.'],
+    ['FACTURA_CON_EGRESOS', 'No se puede anular: tiene egresos vinculados. Desvincúlalos primero.'],
+    ['MOTIVO_CORTO', 'El motivo debe tener al menos 5 caracteres.'],
   ]
 
   it.each(casos)('%s se traduce a su texto en español', (codigo, texto) => {
@@ -59,6 +82,35 @@ describe('traducirError: códigos de negocio (P0001)', () => {
       MENSAJES_NEGOCIO.MES_CERRADO,
     )
     expect(traducirError({ code: 'P0001', message: 'MES_CERRADO' })).toBe(MENSAJES_NEGOCIO.MES_CERRADO)
+  })
+
+  it.each([
+    ['FACTURA_DUPLICADA', '3884', 'La factura 3884 ya existe.'],
+    ['FACTURA_CON_EGRESOS', '2', 'No se puede anular: tiene 2 egresos vinculados. Desvincúlalos primero.'],
+    ['CLIENTE_UNIFICADO', 'Brickell Dental Group', 'El cliente fue unificado en Brickell Dental Group: factura al cliente destino.'],
+    ['REFERENCIA_OTRO_CLIENTE', 'CTR-012', 'El contrato CTR-012 no es de este cliente.'],
+    ['REFERENCIA_OTRO_CLIENTE', 'PRY-1287', 'El proyecto PRY-1287 no es de este cliente.'],
+    ['CONTRATO_NO_INICIA', '2027-01-01', 'El contrato aún no inicia (2027-01-01).'],
+    ['CONTRATO_VENCIDO', '2026-06-30', 'El contrato venció el 2026-06-30.'],
+    ['LINEA_INVALIDA', '2', 'Línea 2: revisa código, descripción, cantidad y precio.'],
+  ])('%s con details «%s» da el mensaje enriquecido', (message, details, texto) => {
+    expect(traducirError({ code: 'P0001', message, details })).toBe(texto)
+  })
+
+  it.each([
+    ['FACTURA_DUPLICADA', ''],
+    ['FACTURA_DUPLICADA', '   '],
+    ['FACTURA_CON_EGRESOS', 'dos'],
+    ['LINEA_INVALIDA', 'x'],
+    ['REFERENCIA_OTRO_CLIENTE', 'XYZ-1'],
+  ] as const)('%s con details «%s» inservibles usa el texto general', (message, details) => {
+    expect(traducirError({ code: 'P0001', message, details })).toBe(MENSAJES_NEGOCIO[message])
+  })
+
+  it('MES_CERRADO que viene de la RPC de facturas nombra el mes', () => {
+    expect(
+      traducirError({ code: 'P0001', message: 'MES_CERRADO', details: 'facturas: el mes 2026-09 está cerrado.' }),
+    ).toBe('Sep 2026 está cerrado: no admite registros, cambios, anulaciones ni reversiones.')
   })
 
   it('P0001 con un mensaje que no es un código del catálogo da el genérico', () => {

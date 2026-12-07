@@ -82,3 +82,9 @@ export const ESTADO_FACTURA: Readonly<Record<string, string>> = {
   emitida: 'Emitida',
   anulada: 'Anulada',
 }
+
+export const ORIGEN_FACTURA: Readonly<Record<string, string>> = {
+  sistema: 'Sistema',
+  historico: 'Histórico',
+  carga: 'Carga',
+}

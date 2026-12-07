@@ -21,6 +21,29 @@ export type CodigoNegocio =
   | 'ALIAS_DUPLICADO'
   | 'NOMBRE_INVALIDO'
   | 'PROYECTO_CON_PENDIENTES'
+  | 'FACTURA_NUM_INVALIDO'
+  | 'FACTURA_DUPLICADA'
+  | 'FECHA_FUTURA'
+  | 'FECHA_INVALIDA'
+  | 'CLIENTE_INACTIVO'
+  | 'CLIENTE_UNIFICADO'
+  | 'REFERENCIA_DOBLE'
+  | 'REFERENCIA_OTRO_CLIENTE'
+  | 'CONTRATO_NO_INICIA'
+  | 'CONTRATO_VENCIDO'
+  | 'PROYECTO_CERRADO'
+  | 'PERIODO_INCOMPLETO'
+  | 'PERIODO_INVERTIDO'
+  | 'FACTURA_SIN_LINEAS'
+  | 'LINEA_INVALIDA'
+  | 'TOTAL_CERO'
+  | 'FACTURA_NO_EXISTE'
+  | 'FACTURA_NO_BORRADOR'
+  | 'FACTURA_NO_EMITIDA'
+  | 'FACTURA_HISTORICA'
+  | 'FACTURA_DE_LOTE'
+  | 'FACTURA_CON_EGRESOS'
+  | 'MOTIVO_CORTO'
 
 const MENSAJE_GENERICO = 'No se pudo completar la acción. Intenta de nuevo.'
 const MENSAJE_CONEXION = 'No se pudo conectar con el servidor. Revisa tu conexión.'
@@ -48,6 +71,29 @@ export const MENSAJES_NEGOCIO: Record<CodigoNegocio, string> = {
   ALIAS_DUPLICADO: 'El alias ya pertenece a otro cliente.',
   NOMBRE_INVALIDO: 'El nombre debe tener al menos 3 letras.',
   PROYECTO_CON_PENDIENTES: 'No se puede cerrar: tiene egresos pendientes de aprobación.',
+  FACTURA_NUM_INVALIDO: 'El número de factura debe ser un entero.',
+  FACTURA_DUPLICADA: 'Ese número de factura ya existe.',
+  FECHA_FUTURA: 'La fecha no puede ser futura.',
+  FECHA_INVALIDA: 'La fecha no es válida.',
+  CLIENTE_INACTIVO: 'El cliente está inactivo.',
+  CLIENTE_UNIFICADO: 'El cliente fue unificado en otro: factura al cliente destino.',
+  REFERENCIA_DOBLE: 'Elige un contrato o un proyecto, no ambos.',
+  REFERENCIA_OTRO_CLIENTE: 'El contrato o proyecto no es de este cliente.',
+  CONTRATO_NO_INICIA: 'El contrato aún no inicia en la fecha de la factura.',
+  CONTRATO_VENCIDO: 'El contrato está vencido en la fecha de la factura.',
+  PROYECTO_CERRADO: 'El proyecto está cerrado.',
+  PERIODO_INCOMPLETO: 'Periodo de servicio: indica ambas fechas o ninguna.',
+  PERIODO_INVERTIDO: 'Periodo de servicio: el fin es anterior al inicio.',
+  FACTURA_SIN_LINEAS: 'Agrega al menos una línea.',
+  LINEA_INVALIDA: 'Hay líneas incompletas o con valores inválidos.',
+  TOTAL_CERO: 'El total debe ser mayor que $0.',
+  FACTURA_NO_EXISTE: 'La factura ya no existe. Recarga la lista.',
+  FACTURA_NO_BORRADOR: 'La factura ya no es un borrador. Recarga la lista.',
+  FACTURA_NO_EMITIDA: 'Solo se puede anular una factura emitida.',
+  FACTURA_HISTORICA: 'Registro migrado de QuickBooks: solo lectura.',
+  FACTURA_DE_LOTE: 'Factura de una carga: se corrige revirtiendo el lote.',
+  FACTURA_CON_EGRESOS: 'No se puede anular: tiene egresos vinculados. Desvincúlalos primero.',
+  MOTIVO_CORTO: 'El motivo debe tener al menos 5 caracteres.',
 }
 
 const MENSAJES_CODIGO: Record<string, string> = {
@@ -74,6 +120,50 @@ function esFalloDeRed(e: unknown): boolean {
   return mensaje !== undefined && /failed to fetch|networkerror|network request failed|fetch failed/i.test(mensaje)
 }
 
+/** Texto del detalle sin espacios, o null si viene vacío. */
+function limpiarDetalle(detalle: string | undefined): string | null {
+  const texto = detalle?.trim()
+  return texto ? texto : null
+}
+
+/** Mensaje más específico a partir del `details` de la BD; null si el código no lo usa o el detalle no sirve. */
+function enriquecerMensaje(codigo: CodigoNegocio, detalles: string | undefined): string | null {
+  const detalle = limpiarDetalle(detalles)
+  switch (codigo) {
+    case 'MES_CERRADO': {
+      const mes = /\b(\d{4}-\d{2})\b/.exec(detalle ?? '')?.[1]
+      const nombre = mes ? nombreMes(mes) : null
+      return nombre ? `${nombre} ${SUFIJO_MES_CERRADO}` : null
+    }
+    case 'PROYECTO_CON_PENDIENTES': {
+      const monto = Number.parseFloat(detalle ?? '')
+      return Number.isFinite(monto)
+        ? `No se puede cerrar: tiene ${formatoMoneda(monto)} en egresos pendientes de aprobación.`
+        : null
+    }
+    case 'FACTURA_DUPLICADA':
+      return detalle ? `La factura ${detalle} ya existe.` : null
+    case 'CLIENTE_UNIFICADO':
+      return detalle ? `El cliente fue unificado en ${detalle}: factura al cliente destino.` : null
+    case 'REFERENCIA_OTRO_CLIENTE':
+      if (detalle?.startsWith('CTR')) return `El contrato ${detalle} no es de este cliente.`
+      if (detalle?.startsWith('PRY')) return `El proyecto ${detalle} no es de este cliente.`
+      return null
+    case 'CONTRATO_NO_INICIA':
+      return detalle ? `El contrato aún no inicia (${detalle}).` : null
+    case 'CONTRATO_VENCIDO':
+      return detalle ? `El contrato venció el ${detalle}.` : null
+    case 'LINEA_INVALIDA':
+      return detalle && /^\d+$/.test(detalle) ? `Línea ${detalle}: revisa código, descripción, cantidad y precio.` : null
+    case 'FACTURA_CON_EGRESOS':
+      return detalle && /^\d+$/.test(detalle)
+        ? `No se puede anular: tiene ${detalle} egresos vinculados. Desvincúlalos primero.`
+        : null
+    default:
+      return null
+  }
+}
+
 /** Convierte un error (de Postgres, PostgREST o de red) en un mensaje en español para el usuario. */
 export function traducirError(e: unknown): string {
   if (esFalloDeRed(e)) return MENSAJE_CONEXION
@@ -82,18 +172,7 @@ export function traducirError(e: unknown): string {
   if (codigo === 'P0001') {
     const mensaje = leerCampo(e, 'message')
     if (mensaje && esCodigoNegocio(mensaje)) {
-      if (mensaje === 'MES_CERRADO') {
-        const mes = /\b(\d{4}-\d{2})\b/.exec(leerCampo(e, 'details') ?? '')?.[1]
-        const nombre = mes ? nombreMes(mes) : null
-        if (nombre) return `${nombre} ${SUFIJO_MES_CERRADO}`
-      }
-      if (mensaje === 'PROYECTO_CON_PENDIENTES') {
-        const monto = Number.parseFloat(leerCampo(e, 'details') ?? '')
-        if (Number.isFinite(monto)) {
-          return `No se puede cerrar: tiene ${formatoMoneda(monto)} en egresos pendientes de aprobación.`
-        }
-      }
-      return MENSAJES_NEGOCIO[mensaje]
+      return enriquecerMensaje(mensaje, leerCampo(e, 'details')) ?? MENSAJES_NEGOCIO[mensaje]
     }
     return MENSAJE_GENERICO
   }

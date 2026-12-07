@@ -17,6 +17,7 @@ const chip = defineModel<string>('chip', { default: '' })
       <span class="app-vh">Buscar</span>
       <input v-model="busqueda" type="search" :placeholder="placeholder" />
     </label>
+    <slot />
     <div v-if="chips.length" class="app-chips" role="group">
       <button
         v-for="texto in chips"

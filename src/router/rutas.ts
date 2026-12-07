@@ -6,7 +6,7 @@ import './tipos'
  * de la vista que los abre y llevan meta.panel. Patrón para los demás paneles:
  *   egresos/:id            → EgresoDetallePanel
  *   cierre/:ym             → CierreMesPanel
- *   facturacion/:num/editar → FacturaEditarPanel (con meta.roles: ['analista'])
+ *   facturacion/:num/editar → FacturaFormPanel (con meta.roles: ['analista'])
  */
 export const rutas: RouteRecordRaw[] = [
   {
@@ -34,8 +34,23 @@ export const rutas: RouteRecordRaw[] = [
           {
             path: 'nueva',
             name: 'facturacion-nueva',
-            component: () => import('@/views/facturacion/FacturaNuevaPanel.vue'),
+            component: () => import('@/views/facturacion/FacturaFormPanel.vue'),
+            props: true,
             meta: { titulo: 'Nueva factura', seccion: 'Operación', roles: ['analista'], panel: true },
+          },
+          {
+            path: ':num',
+            name: 'facturacion-detalle',
+            component: () => import('@/views/facturacion/FacturaDetallePanel.vue'),
+            props: true,
+            meta: { titulo: 'Factura', seccion: 'Operación', panel: true },
+          },
+          {
+            path: ':num/editar',
+            name: 'facturacion-editar',
+            component: () => import('@/views/facturacion/FacturaFormPanel.vue'),
+            props: true,
+            meta: { titulo: 'Editar factura', seccion: 'Operación', roles: ['analista'], panel: true },
           },
         ],
       },

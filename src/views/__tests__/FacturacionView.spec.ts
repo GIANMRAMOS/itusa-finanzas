@@ -3,7 +3,8 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
 import { crearRouterDePrueba } from '@/__tests__/apoyo/enrutadorFalso'
-import { configurarUsuario, reiniciarSupabaseFalso, sesionGuardada } from '@/__tests__/apoyo/supabaseFalso'
+import { abrirFacturacion as abrirListado, datosDeFacturacion, desmontar } from '@/__tests__/apoyo/montarFacturacion'
+import { configurarUsuario, reiniciarSupabaseFalso, responderTabla, sesionGuardada } from '@/__tests__/apoyo/supabaseFalso'
 import AppShell from '@/components/layout/AppShell.vue'
 import FacturacionView from '../facturacion/FacturacionView.vue'
 
@@ -52,5 +53,64 @@ describe('Facturación: botón "Nueva factura" según rol (HU-11.3 Esc. 1, CP-11
   it('analista + gerencia (varios roles) lo ve', async () => {
     const w = await abrirFacturacion(['gerencia', 'analista'])
     expect(botonNuevaFactura(w)).toBeDefined()
+  })
+})
+
+describe('Facturación: listado (CP-01.5.1 a CP-01.5.4)', () => {
+  beforeEach(() => {
+    datosDeFacturacion()
+  })
+  afterEach(desmontar)
+
+  const filas = (w: VueWrapper): string[] => w.findAll('tbody tr').map((f) => f.text())
+
+  it('muestra el año actual con sus columnas, "—" en el margen de lo no emitido y el pie con lo emitido', async () => {
+    const { w } = await abrirListado('/facturacion', ['analista'])
+    const encabezados = w.findAll('thead th').map((t) => t.text())
+    expect(encabezados).toEqual(['Factura', 'Fecha', 'Cliente', 'Segmento', 'Estado', 'Origen', 'Líneas', 'Total', 'Costo vinculado', 'Margen', 'Margen %'])
+    expect(filas(w)).toHaveLength(6)
+    const borrador = filas(w).find((f) => f.includes('3890'))!
+    expect(borrador).toContain('—')
+    expect(w.text()).toContain('6 facturas · 4 emitidas')
+    const pie = w.find('tfoot').text()
+    expect(pie).toContain('Total emitido')
+    expect(pie).toContain('$5,000.00')
+    expect(pie).toContain('$1,300.00')
+    expect(pie).toContain('$3,700.00')
+  })
+
+  it('el chip Emitida y la búsqueda sin tildes ni mayúsculas filtran y recalculan el pie', async () => {
+    const { w } = await abrirListado('/facturacion', ['analista'])
+    await w.findAll('.itu-chip').find((c) => c.text() === 'Emitida')!.trigger('click')
+    expect(filas(w)).toHaveLength(4)
+    await w.find('input[type=search]').setValue('BRICKELL')
+    expect(filas(w)).toHaveLength(4)
+    await w.find('input[type=search]').setValue('soporte')
+    expect(filas(w)).toHaveLength(1)
+    expect(w.find('tfoot').text()).toContain('$2,000.00')
+  })
+
+  it('sin coincidencias muestra el vacío con su sugerencia; el chip Anulada lista las anulaciones', async () => {
+    const { w } = await abrirListado('/facturacion', ['analista'])
+    await w.find('input[type=search]').setValue('zzzz')
+    expect(w.text()).toContain('No hay facturas con estos filtros')
+    expect(w.text()).toContain('Prueba con otro año, otro estado o limpia la búsqueda.')
+    await w.find('input[type=search]').setValue('')
+    await w.findAll('.itu-chip').find((c) => c.text() === 'Anulada')!.trigger('click')
+    expect(filas(w)).toHaveLength(1)
+    expect(filas(w)[0]).toContain('3880')
+  })
+
+  it('pulsar una fila abre el detalle de esa factura', async () => {
+    const { w, router } = await abrirListado('/facturacion', ['analista'])
+    await w.findAll('tbody tr').find((f) => f.text().includes('3889'))!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/facturacion/3889')
+  })
+
+  it('un error de lectura se muestra traducido', async () => {
+    responderTabla('v_facturas_listado', null, { code: '42501' })
+    const { w } = await abrirListado('/facturacion', ['analista'])
+    expect(w.find('.itu-note--error').text()).toBe('No tienes permiso para esta acción.')
   })
 })

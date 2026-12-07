@@ -5,7 +5,8 @@
 > Entregables:
 > - Migración [`supabase/migrations/20261206120000_esquema_inicial.sql`](../supabase/migrations/20261206120000_esquema_inicial.sql) y su rollback en `supabase/rollback/`.
 > - Migración 002 de maestros [`supabase/migrations/20261206130000_maestros.sql`](../supabase/migrations/20261206130000_maestros.sql) y su rollback en `supabase/rollback/`.
-> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17 (esquema inicial) y todos los casos de `humo_maestros.sql` ✅.
+> - Migración 003 de facturación [`supabase/migrations/20261206140000_facturacion.sql`](../supabase/migrations/20261206140000_facturacion.sql) y su rollback en `supabase/rollback/`.
+> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17 (esquema inicial) todos los casos de `humo_maestros.sql` ✅ y **126 de 126** en `humo_facturacion.sql`.
 
 ## Contexto del dominio
 
@@ -166,9 +167,10 @@ Todo ocurre en una sola transacción: o se hace completo o no se hace nada.
 
 | RPC | Rol | Puntos que no puede olvidar |
 |---|---|---|
-| `guardar_borrador`, `emitir_factura` | analista | Cliente activo y **no unificado**. Al emitir con tickets: fijar su `factura_linea_id`. Con excedente: insertar en `excedentes_facturados` |
-| `eliminar_borrador` | analista | Solo en estado `borrador`. La cascada borra las líneas y `set null` libera los tickets |
-| `anular_factura` | analista | Exige motivo. Poner `factura_linea_id = null` en sus tickets y borrar su excedente (EP-03) |
+| `guardar_borrador` | analista | **Implementada (migración 003).** Crea o actualiza (`p_id`) un borrador del sistema. Valida solo los datos base (número, fecha en mes abierto y no futura, cliente activo y no unificado, referencia del mismo cliente, periodo no invertido) **y exige líneas completas y válidas (D13)**: `factura_lineas` conserva sus `NOT NULL`. Acepta cero líneas. Errores: `SIN_PERMISO`, `FACTURA_NUM_INVALIDO`, `FACTURA_DUPLICADA`, `FECHA_INVALIDA`, `FECHA_FUTURA`, `MES_CERRADO`, `CLIENTE_NO_EXISTE`, `CLIENTE_UNIFICADO`, `CLIENTE_INACTIVO`, `REFERENCIA_DOBLE`, `REFERENCIA_OTRO_CLIENTE`, `PERIODO_INVERTIDO`, `LINEA_INVALIDA` (detail = n de la línea), `FACTURA_NO_EXISTE`, `FACTURA_NO_BORRADOR`, `FACTURA_HISTORICA`, `FACTURA_DE_LOTE` |
+| `emitir_factura` | analista | **Implementada (migración 003).** Crea la factura emitida o convierte un borrador (misma fila). Validación completa: además de las del borrador, `CONTRATO_NO_INICIA`, `CONTRATO_VENCIDO`, `PROYECTO_CERRADO` (un proyecto suspendido no bloquea), `PERIODO_INCOMPLETO`, `FACTURA_SIN_LINEAS` y `TOTAL_CERO`. **Reservado para EP-03:** vincular tickets (`p_lineas[i].tickets`) e insertar el excedente (`p_datos.excedente`); la 003 no los lee |
+| `eliminar_borrador` | analista | **Implementada (migración 003).** Solo en estado `borrador`, del sistema y en mes abierto. La cascada borra las líneas y los excedentes, y `set null` libera los tickets. Errores: `SIN_PERMISO`, `FACTURA_NO_EXISTE`, `FACTURA_NO_BORRADOR`, `FACTURA_HISTORICA`, `FACTURA_DE_LOTE`, `MES_CERRADO` |
+| `anular_factura` | analista | **Implementada (migración 003).** Exige motivo de 5 o más caracteres. Rechaza históricas, de lote, no emitidas, de mes cerrado y con egresos vinculados no rechazados. Pone `factura_linea_id = null` en sus tickets (D10), borra su excedente y deja la bitácora. Errores: `SIN_PERMISO`, `MOTIVO_CORTO`, `FACTURA_NO_EXISTE`, `FACTURA_HISTORICA`, `FACTURA_DE_LOTE`, `FACTURA_NO_EMITIDA`, `MES_CERRADO`, `FACTURA_CON_EGRESOS` (detail = cantidad) |
 | `registrar_egreso` | analista | Estado `aprobado` si el monto es menor al umbral; `pendiente` si llega al umbral |
 | `aprobar_egreso`, `rechazar_egreso` | aprobador | Se puede aprobar un egreso propio (D1): no comparar `registrado_por` |
 | `vincular_egreso` | analista | Se permite aunque el egreso sea de un mes cerrado (D11): cambiar **solo** las columnas del vínculo y dejar en la bitácora el vínculo anterior y el nuevo |
@@ -201,6 +203,20 @@ Todo ocurre en una sola transacción: o se hace completo o no se hace nada.
 | **Destructiva** | **NO**, ni la migración ni el rollback: no borran datos ni la bitácora |
 | **Dependencias** | La migración 001 |
 
+### Migración 003 · Facturación (EP-01)
+
+| | |
+|---|---|
+| **SQL** | [`20261206140000_facturacion.sql`](../supabase/migrations/20261206140000_facturacion.sql): helpers `interno.a_numero`, `interno.a_fecha`, `interno.leer_factura_datos` e `interno.escribir_lineas`; RPC `guardar_borrador`, `emitir_factura`, `eliminar_borrador` y `anular_factura`; vistas `v_facturas_listado` y `v_factura_lineas` (`v_facturas` no se toca) |
+| **Reversible** | **SÍ**, con [`20261206140000_facturacion.down.sql`](../supabase/rollback/20261206140000_facturacion.down.sql). Quita las vistas y las funciones nuevas. Probado: revierte limpio y la 003 se reaplica sin errores |
+| **Destructiva** | **NO**, ni la migración ni el rollback: no cambian tablas ni borran datos o bitácora |
+| **Dependencias** | Las migraciones 001 y 002 (usa `v_facturas`, `v_tickets`, `lineas_servicio` y `interno.registrar`) |
+| **D13** | Las líneas de un borrador deben estar completas y válidas. Por eso **no se modifica `factura_lineas`** (`servicio_codigo`, `cantidad` y `precio` siguen `NOT NULL`) ni hay trigger `exigir_lineas_completas`. Un borrador puede dejar pendientes solo datos de la cabecera (referencia, periodo de servicio) |
+
+Hallazgos para Data/DBA (no bloquean EP-01):
+- **H-F1 · Excedentes en mes cerrado (EP-03).** `excedentes_facturados` tiene el trigger de mes cerrado sobre el mes del excedente, no el de la factura. Si EP-03 factura en diciembre el excedente de noviembre y noviembre ya está cerrado, el insert falla, y también fallaría después anular o eliminar esa factura. D10 dio una excepción para tickets pero no para excedentes: hay que decidirlo en EP-03.
+- **H-F2 · Funciones `interno.*` ejecutables por PUBLIC.** En 001 solo se revocó `interno.registrar`; `mes_cerrado`, `normalizar` y otras siguen ejecutables por `authenticated` (son de solo lectura). Las funciones nuevas de la 003 sí se revocan.
+
 ### Orden de carga para la migración del histórico (EP-10)
 1. Ejecutar con la service role y `set sifi.migracion = 'on'`: las entradas de la bitácora quedan con `origen = 'migracion'`.
 2. Cargar maestros, después facturas y líneas, después egresos y tickets, **con todos los meses abiertos**.
@@ -211,6 +227,7 @@ Todo ocurre en una sola transacción: o se hace completo o no se hace nada.
 - **Archivos:** [`supabase/tests/stub_supabase.sql`](../supabase/tests/stub_supabase.sql) simula lo mínimo de Supabase (`auth.users`, `auth.uid()`, roles y permisos por defecto). Con eso se prueba en un Postgres local, sin Docker.
 - **Casos:** [`supabase/tests/humo_esquema_inicial.sql`](../supabase/tests/humo_esquema_inicial.sql) tiene 32 casos y todos deben dar ✅.
 - **Maestros:** [`supabase/tests/humo_maestros.sql`](../supabase/tests/humo_maestros.sql) prueba la migración 002 (unificar, guardar cliente, vistas, cierre de proyecto, reclasificación D6, parámetros, permisos y `search_path`). La línea del catálogo de `humo_esquema_inicial.sql` usa `on conflict do nothing` para convivir con la migración 002.
+- **Facturación:** [`supabase/tests/humo_facturacion.sql`](../supabase/tests/humo_facturacion.sql) prueba la migración 003 (emitir, borradores con líneas completas por D13, actualizar y emitir un borrador, eliminar, anular con tickets y excedentes, atomicidad, vistas, permisos y `search_path`). Se ejecuta sobre stub + 001 + 002 + 003.
 - **Más adelante:** cuando exista la CLI de Supabase, pasar estos casos a pgTAP (A18).
 
 ---
@@ -241,6 +258,12 @@ Las preguntas P1 a P3 se respondieron y quedaron en el OnePage como D10 a D12:
 | D10 (P1) | ¿Facturar horas de un mes cerrado? | **Sí** | Excepción del trigger para `tickets.factura_linea_id` |
 | D11 (P2) | ¿Vincular un egreso de un mes cerrado? | **Sí** | Excepción del trigger para las columnas del vínculo de `egresos`. El estado de resultados del mes no cambia (el egreso ya contaba por su naturaleza), pero sí el margen por cliente o línea de ese mes |
 | D12 (P3) | ¿Reabrir recalcula con los parámetros vigentes? | **Sí** | `reabrir_mes` vacía los valores `_cierre` del mes |
+
+Decisión posterior, al construir EP-01 (GATE 1, Gianmarco):
+
+| # | Pregunta | Decisión | Efecto en el esquema |
+|---|---|---|---|
+| D13 | ¿Un borrador puede guardar líneas incompletas? | **No.** Las líneas deben estar completas y válidas; solo la cabecera puede quedar pendiente | **Ninguno:** `factura_lineas` conserva sus `NOT NULL`; `guardar_borrador` valida las líneas como `emitir_factura` |
 
 Sigue pendiente la **pregunta abierta 1 del OnePage** (egresos «NOT approved»). Con la opción (c) no hace falta tocar este esquema.
 

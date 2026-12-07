@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import type { Router } from 'vue-router'
 import App from '@/App.vue'
 import { crearRouterDePrueba } from '@/__tests__/apoyo/enrutadorFalso'
+import { datosDeFacturacion } from '@/__tests__/apoyo/montarFacturacion'
 import {
   configurarUsuario,
   reiniciarSupabaseFalso,
@@ -12,7 +13,7 @@ import {
   supabaseFalso,
 } from '@/__tests__/apoyo/supabaseFalso'
 import InicioView from '@/views/InicioView.vue'
-import FacturaNuevaPanel from '@/views/facturacion/FacturaNuevaPanel.vue'
+import FacturaFormPanel from '@/views/facturacion/FacturaFormPanel.vue'
 import { useSesionStore } from '@/stores/sesion'
 import AppShell from '../AppShell.vue'
 
@@ -26,7 +27,7 @@ let wrapper: VueWrapper | null = null
 async function montar(ruta: string, roles: string[], nombre = 'Ana Pérez'): Promise<VueWrapper> {
   sesionGuardada('u-1')
   configurarUsuario({ nombre, roles })
-  router = crearRouterDePrueba({ __shell: AppShell, inicio: InicioView, 'facturacion-nueva': FacturaNuevaPanel })
+  router = crearRouterDePrueba({ __shell: AppShell, inicio: InicioView, 'facturacion-nueva': FacturaFormPanel })
   await router.push(ruta)
   await router.isReady()
   wrapper = mount(App, { global: { plugins: [router] }, attachTo: document.body })
@@ -37,6 +38,8 @@ async function montar(ruta: string, roles: string[], nombre = 'Ana Pérez'): Pro
 beforeEach(() => {
   setActivePinia(createPinia())
   reiniciarSupabaseFalso()
+  // El panel de nueva factura carga estas tablas al montarse.
+  datosDeFacturacion()
 })
 
 afterEach(() => {

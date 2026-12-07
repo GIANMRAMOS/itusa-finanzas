@@ -1,6 +1,6 @@
 # OnePage — ITUSA Sistema Financiero
 
-> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D12).
+> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D13).
 > Fuente: exploración funcional del prototipo `prototipo/itusa-sistema-financiero.html` (31 pantallas y paneles, 41 escenarios).
 
 ## Objetivo
@@ -143,6 +143,7 @@ El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario d
 | D10 | Facturar horas de un mes cerrado | **Se permite.** El ticket pasa a "facturado" y el ingreso cuenta en el mes de la factura | HU-03.3, EP-07 |
 | D11 | Vincular un egreso de un mes cerrado | **Se permite.** Solo cambia el vínculo, con registro en la bitácora. Puede cambiar el margen por cliente o línea de un mes ya reportado; el estado de resultados del mes no cambia | HU-02.4, EP-07 |
 | D12 | Reabrir un mes | **Se recalcula con los parámetros vigentes:** al reabrir se descartan los valores congelados del cierre | HU-07.3 |
+| D13 | Líneas de un borrador de factura | **Deben estar completas y válidas** (servicio existente, descripción, cantidad > 0, precio ≥ 0), igual que al emitir. El borrador puede dejar pendientes los datos de la cabecera (referencia, periodo de servicio). No se afloja `factura_lineas` | HU-01.2, EP-01 |
 
 ## Preguntas abiertas
 

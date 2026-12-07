@@ -79,10 +79,11 @@ Como **analista de finanzas**, quiero **guardar una factura como borrador y emit
 **Criterios de aceptación:**
 ```gherkin
 Escenario 1: Guardar borrador con datos incompletos
-  Dado una factura con número y fecha válidos y un cliente elegido, pero con líneas incompletas
+  Dado una factura con número y fecha válidos, un cliente elegido y sus líneas completas, pero sin referencia (contrato o proyecto) o sin periodo de servicio
   Cuando pulso "Guardar borrador"
   Entonces queda en estado "Borrador" con el aviso "no cuenta hasta emitirse"
   Y no suma a los ingresos
+  # D13: las líneas del borrador deben estar completas; solo los datos de la cabecera pueden quedar pendientes
 
 Escenario 2: El borrador necesita datos base válidos
   Dado una factura con número repetido, fecha en mes cerrado o sin cliente
@@ -106,7 +107,7 @@ Escenario 4: Eliminar un borrador
 
 | ID | Caso | Precondición | Pasos | Resultado esperado | Criterio |
 |---|---|---|---|---|---|
-| CP-01.2.1 | Guardar borrador incompleto | — | 1. Nueva factura con una línea sin precio. 2. Guardar borrador | Estado Borrador; el KPI de ingresos no cambia | Esc. 1 |
+| CP-01.2.1 | Guardar borrador incompleto | — | 1. Nueva factura con líneas completas, sin referencia y sin periodo de servicio. 2. Guardar borrador. *(D13: las líneas del borrador deben estar completas; con una línea sin precio, "Guardar borrador" queda deshabilitado)* | Estado Borrador; el KPI de ingresos no cambia | Esc. 1 |
 | CP-01.2.2 | Borrador bloqueado por número repetido | Existe la factura 3884 | 1. N° = 3884 | "Guardar borrador" deshabilitado | Esc. 2 |
 | CP-01.2.3 | Editar y emitir | Borrador existente | 1. Detalle. 2. Editar y emitir. 3. Completar. 4. Emitir | Mismo número en estado Emitida; sin duplicado en el listado | Esc. 3 |
 | CP-01.2.4 | Eliminar borrador | Borrador existente | 1. Detalle. 2. Eliminar borrador | Ya no está en el listado; registro en bitácora | Esc. 4 |
