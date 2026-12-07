@@ -147,7 +147,7 @@ export function datosDeHoras(): void {
   responderTabla('servicios', SERVICIOS)
   responderTabla('v_contratos', CONTRATOS)
   responderTabla('v_proyectos', PROYECTOS)
-  responderTabla('periodos', PERIODOS)
+  responderTabla('v_periodos', PERIODOS)
   responderTabla('v_facturas_listado', [FACTURA_3886, FACTURA_3890])
   responderTabla('v_factura_lineas', LINEAS_3886)
   responderTabla('v_egresos', [])

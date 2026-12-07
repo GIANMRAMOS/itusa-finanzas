@@ -131,7 +131,7 @@ describe('contextoValidacion', () => {
     responderTabla('v_clientes_listado', [{ id: 1 }])
     responderTabla('v_contratos', [{ id: 1 }])
     responderTabla('servicios', [{ codigo: 'MI:HD:LA' }])
-    responderTabla('periodos', [{ mes: '2026-09-01', estado: 'cerrado' }])
+    responderTabla('v_periodos', [{ mes: '2026-09-01', estado: 'cerrado' }])
     responderTabla('parametros', { fraccion: 0.25, minimo: 0.5, tarifa: 65, umbral: 2000, alerta_dias: 30 })
     responderRpc('fecha_hoy', '2026-12-05')
     await store.cargar()

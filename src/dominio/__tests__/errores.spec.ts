@@ -14,7 +14,15 @@ describe('traducirError: códigos de negocio (P0001)', () => {
   const casos: [CodigoNegocio, string][] = [
     ['MES_CERRADO', 'El mes está cerrado: no admite registros, cambios, anulaciones ni reversiones.'],
     ['MES_ANTERIOR_ABIERTO', 'Hay un mes anterior abierto: ciérralo primero.'],
-    ['MES_POSTERIOR_CERRADO', 'Hay un mes posterior cerrado: reábrelo primero.'],
+    ['MES_POSTERIOR_CERRADO', 'Hay meses posteriores cerrados: reabre primero el más reciente.'],
+    ['MES_INVALIDO', 'El mes no es válido.'],
+    ['MES_FUTURO', 'No se puede cerrar un mes futuro.'],
+    ['MES_EN_CURSO', 'El mes sigue en curso: se cierra cuando termine.'],
+    ['MES_YA_CERRADO', 'El mes ya está cerrado. Recarga la lista.'],
+    ['MES_NO_CERRADO', 'El mes no está cerrado. Recarga la lista.'],
+    ['MES_CON_BLOQUEOS', 'No se puede cerrar: hay bloqueos.'],
+    ['JUSTIFICACION_CORTA', 'La justificación de las observaciones debe tener al menos 10 caracteres.'],
+    ['MOTIVO_REAPERTURA_CORTO', 'El motivo debe tener al menos 10 caracteres.'],
     ['ULTIMO_ADMIN', 'Debe quedar al menos un administrador activo.'],
     ['SIN_USUARIO', 'Tu sesión no es válida. Vuelve a ingresar.'],
     ['ALIAS_ES_OTRO_CLIENTE', 'El alias coincide con el nombre de otro cliente.'],
@@ -154,6 +162,11 @@ describe('traducirError: códigos de negocio (P0001)', () => {
     ['EXCEDENTE_OTRO_CONTRATO', 'CTR-007', 'La factura del excedente debe ir al contrato CTR-007.'],
     ['EXCEDENTE_SIN_HORAS', 'CTR-007|2026-11', 'CTR-007 no tiene horas excedentes en Nov 2026.'],
     ['EXCEDENTE_YA_FACTURADO', 'CTR-007|2026-11', 'El excedente de CTR-007 de Nov 2026 ya está facturado.'],
+    ['MES_CON_BLOQUEOS', '2', 'No se puede cerrar: hay 2 bloqueos.'],
+    ['MES_EN_CURSO', '2026-12', 'Dic 2026 sigue en curso: se cierra cuando termine.'],
+    ['MES_YA_CERRADO', '2026-10', 'Oct 2026 ya está cerrado.'],
+    ['MES_NO_CERRADO', '2026-09', 'Sep 2026 no está cerrado.'],
+    ['JUSTIFICACION_CORTA', '8', 'Faltan 8 caracteres en la justificación.'],
     ['MES_CERRADO', 'tickets: el mes 2026-09 está cerrado.', 'Sep 2026 está cerrado: no admite registros, cambios, anulaciones ni reversiones.'],
   ])('%s con details «%s» da el mensaje enriquecido', (message, details, texto) => {
     expect(traducirError({ code: 'P0001', message, details })).toBe(texto)
@@ -172,6 +185,11 @@ describe('traducirError: códigos de negocio (P0001)', () => {
     ['EXCEDENTE_SIN_HORAS', 'CTR-007|2026-13'],
     ['EXCEDENTE_YA_FACTURADO', '|2026-11'],
     ['TICKET_DUPLICADO', ''],
+    ['MES_CON_BLOQUEOS', 'dos'],
+    ['MES_EN_CURSO', '2026-13'],
+    ['MES_YA_CERRADO', ''],
+    ['MES_NO_CERRADO', 'Oct'],
+    ['JUSTIFICACION_CORTA', 'x'],
   ] as const)('%s con details «%s» inservibles usa el texto general', (message, details) => {
     expect(traducirError({ code: 'P0001', message, details })).toBe(MENSAJES_NEGOCIO[message])
   })

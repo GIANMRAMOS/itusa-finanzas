@@ -8,7 +8,8 @@
 > - Migración 003 de facturación [`supabase/migrations/20261206140000_facturacion.sql`](../supabase/migrations/20261206140000_facturacion.sql) y su rollback en `supabase/rollback/`.
 > - Migración 004 de egresos [`supabase/migrations/20261206150000_egresos.sql`](../supabase/migrations/20261206150000_egresos.sql) y su rollback en `supabase/rollback/`.
 > - Migración 005 de horas [`supabase/migrations/20261206160000_horas.sql`](../supabase/migrations/20261206160000_horas.sql) y su rollback en `supabase/rollback/`.
-> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17 (esquema inicial), **51 de 51** en `humo_maestros.sql`, **126 de 126** en `humo_facturacion.sql`, **151 de 151** en `humo_egresos.sql` y **141 de 141** en `humo_horas.sql`.
+> - Migración 006 de cierre [`supabase/migrations/20261206170000_cierre.sql`](../supabase/migrations/20261206170000_cierre.sql) y su rollback en `supabase/rollback/`.
+> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17 (esquema inicial), **51 de 51** en `humo_maestros.sql`, **126 de 126** en `humo_facturacion.sql`, **151 de 151** en `humo_egresos.sql`, **141 de 141** en `humo_horas.sql` y **117 de 117** en `humo_cierre.sql`.
 
 ## Contexto del dominio
 
@@ -147,7 +148,7 @@ Postgres **no indexa las FK** por sí solo. Con este volumen, solo se agregan í
 | `v_proyectos` | Proyecto con facturado (solo emitidas), horas, mano de obra, egresos directos aprobados por grupo, `pendientes`, `costo_total`, `utilidad`, `margen`, `desvio_costo`, `avance_venta` y `sobrecosto`. Sin movimientos devuelve 0, no nulo |
 | `v_categorias` | Subcategoría con `registros`, `monto_aprobado` y el impacto de reclasificar (D6): `abiertos_n`, `abiertos_monto` y `abiertos_vinculados`, que cuentan los egresos aprobados con `naturaleza_cierre is null` |
 
-Las vistas de cada pantalla (`v_bolsas_mes`, `v_pendientes_inicio`, `v_estado_cierre`, `v_cuadre_migracion` y los reportes) se agregan en la migración de su épica.
+Las vistas de cada pantalla (`v_pendientes_inicio`, `v_cuadre_migracion` y los reportes) se agregan en la migración de su épica. `v_bolsas_mes` llegó con la 005 y `v_periodos`, `v_resultado_mes` y `v_estado_cierre` con la 006 (esta última ya existe y no recibe parámetro: devuelve una fila por mes).
 
 **Comprobado en las pruebas** (con fracción 0.25, mínimo 0.5 y tarifa 65):
 - 1.10 h → 1.25 h a cobrar; 0.30 h → 0.50 h.
@@ -181,8 +182,8 @@ Todo ocurre en una sola transacción: o se hace completo o no se hace nada.
 | `unificar_clientes` | maestros | **Implementada (migración 002).** Fija `unificado_en` y el estado `inactivo`; mueve los alias del origen al destino y agrega el nombre del origen como alias. **No mueve facturas** (H1). Devuelve `{facturas, monto}`. Errores: `SIN_PERMISO`, `UNIFICAR_MISMO_CLIENTE`, `CLIENTE_NO_EXISTE`, `CLIENTE_YA_UNIFICADO`, `UNIFICACION_EN_CADENA` |
 | `contabilizar_lote` | analista | Crear el lote `en_proceso`, insertar en bloque con `jsonb_to_recordset` y pasarlo a `contabilizado` |
 | `revertir_lote` | analista | Borrar sus registros. El trigger rechaza si el mes está cerrado y la FK rechaza si hay egresos vinculados |
-| `cerrar_mes` | cierre | 1) Validar los bloqueos. 2) **Congelar** los valores `_cierre` de tickets y egresos del mes. 3) Recién entonces marcar `cerrado`. En ese orden el trigger no necesita ninguna excepción |
-| `reabrir_mes` | cierre (D2) | Exige motivo. Marcar `abierto` y **vaciar los `_cierre`** del mes para que vuelva a calcularse con los parámetros vigentes (D7, D12) |
+| `cerrar_mes` | cierre | **Implementada (migración 006).** `(p_mes text, p_justificacion text default null) returns void`; `p_mes` es `'YYYY-MM'`. Orden: `SIN_PERMISO`, `MES_INVALIDO` (detail = texto recibido o `(vacío)`; también un mes anterior al primero de la serie), `lock table` de `periodos`, `facturas`, `factura_lineas`, `egresos` y `tickets` (H-C2), `MES_FUTURO`, `MES_EN_CURSO` (D16), `MES_YA_CERRADO`, `MES_ANTERIOR_ABIERTO` (detail = primer mes abierto; se valida contra la serie de `v_periodos`, H-C1), `MES_CON_BLOQUEOS` (detail = borradores + egresos pendientes), `JUSTIFICACION_CORTA` (detail = caracteres que faltan; solo si hay observaciones, si no la justificación se ignora). Luego **congela** los `_cierre` de tickets y egresos del mes, hace *upsert* de la fila de `periodos` como `cerrado` y deja la bitácora `Cerrar mes` (registro `Oct 2026`, `datos` con observaciones, ingresos, utilidad operativa y conteos congelados). El detail de los errores de mes es `YYYY-MM` |
+| `reabrir_mes` | cierre (D2) | **Implementada (migración 006).** `(p_mes text, p_motivo text) returns void`. Orden: `SIN_PERMISO`, `MES_INVALIDO`, `MOTIVO_REAPERTURA_CORTO` (menos de 10 caracteres), `MES_NO_CERRADO`, `MES_POSTERIOR_CERRADO` (detail = el posterior cerrado más reciente). Marca el mes `abierto` (el motivo queda en `periodos.justificacion`; `cerrado_en` y `cerrado_por` quedan nulos) y **después vacía los `_cierre`** del mes (D7, D12). Bitácora `Reabrir mes` con `justificacion_anterior` y los conteos liberados |
 | `guardar_usuario` | admin | Perfil y roles con la sesión del admin (H5). La Edge Function solo crea la cuenta en Auth |
 
 ---
@@ -260,8 +261,31 @@ Hallazgos para Data/DBA y DevOps (no bloquean EP-02):
 | **Consumo de la bolsa** | Suma las **horas invertidas** (como el prototipo), mes a mes: un mes no compensa a otro |
 
 Hallazgos para Data/DBA (no bloquean EP-03):
-- **H-H1 · Bolsas de meses cerrados leen el contrato en vivo.** `v_bolsas_mes` usa `horas_incluidas` y `tarifa_extra` actuales del contrato; si se editan tras cerrar un mes, cambia el excedente mostrado (no el facturado). EP-07 decide si los congela al cerrar.
+- **H-H1 · Bolsas de meses cerrados leen el contrato en vivo.** `v_bolsas_mes` usa `horas_incluidas` y `tarifa_extra` actuales del contrato; si se editan tras cerrar un mes, cambia el excedente mostrado (no el facturado). **Resuelto en la 006 con D17 (opción B):** la tarifa sale de los tickets congelados; `horas_incluidas` sigue en vivo.
 - **H-H2 · Excedente del mes en curso.** Se puede facturar el excedente de un mes abierto que aún recibe tickets; la PK impide facturar después el resto. El front lo advierte.
+
+### Migración 006 · Cierre (EP-07)
+
+| | |
+|---|---|
+| **SQL** | [`20261206170000_cierre.sql`](../supabase/migrations/20261206170000_cierre.sql): helpers `interno.nombre_mes` e `interno.leer_mes`; RPC `cerrar_mes` y `reabrir_mes`; vistas `v_periodos`, `v_resultado_mes` y `v_estado_cierre`; `create or replace` de `v_bolsas_mes` (mismas columnas) |
+| **Reversible** | **SÍ**, con [`20261206170000_cierre.down.sql`](../supabase/rollback/20261206170000_cierre.down.sql). Quita vistas y funciones y restaura `v_bolsas_mes` de la 005. Probado: conserva `periodos`, los `_cierre` y la bitácora, la 006 se reaplica sin errores y `humo_horas.sql` pasa sobre la base revertida. Advertencia: tras el rollback, los meses cerrados por la app siguen cerrados y solo se reabren por SQL con la service role |
+| **Destructiva** | **NO**, ni la migración ni el rollback. Las RPC escriben `periodos`, los `_cierre` y la bitácora, como estaba previsto |
+| **Dependencias** | Las migraciones 001 a 005 (`periodos`, `public.fecha_hoy()` de la 002, `v_tickets`, `v_egresos`, `v_bolsas_mes`) |
+| **GATE 1** | Sin desviación: no se tocan tablas, checks ni triggers. Decisiones de Gianmarco: **D16** (el mes en curso no se puede cerrar, `MES_EN_CURSO`) y **D17** (bolsas de meses cerrados con la tarifa congelada) |
+
+**Vistas de la migración 006.** Todas con `security_invoker = true`; `anon` no las lee y filtran con `interno.usuario_activo()`.
+
+| Vista | Qué entrega |
+|---|---|
+| `v_periodos` | Una fila por mes desde el primer mes con datos (`least` de periodos, facturas, egresos y tickets) hasta el mes en curso, cruzada con `periodos`: un mes sin fila es `abierto`. Trae `cerrado_el` (fecha en `America/New_York`), quién cerró, `nota` (`Sin observaciones`, la justificación o `Reabierto: …`), `en_curso` y `futuro` |
+| `v_resultado_mes` | Estado de resultados por mes: `ingresos`, `costo_directo`, `mano_obra`, `generales`, `no_operativo`, `utilidad_bruta`, `generales_netos`, `utilidad_operativa` y `resultado`. Con los `_cierre` congelados, un mes cerrado ya no cambia |
+| `v_estado_cierre` | `v_periodos` + `v_resultado_mes` + la lista de cierre: borradores, egresos pendientes, mes anterior abierto, directos sin vínculo, horas a demanda y excedentes sin facturar (cantidad y monto), `bloqueos` y `observaciones` (nulos si el mes está cerrado) y `posterior_cerrado` |
+
+Hallazgos para Data/DBA:
+- **H-C1 · Los meses abiertos no tienen fila en `periodos`.** El trigger `validar_periodo` solo mira filas existentes y no detecta un mes anterior abierto sin fila. **Resuelto:** `cerrar_mes` valida contra la serie de `v_periodos`; el trigger queda como segunda defensa. `listarPeriodos` pasa a leer `v_periodos`.
+- **H-C2 · Carrera entre cerrar y registrar.** `cerrar_mes` toma `share row exclusive` sobre `periodos`, `facturas`, `factura_lineas`, `egresos` y `tickets` durante la transacción (primero `periodos`, después los movimientos, para evitar interbloqueos). El humo solo comprueba que el cuerpo de la función contiene los bloqueos; la concurrencia real se prueba a mano en staging con dos sesiones.
+- **H-C3 · Reabrir un mes migrado descarta sus `_cierre` de la migración** (D12). Al volver a cerrarlo se congelan con los parámetros vigentes. La bitácora guarda los conteos liberados, no los valores.
 
 ### Orden de carga para la migración del histórico (EP-10)
 1. Ejecutar con la service role y `set sifi.migracion = 'on'`: las entradas de la bitácora quedan con `origen = 'migracion'`.
@@ -276,6 +300,7 @@ Hallazgos para Data/DBA (no bloquean EP-03):
 - **Facturación:** [`supabase/tests/humo_facturacion.sql`](../supabase/tests/humo_facturacion.sql) prueba la migración 003 (emitir, borradores con líneas completas por D13, actualizar y emitir un borrador, eliminar, anular con tickets y excedentes, atomicidad, vistas, permisos y `search_path`). Se ejecuta sobre stub + 001 + 002 + 003.
 - **Egresos:** [`supabase/tests/humo_egresos.sql`](../supabase/tests/humo_egresos.sql) prueba la migración 004 (registrar con umbral, devoluciones y validaciones, vínculos a factura y a referencia, aprobar y rechazar, D1, D6, D11, quitar el vínculo también en un mes cerrado, interacción con `anular_factura`, atomicidad, vista, permisos y `search_path`). Se ejecuta sobre stub + 001 + 002 + 003 + 004, **en una base limpia**. El rollback se prueba aparte.
 - **Horas:** [`supabase/tests/humo_horas.sql`](../supabase/tests/humo_horas.sql) prueba la migración 005 (registrar horas y sus validaciones, redondeo, vínculo a línea, facturar horas a demanda con un ticket de mes cerrado, bolsas y excedente, D15, interacción con EP-01, vistas, permisos y `search_path`). Se ejecuta sobre stub + 001 a 005 en una base limpia. Los cuatro humos anteriores también deben pasar sobre una base con la 005. El rollback se prueba aparte.
+- **Cierre:** [`supabase/tests/humo_cierre.sql`](../supabase/tests/humo_cierre.sql) prueba la migración 006 (serie de meses, estado de resultados, lista de cierre, errores de `cerrar_mes` y `reabrir_mes` en orden, congelamiento D7 y D6, inmutabilidad con el mes cerrado, D10, D11 y D15 con mes cerrado, reapertura D12, cierre en cadena, permisos, `search_path` y bloqueo de tablas). Usa meses relativos al mes en curso, así que no depende de la fecha. Se ejecuta sobre stub + 001 a 006 en una base limpia. Los cinco humos anteriores también deben pasar sobre una base con la 006. El rollback se prueba aparte.
 - **Más adelante:** cuando exista la CLI de Supabase, pasar estos casos a pgTAP (A18).
 
 ---
@@ -314,6 +339,8 @@ Decisión posterior, al construir EP-01 (GATE 1, Gianmarco):
 | D13 | ¿Un borrador puede guardar líneas incompletas? | **No.** Las líneas deben estar completas y válidas; solo la cabecera puede quedar pendiente | **Ninguno:** `factura_lineas` conserva sus `NOT NULL`; `guardar_borrador` valida las líneas como `emitir_factura` |
 | D14 | ¿Qué hacer con los egresos «NOT approved» de QuickBooks? | **Opción (c):** se revisan antes de migrar y se cargan ya decididos (reemplaza a D9) | **Ninguno:** los históricos siguen de solo lectura (`EGRESO_HISTORICO`) |
 | D15 | ¿Se puede facturar el excedente de horas de un mes cerrado? (H-F1) | **Opción A:** se permite; el vínculo del excedente cuenta en el mes de la factura (como D10 para tickets) | **`create or replace` de `interno.exigir_mes_abierto`** (misma firma): la rama de `excedentes_facturados` mira `facturas.mes` |
+| D16 | ¿Se puede cerrar el mes en curso? (GATE 1 de EP-07) | **No** (opción A). Se cierra desde el día 1 del mes siguiente | **Ninguno:** `cerrar_mes` rechaza con `MES_EN_CURSO` (los meses futuros con `MES_FUTURO`) |
+| D17 | Bolsas de meses cerrados (H-H1, GATE 1 de EP-07) | **Opción B:** la tarifa del excedente sale de los valores congelados de los tickets; las horas incluidas siguen en vivo | **`create or replace` de `v_bolsas_mes`** (mismas columnas); el rollback restaura la definición de la 005 |
 
 ## Hallazgos abiertos para Data/DBA
 
@@ -321,7 +348,7 @@ Detectados al construir los maestros. No se tocaron: cada uno necesita decisión
 
 1. **`interno.normalizar` no quita signos.** «S.B.K. Legal» y «SBK LEGAL» son distintos para el `unique` de la base, pero iguales para la interfaz. La UI lo bloquea (CP-05.1.2), pero por la API directa entraría. Cambiarlo exige recalcular `nombre_norm` y `alias_norm` (columnas generadas *stored*): es una migración propia.
 2. **Formato del subservicio.** La base exige subservicio de 2 letras (`[A-Z]{2}`) y el prototipo aceptaba de 2 a 4 caracteres alfanuméricos. La interfaz se alineó con la base (2 letras). Hay que confirmar con negocio que no existan códigos de 3 o 4 caracteres que migrar.
-3. **D6 depende de EP-07.** La reclasificación solo protege los meses cerrados si `cerrar_mes` congela `naturaleza_cierre` y `grupo_cierre`. Mientras exista un mes `cerrado` con egresos sin congelar, reclasificar **sí** los cambiaría. Por eso `v_categorias` cuenta «los que cambian» como `naturaleza_cierre is null`, que es lo verdadero.
+3. ~~**D6 depende de EP-07.**~~ **Resuelto en la migración 006:** `cerrar_mes` congela `naturaleza_cierre` y `grupo_cierre` de todos los egresos del mes antes de marcarlo cerrado (caso 17 de `humo_cierre.sql`). Texto original: la reclasificación solo protege los meses cerrados si `cerrar_mes` congela `naturaleza_cierre` y `grupo_cierre`. Mientras exista un mes `cerrado` con egresos sin congelar, reclasificar **sí** los cambiaría. Por eso `v_categorias` cuenta «los que cambian» como `naturaleza_cierre is null`, que es lo verdadero.
 
 ---
 

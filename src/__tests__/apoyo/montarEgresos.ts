@@ -99,7 +99,7 @@ export function datosDeEgresos(): void {
   responderTabla('v_clientes_listado', CLIENTES)
   responderTabla('v_contratos', CONTRATOS)
   responderTabla('v_proyectos', PROYECTOS)
-  responderTabla('periodos', PERIODOS)
+  responderTabla('v_periodos', PERIODOS)
   responderTabla('parametros', { fraccion: 0.25, minimo: 0.5, tarifa: 85, umbral: 1000, alerta_dias: 30, migrado_hasta: '2026-08-01', actualizado_en: '2026-12-01T00:00:00Z' })
   responderTabla('v_facturas_listado', FACTURA_3884)
   responderTabla('v_factura_lineas', LINEAS_3884)

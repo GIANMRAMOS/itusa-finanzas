@@ -169,4 +169,20 @@ describe('TablaDatos: paginación, vacío y pie', () => {
     expect(w.find('tfoot').text()).toContain('Total')
     expect(w.find('tfoot').text()).toContain('$1,250')
   })
+
+  it('claseFila suma la clase devuelta a cada fila sin perder "click"', () => {
+    const w = montar({ claseFila: (f: Fila) => (f.id === 2 ? 'rerr' : '') })
+    const trs = w.findAll('tbody tr')
+    expect(trs[1]?.classes()).toEqual(expect.arrayContaining(['click', 'rerr']))
+    expect(trs[0]?.classes()).toEqual(['click'])
+  })
+
+  it('claseFila funciona también con filas no abribles', () => {
+    const w = montar({ filasAbribles: false, claseFila: () => 'hl' })
+    expect(w.findAll('tbody tr')[0]?.classes()).toEqual(['hl'])
+  })
+
+  it('sin claseFila el <tr> conserva solo su clase habitual', () => {
+    expect(montar().findAll('tbody tr')[0]?.classes()).toEqual(['click'])
+  })
 })

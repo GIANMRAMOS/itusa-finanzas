@@ -105,8 +105,8 @@ describe('lecturas', () => {
     await expect(listarFacturas()).rejects.toMatchObject({ code: 'PGRST301' })
   })
 
-  it('listarPeriodos lee la tabla periodos ordenada por mes', async () => {
-    responderTabla('periodos', [{ mes: '2026-09-01', estado: 'cerrado' }])
+  it('listarPeriodos lee v_periodos ordenada por mes', async () => {
+    responderTabla('v_periodos', [{ mes: '2026-09-01', estado: 'cerrado' }])
     expect(await listarPeriodos()).toEqual([{ mes: '2026-09-01', estado: 'cerrado' }])
     expect(constructorDe().order).toHaveBeenCalledWith('mes')
   })

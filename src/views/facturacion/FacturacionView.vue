@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import BarraFiltros from '@/components/datos/BarraFiltros.vue'
 import EtiquetaEstado from '@/components/datos/EtiquetaEstado.vue'
 import TablaDatos from '@/components/datos/TablaDatos.vue'
@@ -9,7 +9,7 @@ import EncabezadoPantalla from '@/components/layout/EncabezadoPantalla.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import { ESTADO_FACTURA } from '@/dominio/catalogos'
 import { formatoMoneda, formatoPorcentaje } from '@/dominio/dinero'
-import { CHIPS_FACTURA, segmentoCorto, textoOrigen, vacioListado } from '@/dominio/factura'
+import { ANIO_TODOS, CHIPS_FACTURA, segmentoCorto, textoOrigen, vacioListado } from '@/dominio/factura'
 import type { FilaFactura } from '@/servicios/facturas'
 import { useFacturacionStore } from '@/stores/facturacion'
 import { useParametrosStore } from '@/stores/maestros/parametros'
@@ -17,6 +17,7 @@ import { useParametrosStore } from '@/stores/maestros/parametros'
 const store = useFacturacionStore()
 const parametros = useParametrosStore()
 const router = useRouter()
+const route = useRoute()
 const { puede } = usePermisos()
 
 const esEmitida = (f: FilaFactura): boolean => f.estado === 'emitida'
@@ -80,9 +81,17 @@ function abrir(factura: FilaFactura): void {
   void router.push({ name: 'facturacion-detalle', params: { num: factura.num } })
 }
 
-onMounted(() => {
+onMounted(async () => {
+  // Las pantallas de Cierre abren la lista con ?chip=Borrador&anio=Todos.
+  const chipDeLaRuta = route.query.chip
+  if (typeof chipDeLaRuta === 'string' && (CHIPS_FACTURA as readonly string[]).includes(chipDeLaRuta)) store.chip = chipDeLaRuta
+  const anioDeLaRuta = route.query.anio
   void parametros.cargar()
-  void store.cargar()
+  await store.cargar()
+  // El año se valida contra los disponibles (ya con los datos cargados); si no existe, se ignora.
+  if (typeof anioDeLaRuta === 'string' && (anioDeLaRuta === ANIO_TODOS || /^\d{4}$/.test(anioDeLaRuta)) && store.aniosDisponibles.includes(anioDeLaRuta)) {
+    store.anio = anioDeLaRuta
+  }
 })
 </script>
 

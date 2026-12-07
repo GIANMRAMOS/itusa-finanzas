@@ -14,7 +14,7 @@ beforeEach(() => {
 
 describe('usePeriodosStore', () => {
   it('carga una sola vez salvo que se fuerce', async () => {
-    responderTabla('periodos', [{ mes: '2026-09-01', estado: 'cerrado' }])
+    responderTabla('v_periodos', [{ mes: '2026-09-01', estado: 'cerrado' }])
     const store = usePeriodosStore()
     await store.cargar()
     await store.cargar()
@@ -26,7 +26,7 @@ describe('usePeriodosStore', () => {
   })
 
   it('un fallo de red deja el estado en error con el mensaje traducido', async () => {
-    responderTabla('periodos', null, new TypeError('Failed to fetch'))
+    responderTabla('v_periodos', null, new TypeError('Failed to fetch'))
     const store = usePeriodosStore()
     await store.cargar()
     expect(store.estado).toBe('error')

@@ -113,4 +113,19 @@ describe('Facturación: listado (CP-01.5.1 a CP-01.5.4)', () => {
     const { w } = await abrirListado('/facturacion', ['analista'])
     expect(w.find('.itu-note--error').text()).toBe('No tienes permiso para esta acción.')
   })
+
+  it('?chip=Borrador&anio=Todos preselecciona el chip y el año al montar', async () => {
+    const { w } = await abrirListado('/facturacion?chip=Borrador&anio=Todos', ['analista'])
+    expect(w.findAll('.itu-chip').find((c) => c.text() === 'Borrador')!.classes()).toContain('itu-chip--on')
+    expect((w.find('.app-fsel select').element as HTMLSelectElement).value).toBe('Todos')
+    expect(filas(w)).toHaveLength(1)
+    expect(filas(w)[0]).toContain('3890')
+  })
+
+  it('un chip o un año desconocidos en la ruta se ignoran', async () => {
+    const { w } = await abrirListado('/facturacion?chip=Otro&anio=1999', ['analista'])
+    expect(w.findAll('.itu-chip').find((c) => c.text() === 'Todas')!.classes()).toContain('itu-chip--on')
+    expect((w.find('.app-fsel select').element as HTMLSelectElement).value).toBe('2026')
+    expect(filas(w)).toHaveLength(6)
+  })
 })

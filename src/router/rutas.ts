@@ -4,7 +4,6 @@ import './tipos'
 /*
  * Una ruta y una vista lazy por opción de menú. Los paneles laterales son rutas hijas
  * de la vista que los abre y llevan meta.panel. Patrón para los demás paneles:
- *   cierre/:ym             → CierreMesPanel
  *   facturacion/:num/editar → FacturaFormPanel (con meta.roles: ['analista'])
  */
 export const rutas: RouteRecordRaw[] = [
@@ -253,6 +252,16 @@ export const rutas: RouteRecordRaw[] = [
         name: 'cierre',
         component: () => import('@/views/cierre/CierreView.vue'),
         meta: { titulo: 'Cierre de periodo', seccion: 'Control' },
+        children: [
+          {
+            // Sin meta.roles: todos ven el resumen del mes; las acciones se ocultan con `puede`.
+            path: ':ym',
+            name: 'cierre-mes',
+            component: () => import('@/views/cierre/CierreMesPanel.vue'),
+            props: true,
+            meta: { titulo: 'Mes', seccion: 'Control', panel: true },
+          },
+        ],
       },
       {
         path: 'reportes/:tab?',

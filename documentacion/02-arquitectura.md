@@ -184,7 +184,7 @@ SiFi/
 - `v_facturas` (con costo y margen).
 - `v_egresos` (con la naturaleza efectiva: la de `_cierre` si el mes está cerrado, si no la de la categoría).
 - `v_tickets` (horas a cobrar, valor y costo: de `_cierre` o calculados).
-- `v_bolsas_mes`, `v_pendientes_inicio`, `v_estado_cierre(ym)`.
+- `v_bolsas_mes`, `v_pendientes_inicio`, `v_periodos`, `v_resultado_mes` y `v_estado_cierre` (vistas sin parámetro: una fila por mes).
 - `v_cuadre_migracion`.
 - Funciones de reporte con parámetros de periodo.
 

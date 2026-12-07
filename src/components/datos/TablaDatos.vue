@@ -18,8 +18,19 @@ const props = withDefaults(
     sinOrden?: boolean
     /** Las filas abren su detalle (clic y enlace con teclado). Falso en tablas informativas. */
     filasAbribles?: boolean
+    /** Clase extra por fila (por ejemplo 'hl', 'rerr' o 'rwarn'); se suma a las clases del `<tr>`. */
+    claseFila?: (fila: T) => string
   }>(),
-  { pie: undefined, tamanoPagina: 25, vacio: undefined, cargando: false, clase: '', sinOrden: false, filasAbribles: true },
+  {
+    pie: undefined,
+    tamanoPagina: 25,
+    vacio: undefined,
+    cargando: false,
+    clase: '',
+    sinOrden: false,
+    filasAbribles: true,
+    claseFila: undefined,
+  },
 )
 
 const emit = defineEmits<{ abrir: [fila: T] }>()
@@ -155,7 +166,7 @@ function claseCelda(columna: Columna<T>, fila: T): string {
         <tr
           v-for="fila in filasVisibles"
           :key="claveFila(fila)"
-          :class="{ click: filasAbribles }"
+          :class="[{ click: filasAbribles }, claseFila?.(fila) ?? '']"
           @click="filasAbribles && emit('abrir', fila)"
         >
           <td v-for="c in columnas" :key="c.clave" :class="claseCelda(c, fila)" :data-label="c.etiqueta">

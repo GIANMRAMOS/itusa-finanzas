@@ -86,6 +86,14 @@ export type CodigoNegocio =
   | 'EXCEDENTE_OTRO_CONTRATO'
   | 'EXCEDENTE_SIN_HORAS'
   | 'EXCEDENTE_YA_FACTURADO'
+  | 'MES_INVALIDO'
+  | 'MES_FUTURO'
+  | 'MES_EN_CURSO'
+  | 'MES_YA_CERRADO'
+  | 'MES_NO_CERRADO'
+  | 'MES_CON_BLOQUEOS'
+  | 'JUSTIFICACION_CORTA'
+  | 'MOTIVO_REAPERTURA_CORTO'
 
 const MENSAJE_GENERICO = 'No se pudo completar la acción. Intenta de nuevo.'
 const MENSAJE_CONEXION = 'No se pudo conectar con el servidor. Revisa tu conexión.'
@@ -99,7 +107,7 @@ export const MENSAJE_CREDENCIALES = 'Correo o contraseña incorrectos.'
 export const MENSAJES_NEGOCIO: Record<CodigoNegocio, string> = {
   MES_CERRADO: `El mes ${SUFIJO_MES_CERRADO}`,
   MES_ANTERIOR_ABIERTO: 'Hay un mes anterior abierto: ciérralo primero.',
-  MES_POSTERIOR_CERRADO: 'Hay un mes posterior cerrado: reábrelo primero.',
+  MES_POSTERIOR_CERRADO: 'Hay meses posteriores cerrados: reabre primero el más reciente.',
   ULTIMO_ADMIN: 'Debe quedar al menos un administrador activo.',
   SIN_USUARIO: 'Tu sesión no es válida. Vuelve a ingresar.',
   ALIAS_ES_OTRO_CLIENTE: 'El alias coincide con el nombre de otro cliente.',
@@ -178,6 +186,14 @@ export const MENSAJES_NEGOCIO: Record<CodigoNegocio, string> = {
   EXCEDENTE_OTRO_CONTRATO: 'La factura del excedente debe ir a su contrato.',
   EXCEDENTE_SIN_HORAS: 'Ese mes no tiene horas excedentes.',
   EXCEDENTE_YA_FACTURADO: 'El excedente ya está facturado.',
+  MES_INVALIDO: 'El mes no es válido.',
+  MES_FUTURO: 'No se puede cerrar un mes futuro.',
+  MES_EN_CURSO: 'El mes sigue en curso: se cierra cuando termine.',
+  MES_YA_CERRADO: 'El mes ya está cerrado. Recarga la lista.',
+  MES_NO_CERRADO: 'El mes no está cerrado. Recarga la lista.',
+  MES_CON_BLOQUEOS: 'No se puede cerrar: hay bloqueos.',
+  JUSTIFICACION_CORTA: 'La justificación de las observaciones debe tener al menos 10 caracteres.',
+  MOTIVO_REAPERTURA_CORTO: 'El motivo debe tener al menos 10 caracteres.',
 }
 
 const MENSAJES_CODIGO: Record<string, string> = {
@@ -215,6 +231,11 @@ function excedenteDeDetalle(detalle: string | null): { contrato: string; mes: st
   const [contrato, ym] = (detalle ?? '').split('|').map((t) => t.trim())
   const mes = ym ? nombreMes(ym) : null
   return contrato && mes ? { contrato, mes } : null
+}
+
+/** '2026-10' → 'Oct 2026'; null si el detalle no es un mes válido. */
+function mesDeDetalle(detalle: string | null): string | null {
+  return detalle ? nombreMes(detalle) : null
 }
 
 /** Mensaje más específico a partir del `details` de la BD; null si el código no lo usa o el detalle no sirve. */
@@ -296,6 +317,22 @@ function enriquecerMensaje(codigo: CodigoNegocio, detalles: string | undefined):
       const partes = excedenteDeDetalle(detalle)
       return partes ? `El excedente de ${partes.contrato} de ${partes.mes} ya está facturado.` : null
     }
+    case 'MES_EN_CURSO': {
+      const mes = mesDeDetalle(detalle)
+      return mes ? `${mes} sigue en curso: se cierra cuando termine.` : null
+    }
+    case 'MES_YA_CERRADO': {
+      const mes = mesDeDetalle(detalle)
+      return mes ? `${mes} ya está cerrado.` : null
+    }
+    case 'MES_NO_CERRADO': {
+      const mes = mesDeDetalle(detalle)
+      return mes ? `${mes} no está cerrado.` : null
+    }
+    case 'MES_CON_BLOQUEOS':
+      return detalle && /^\d+$/.test(detalle) ? `No se puede cerrar: hay ${detalle} bloqueos.` : null
+    case 'JUSTIFICACION_CORTA':
+      return detalle && /^\d+$/.test(detalle) ? `Faltan ${detalle} caracteres en la justificación.` : null
     default:
       return null
   }

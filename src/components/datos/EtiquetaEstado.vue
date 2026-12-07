@@ -3,9 +3,9 @@ import { computed } from 'vue'
 
 const props = defineProps<{ texto: string; tono?: 'ink' | 'mut' }>()
 
-const VERDES = ['Activo', 'Vigente', 'Emitida', 'Aprobado', 'sí', 'facturado']
-const AMARILLOS = ['Por vencer', 'Sin fecha fin', 'sin tipo', 'falta', 'Suspendido', 'Golondrino', 'Nuevo', 'Borrador', 'Pendiente', 'sin vínculo', 'no']
-const ROJOS = ['Vencido', 'Inactivo', 'Unificado', 'Sobrecosto', 'Anulada', 'Rechazado']
+const VERDES = ['Activo', 'Vigente', 'Emitida', 'Aprobado', 'sí', 'facturado', 'Al día']
+const AMARILLOS = ['Por vencer', 'Sin fecha fin', 'sin tipo', 'falta', 'Suspendido', 'Golondrino', 'Nuevo', 'Borrador', 'Pendiente', 'sin vínculo', 'no', 'Abierto', 'Observación']
+const ROJOS = ['Vencido', 'Inactivo', 'Unificado', 'Sobrecosto', 'Anulada', 'Rechazado', 'Bloqueo']
 
 const variante = computed(() => {
   if (props.tono === 'ink') return 'info'

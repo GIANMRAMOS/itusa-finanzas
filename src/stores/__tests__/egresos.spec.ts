@@ -110,7 +110,7 @@ describe('contextoValidacion', () => {
   it('es null hasta conocer el "hoy" y el umbral, y luego reúne los datos de apoyo', async () => {
     const store = useEgresosStore()
     expect(store.contextoValidacion(null)).toBeNull()
-    for (const t of ['v_categorias', 'v_clientes_listado', 'v_contratos', 'periodos']) responderTabla(t, [])
+    for (const t of ['v_categorias', 'v_clientes_listado', 'v_contratos', 'v_periodos']) responderTabla(t, [])
     responderTabla('parametros', { umbral: 1000, alerta_dias: 30 })
     responderRpc('fecha_hoy', '2026-12-05')
     await store.cargar()

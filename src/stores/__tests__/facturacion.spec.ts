@@ -106,7 +106,7 @@ describe('contextoValidacion', () => {
   it('es null hasta conocer el "hoy" y luego reúne los datos de apoyo', async () => {
     const store = useFacturacionStore()
     expect(store.contextoValidacion(null)).toBeNull()
-    for (const t of ['clientes', 'servicios', 'contratos', 'periodos']) responderTabla(t, [])
+    for (const t of ['clientes', 'servicios', 'contratos', 'v_periodos']) responderTabla(t, [])
     responderTabla('v_clientes_listado', [])
     responderTabla('v_contratos', [])
     responderTabla('parametros', { alerta_dias: 30 })
