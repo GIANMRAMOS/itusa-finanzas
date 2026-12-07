@@ -55,6 +55,7 @@ function crearConstructor(tabla: string) {
     neq: vi.fn(() => constructor),
     in: vi.fn(() => constructor),
     order: vi.fn(() => constructor),
+    limit: vi.fn(() => constructor),
     // Las páginas miden 1,000 filas (el max_rows de PostgREST): el rango [1000, 1999] es la página 1.
     range: vi.fn((desde: number) => {
       pagina = Math.floor(desde / 1000)

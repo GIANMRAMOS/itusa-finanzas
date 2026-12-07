@@ -3,8 +3,6 @@ export interface ItemMenu {
   ruta: string
   etiqueta: string
   icono: string
-  /** Pendientes por mostrar junto al ítem (aún sin uso: requiere v_pendientes_inicio). */
-  insignia?: number
 }
 
 export interface SeccionMenu {

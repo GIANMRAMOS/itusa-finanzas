@@ -1,6 +1,6 @@
 # OnePage — ITUSA Sistema Financiero
 
-> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D15) y del 2026-12-07 (D16 y D17).
+> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D15) y del 2026-12-07 (D16 a D19).
 > Fuente: exploración funcional del prototipo `prototipo/itusa-sistema-financiero.html` (31 pantallas y paneles, 41 escenarios).
 
 ## Objetivo
@@ -148,6 +148,8 @@ El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario d
 | D15 | Facturar el excedente de horas de un mes cerrado | **Se permite.** El vínculo del excedente con su factura cuenta en el mes de la factura (como D10 para los tickets): se puede facturar en un mes abierto el excedente de un mes cerrado y anular esa factura aunque el mes del excedente se haya cerrado después. El consumo de la bolsa suma las horas invertidas | HU-03.4, EP-07 |
 | D16 | Cerrar el mes en curso (GATE 1 de EP-07) | **No se permite.** El mes en curso se cierra desde el día 1 del mes siguiente; la base rechaza con `MES_EN_CURSO` y los meses futuros con `MES_FUTURO` | HU-07.2, EP-07 |
 | D17 | Bolsas de horas de meses cerrados (H-H1, GATE 1 de EP-07) | **Opción B:** `v_bolsas_mes` toma la tarifa del excedente de los valores congelados (`_cierre`) de los tickets del mes. Las horas incluidas siguen en vivo del contrato. No cambia el esquema | HU-03.4, HU-07.2, EP-07 |
+| D18 | Bitácora inmutable también para el administrador de la base (GATE 1 de EP-09) | **Opción A:** nadie puede modificar ni borrar la bitácora, ni el dueño de la tabla ni la service role. Solo se permite insertar. Un trigger rechaza `update`, `delete` y `truncate` con `BITACORA_INMUTABLE`; corregir algo exige deshabilitarlo con un `alter table` explícito que queda en el historial de migraciones | HU-09.2, EP-09 |
+| D19 | Qué cuenta la tarjeta «Clientes posiblemente duplicados» (GATE 1 de EP-09) | **Opción B:** cuenta **clientes** con al menos un parecido (no pares), igual que el chip «Posibles duplicados» del listado, para que el número coincida con las filas filtradas (CP-09.1.1). No cambia el esquema | HU-09.1, EP-09 |
 
 ## Preguntas abiertas
 

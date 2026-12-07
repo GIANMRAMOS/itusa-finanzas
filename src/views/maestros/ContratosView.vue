@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import BarraFiltros from '@/components/datos/BarraFiltros.vue'
 import EtiquetaEstado from '@/components/datos/EtiquetaEstado.vue'
 import TablaDatos from '@/components/datos/TablaDatos.vue'
@@ -14,6 +14,7 @@ import type { FilaContrato } from '@/servicios/contratos'
 import { useContratosStore } from '@/stores/maestros/contratos'
 
 const store = useContratosStore()
+const route = useRoute()
 const router = useRouter()
 const { puede } = usePermisos()
 
@@ -50,6 +51,9 @@ function abrir(contrato: FilaContrato): void {
 }
 
 onMounted(() => {
+  // Las tarjetas de Inicio abren la lista ya filtrada (?chip=...); un chip desconocido se ignora.
+  const chipDeLaRuta = route.query.chip
+  if (typeof chipDeLaRuta === 'string' && (CHIPS_CONTRATO as readonly string[]).includes(chipDeLaRuta)) store.chip = chipDeLaRuta
   void store.cargar()
 })
 </script>

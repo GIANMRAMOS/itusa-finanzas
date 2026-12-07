@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import BarraFiltros from '@/components/datos/BarraFiltros.vue'
 import EtiquetaEstado from '@/components/datos/EtiquetaEstado.vue'
 import TablaDatos from '@/components/datos/TablaDatos.vue'
@@ -14,6 +14,7 @@ import type { FilaProyecto } from '@/servicios/proyectos'
 import { useProyectosStore } from '@/stores/maestros/proyectos'
 
 const store = useProyectosStore()
+const route = useRoute()
 const router = useRouter()
 const { puede } = usePermisos()
 
@@ -123,6 +124,9 @@ function abrir(proyecto: FilaProyecto): void {
 }
 
 onMounted(() => {
+  // Las tarjetas de Inicio abren la lista ya filtrada (?chip=...); un chip desconocido se ignora.
+  const chipDeLaRuta = route.query.chip
+  if (typeof chipDeLaRuta === 'string' && (CHIPS_PROYECTO as readonly string[]).includes(chipDeLaRuta)) store.chip = chipDeLaRuta
   void store.cargar()
 })
 </script>

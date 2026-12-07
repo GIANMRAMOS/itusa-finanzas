@@ -1,16 +1,29 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ETIQUETA_ROL } from '@/dominio/roles'
+import { insigniasMenu } from '@/dominio/inicio'
 import { cumpleRoles } from '@/dominio/permisos'
 import { SECCIONES_MENU, type ItemMenu } from '@/router/menu'
+import { usePendientesStore } from '@/stores/pendientes'
 import { useSesionStore } from '@/stores/sesion'
 import Icono from './Icono.vue'
 
 const emit = defineEmits<{ navegar: [] }>()
 
 const router = useRouter()
+const route = useRoute()
 const sesion = useSesionStore()
+const pendientes = usePendientesStore()
+
+const insignias = computed(() => insigniasMenu(pendientes.fila))
+
+// Las insignias se recalculan al cambiar de pantalla: así reflejan lo aprobado, emitido o cerrado.
+watch(
+  () => route.name,
+  () => void pendientes.cargar(true),
+  { immediate: true },
+)
 
 function esVisible(item: ItemMenu): boolean {
   const requeridos = router.resolve({ name: item.ruta }).meta.roles
@@ -46,7 +59,7 @@ const rolesTexto = computed(() => sesion.roles.map((rol) => ETIQUETA_ROL[rol]).j
         >
           <Icono :nombre="item.icono" />
           <span>{{ item.etiqueta }}</span>
-          <span v-if="item.insignia" class="itu-badge" :aria-label="item.insignia + ' pendientes'">{{ item.insignia }}</span>
+          <span v-if="(insignias[item.ruta] ?? 0) > 0" class="itu-badge" :aria-label="insignias[item.ruta] + ' pendientes'">{{ insignias[item.ruta] }}</span>
         </button>
       </RouterLink>
     </template>

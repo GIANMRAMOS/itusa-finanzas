@@ -9,7 +9,8 @@
 > - Migración 004 de egresos [`supabase/migrations/20261206150000_egresos.sql`](../supabase/migrations/20261206150000_egresos.sql) y su rollback en `supabase/rollback/`.
 > - Migración 005 de horas [`supabase/migrations/20261206160000_horas.sql`](../supabase/migrations/20261206160000_horas.sql) y su rollback en `supabase/rollback/`.
 > - Migración 006 de cierre [`supabase/migrations/20261206170000_cierre.sql`](../supabase/migrations/20261206170000_cierre.sql) y su rollback en `supabase/rollback/`.
-> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17 (esquema inicial), **51 de 51** en `humo_maestros.sql`, **126 de 126** en `humo_facturacion.sql`, **151 de 151** en `humo_egresos.sql`, **141 de 141** en `humo_horas.sql` y **117 de 117** en `humo_cierre.sql`.
+> - Migración 007 de inicio y bitácora [`supabase/migrations/20261206180000_inicio.sql`](../supabase/migrations/20261206180000_inicio.sql) y su rollback en `supabase/rollback/`.
+> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17 (esquema inicial), **51 de 51** en `humo_maestros.sql`, **126 de 126** en `humo_facturacion.sql`, **151 de 151** en `humo_egresos.sql`, **141 de 141** en `humo_horas.sql` **117 de 117** en `humo_cierre.sql` y **80 de 80** en `humo_inicio.sql`.
 
 ## Contexto del dominio
 
@@ -148,7 +149,7 @@ Postgres **no indexa las FK** por sí solo. Con este volumen, solo se agregan í
 | `v_proyectos` | Proyecto con facturado (solo emitidas), horas, mano de obra, egresos directos aprobados por grupo, `pendientes`, `costo_total`, `utilidad`, `margen`, `desvio_costo`, `avance_venta` y `sobrecosto`. Sin movimientos devuelve 0, no nulo |
 | `v_categorias` | Subcategoría con `registros`, `monto_aprobado` y el impacto de reclasificar (D6): `abiertos_n`, `abiertos_monto` y `abiertos_vinculados`, que cuentan los egresos aprobados con `naturaleza_cierre is null` |
 
-Las vistas de cada pantalla (`v_pendientes_inicio`, `v_cuadre_migracion` y los reportes) se agregan en la migración de su épica. `v_bolsas_mes` llegó con la 005 y `v_periodos`, `v_resultado_mes` y `v_estado_cierre` con la 006 (esta última ya existe y no recibe parámetro: devuelve una fila por mes).
+Las vistas de cada pantalla (`v_cuadre_migracion` y los reportes) se agregan en la migración de su épica. `v_bolsas_mes` llegó con la 005, `v_periodos`, `v_resultado_mes` y `v_estado_cierre` con la 006 (esta última no recibe parámetro: devuelve una fila por mes) y `v_pendientes_inicio` y `v_bitacora` con la 007.
 
 **Comprobado en las pruebas** (con fracción 0.25, mínimo 0.5 y tarifa 65):
 - 1.10 h → 1.25 h a cobrar; 0.30 h → 0.50 h.
@@ -287,6 +288,30 @@ Hallazgos para Data/DBA:
 - **H-C2 · Carrera entre cerrar y registrar.** `cerrar_mes` toma `share row exclusive` sobre `periodos`, `facturas`, `factura_lineas`, `egresos` y `tickets` durante la transacción (primero `periodos`, después los movimientos, para evitar interbloqueos). El humo solo comprueba que el cuerpo de la función contiene los bloqueos; la concurrencia real se prueba a mano en staging con dos sesiones.
 - **H-C3 · Reabrir un mes migrado descarta sus `_cierre` de la migración** (D12). Al volver a cerrarlo se congelan con los parámetros vigentes. La bitácora guarda los conteos liberados, no los valores.
 
+### Migración 007 · Inicio y bitácora (EP-09)
+
+| | |
+|---|---|
+| **SQL** | [`20261206180000_inicio.sql`](../supabase/migrations/20261206180000_inicio.sql): vistas `v_pendientes_inicio` y `v_bitacora`; función `interno.bitacora_inmutable()` y los triggers `bitacora_inmutable` (`before update or delete`, por fila) y `bitacora_sin_truncate` (`before truncate`). **Sin RPC nuevas** |
+| **Reversible** | **SÍ**, con [`20261206180000_inicio.down.sql`](../supabase/rollback/20261206180000_inicio.down.sql). Quita las vistas, los dos triggers y la función. Probado: la bitácora conserva sus filas y la 007 se reaplica sin errores |
+| **Destructiva** | **NO**, ni la migración ni el rollback (no tocan filas) |
+| **Dependencias** | Las migraciones 001 a 006 (`bitacora`, `perfiles`, `clientes`, `tecnicos`, `public.fecha_hoy()`, `v_egresos`, `v_tickets`, `v_contratos` y `v_periodos`) |
+| **GATE 1** | Sin cambios de tablas ni checks. Decisiones de Gianmarco: **D18** (la bitácora es inmutable también para el dueño de la tabla y la service role) y **D19** (la tarjeta de duplicados cuenta clientes, no pares; se calcula en el front) |
+
+**Vistas de la migración 007.** Ambas con `security_invoker = true`; `anon` no las lee y `authenticated` solo tiene `select`.
+
+| Vista | Qué entrega |
+|---|---|
+| `v_pendientes_inicio` | **Una fila** (ninguna si el usuario está inactivo, por `interno.usuario_activo()`): `hoy`, `umbral`, `egresos_por_aprobar_n`, `borradores_n`, `directos_sin_vinculo_n` y `_monto` (naturaleza efectiva directa, sin vínculo, no rechazados y de un mes **no** cerrado), `horas_demanda_tickets`, `_horas` y `_monto` (tickets a demanda sin facturar, incluidos los de meses cerrados por D10), `contratos_atencion_n` (estado distinto de `vigente`), `proyectos_sin_presupuesto_n` (en curso con venta nula o 0), `tecnicos_sin_costo_n` (planilla sin horas productivas, activos o no) y `meses_abiertos` (`date[]` ascendente, `{}` si no hay). Cada criterio es el del listado destino de su tarjeta (CP-09.1.1). Los duplicados de clientes no están aquí: salen del algoritmo del front (D19) |
+| `v_bitacora` | Una fila por entrada de `bitacora`, sin orden (lo pide el servicio) y con las columnas de la tabla más `fecha_hora` (`YYYY-MM-DD HH24:MI` en `America/New_York`), `usuario_nombre` (nulo en la migración) y `registro_texto`: `Parámetros` para `parametros`, el nombre actual para `clientes` y `tecnicos` (el registro guarda el código) y el nombre del perfil para `usuario_roles` (el registro guarda el uuid); el resto conserva el registro |
+
+**Bitácora inmutable (D18).** `interno.bitacora_inmutable()` lanza `BITACORA_INMUTABLE` (`errcode P0001`, `detail` = `UPDATE`, `DELETE` o `TRUNCATE`) ante cualquier `update`, `delete` o `truncate`, también del dueño de la tabla y de la service role. Solo se permite `insert` (`interno.registrar` y el script de migración). No hay excepción. El código solo lo ve quien opera la base: `authenticated` ya no tiene permiso de escritura, así que no llega al front. Para corregir una entrada hay que deshabilitar el trigger con un `alter table … disable trigger` explícito.
+
+Hallazgos para Data/DBA:
+- **H-B1 · Ruido de alias en la bitácora.** `guardar_cliente` sincroniza los alias con borrados e inserciones, así que editar un cliente puede dejar varias entradas «Crear alias» o «Eliminar alias» además de «Modificar cliente». No es un error.
+- **H-B2 · `registro_texto` muestra el nombre actual.** Si se renombra un cliente o un técnico, las entradas viejas muestran el nombre nuevo; `datos` conserva el valor de la época.
+- **H-B3 · `v_bitacora` no es actualizable** (tiene `join`). Un `insert` o `update` sobre ella falla con «cannot insert into view» o «cannot update view» antes de llegar al permiso; igual `authenticated` solo tiene `select`.
+
 ### Orden de carga para la migración del histórico (EP-10)
 1. Ejecutar con la service role y `set sifi.migracion = 'on'`: las entradas de la bitácora quedan con `origen = 'migracion'`.
 2. Cargar maestros, después facturas y líneas, después egresos y tickets, **con todos los meses abiertos**.
@@ -301,6 +326,7 @@ Hallazgos para Data/DBA:
 - **Egresos:** [`supabase/tests/humo_egresos.sql`](../supabase/tests/humo_egresos.sql) prueba la migración 004 (registrar con umbral, devoluciones y validaciones, vínculos a factura y a referencia, aprobar y rechazar, D1, D6, D11, quitar el vínculo también en un mes cerrado, interacción con `anular_factura`, atomicidad, vista, permisos y `search_path`). Se ejecuta sobre stub + 001 + 002 + 003 + 004, **en una base limpia**. El rollback se prueba aparte.
 - **Horas:** [`supabase/tests/humo_horas.sql`](../supabase/tests/humo_horas.sql) prueba la migración 005 (registrar horas y sus validaciones, redondeo, vínculo a línea, facturar horas a demanda con un ticket de mes cerrado, bolsas y excedente, D15, interacción con EP-01, vistas, permisos y `search_path`). Se ejecuta sobre stub + 001 a 005 en una base limpia. Los cuatro humos anteriores también deben pasar sobre una base con la 005. El rollback se prueba aparte.
 - **Cierre:** [`supabase/tests/humo_cierre.sql`](../supabase/tests/humo_cierre.sql) prueba la migración 006 (serie de meses, estado de resultados, lista de cierre, errores de `cerrar_mes` y `reabrir_mes` en orden, congelamiento D7 y D6, inmutabilidad con el mes cerrado, D10, D11 y D15 con mes cerrado, reapertura D12, cierre en cadena, permisos, `search_path` y bloqueo de tablas). Usa meses relativos al mes en curso, así que no depende de la fecha. Se ejecuta sobre stub + 001 a 006 en una base limpia. Los cinco humos anteriores también deben pasar sobre una base con la 006. El rollback se prueba aparte.
+- **Inicio y bitácora:** [`supabase/tests/humo_inicio.sql`](../supabase/tests/humo_inicio.sql) prueba la migración 007 (conteos de `v_pendientes_inicio` contra sus listados destino, meses abiertos, `v_bitacora` con las acciones de facturas, egresos, horas, clientes, cierre y maestros, orden por `ts desc, id desc`, bitácora inmutable incluso para el dueño, permisos y `search_path`). Usa fechas relativas a hoy (meses y contratos), así que no depende de la fecha. Se ejecuta sobre stub + 001 a 007 en una base limpia. Los seis humos anteriores también deben pasar sobre una base con la 007. El rollback se prueba aparte.
 - **Más adelante:** cuando exista la CLI de Supabase, pasar estos casos a pgTAP (A18).
 
 ---
@@ -310,6 +336,7 @@ Hallazgos para Data/DBA:
 - [ ] Ninguna tabla de `public` tiene RLS desactivada (`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity` devuelve 0 filas).
 - [ ] `anon` no puede leer ninguna tabla ni vista (caso 21).
 - [ ] `authenticated` no tiene `insert`, `update` ni `delete` sobre movimientos, periodos, lotes, bitácora ni usuarios (casos 23 y 28).
+- [ ] Nadie modifica ni borra la bitácora, ni siquiera el dueño de la tabla ni la service role: `update`, `delete` y `truncate` fallan con `BITACORA_INMUTABLE` (caso 25 de `humo_inicio.sql`).
 - [ ] No se puede insertar, modificar, borrar ni mover un registro hacia o desde un mes cerrado por ninguna vía (casos 1 a 4).
 - [ ] Las únicas excepciones al mes cerrado son el vínculo de tickets y egresos (casos 5 a 8): el monto y el estado de un egreso de un mes cerrado no cambian.
 - [ ] No se puede cerrar un mes con uno anterior abierto (caso 10).
@@ -341,6 +368,8 @@ Decisión posterior, al construir EP-01 (GATE 1, Gianmarco):
 | D15 | ¿Se puede facturar el excedente de horas de un mes cerrado? (H-F1) | **Opción A:** se permite; el vínculo del excedente cuenta en el mes de la factura (como D10 para tickets) | **`create or replace` de `interno.exigir_mes_abierto`** (misma firma): la rama de `excedentes_facturados` mira `facturas.mes` |
 | D16 | ¿Se puede cerrar el mes en curso? (GATE 1 de EP-07) | **No** (opción A). Se cierra desde el día 1 del mes siguiente | **Ninguno:** `cerrar_mes` rechaza con `MES_EN_CURSO` (los meses futuros con `MES_FUTURO`) |
 | D17 | Bolsas de meses cerrados (H-H1, GATE 1 de EP-07) | **Opción B:** la tarifa del excedente sale de los valores congelados de los tickets; las horas incluidas siguen en vivo | **`create or replace` de `v_bolsas_mes`** (mismas columnas); el rollback restaura la definición de la 005 |
+| D18 | Bitácora inmutable también para el administrador de la base (GATE 1 de EP-09) | **Opción A:** solo se permite insertar; `update`, `delete` y `truncate` se rechazan para todos | **Trigger nuevo** `bitacora_inmutable` (por fila) y `bitacora_sin_truncate` sobre `bitacora`, con la función `interno.bitacora_inmutable()` (`BITACORA_INMUTABLE`); el rollback los quita. Sin cambios de columnas ni datos |
+| D19 | Qué cuenta la tarjeta «Clientes posiblemente duplicados» (GATE 1 de EP-09) | **Opción B:** clientes con al menos un parecido (no pares), como el chip del listado | **Ninguno:** el algoritmo vive en el front; `v_pendientes_inicio` no lleva ese conteo |
 
 ## Hallazgos abiertos para Data/DBA
 

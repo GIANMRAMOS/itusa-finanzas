@@ -63,9 +63,9 @@ describe('barra superior (CP-11.1.1, Esc. 1)', () => {
     expect(w.get('.itu-topbar__module').text()).toBe('Maestros')
   })
 
-  it('Inicio saluda con el nombre del usuario', async () => {
+  it('Inicio se muestra dentro del shell con su título', async () => {
     const w = await montar('/', ['analista'], 'Ana Pérez')
-    expect(w.text()).toContain('Hola, Ana Pérez')
+    expect(w.get('h1').text()).toBe('Qué hay que hacer hoy')
   })
 })
 

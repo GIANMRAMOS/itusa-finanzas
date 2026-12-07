@@ -30,3 +30,22 @@ export interface OpcionCampo {
   valor: string
   texto: string
 }
+
+/** Destino de navegación como objeto plano (sin depender de vue-router). */
+export interface DestinoRuta {
+  name: string
+  query?: Record<string, string>
+}
+
+/** Tarjeta de pendientes de la pantalla de Inicio. */
+export interface TarjetaPendiente {
+  clave: string
+  titulo: string
+  /** Número o texto grande de la tarjeta (por ejemplo '3' o '2.75 h'). */
+  conteo: string
+  nota: string
+  clase: 'ok' | 'crit' | ''
+  etiqueta: 'Al día' | 'Afecta el cierre' | null
+  cta: 'Ver' | 'Resolver'
+  destino: DestinoRuta
+}

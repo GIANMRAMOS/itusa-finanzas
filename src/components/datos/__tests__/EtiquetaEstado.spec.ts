@@ -9,6 +9,7 @@ describe('EtiquetaEstado: estados de Cierre', () => {
     ['Al día', 'itu-tag--success'],
     ['Abierto', 'itu-tag--warning'],
     ['Observación', 'itu-tag--warning'],
+    ['Afecta el cierre', 'itu-tag--warning'],
     ['Bloqueo', 'itu-tag--error'],
     ['Cerrado', 'itu-tag--neutral'],
     ['Sin bloqueos', 'itu-tag--neutral'],
