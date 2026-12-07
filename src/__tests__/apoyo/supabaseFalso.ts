@@ -53,6 +53,8 @@ function crearConstructor(tabla: string) {
     select: vi.fn(() => constructor),
     eq: vi.fn((columna: string, valor: unknown) => filtrar(columna, valor)),
     neq: vi.fn(() => constructor),
+    gte: vi.fn(() => constructor),
+    lte: vi.fn(() => constructor),
     in: vi.fn(() => constructor),
     order: vi.fn(() => constructor),
     limit: vi.fn(() => constructor),

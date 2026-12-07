@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import Icono from '@/components/layout/Icono.vue'
 
-withDefaults(defineProps<{ placeholder?: string; chips?: string[] }>(), {
+withDefaults(defineProps<{ placeholder?: string; chips?: string[]; sinBusqueda?: boolean }>(), {
   placeholder: 'Buscar',
   chips: () => [],
+  sinBusqueda: false,
 })
 
 const busqueda = defineModel<string>('busqueda', { default: '' })
@@ -12,7 +13,7 @@ const chip = defineModel<string>('chip', { default: '' })
 
 <template>
   <div class="itu-filters">
-    <label class="app-search">
+    <label v-if="!sinBusqueda" class="app-search">
       <Icono nombre="search" />
       <span class="app-vh">Buscar</span>
       <input v-model="busqueda" type="search" :placeholder="placeholder" />

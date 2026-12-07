@@ -10,7 +10,8 @@
 > - Migración 005 de horas [`supabase/migrations/20261206160000_horas.sql`](../supabase/migrations/20261206160000_horas.sql) y su rollback en `supabase/rollback/`.
 > - Migración 006 de cierre [`supabase/migrations/20261206170000_cierre.sql`](../supabase/migrations/20261206170000_cierre.sql) y su rollback en `supabase/rollback/`.
 > - Migración 007 de inicio y bitácora [`supabase/migrations/20261206180000_inicio.sql`](../supabase/migrations/20261206180000_inicio.sql) y su rollback en `supabase/rollback/`.
-> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17 (esquema inicial), **51 de 51** en `humo_maestros.sql`, **126 de 126** en `humo_facturacion.sql`, **151 de 151** en `humo_egresos.sql`, **141 de 141** en `humo_horas.sql` **117 de 117** en `humo_cierre.sql` y **80 de 80** en `humo_inicio.sql`.
+> - Migración 008 de reportes [`supabase/migrations/20261206190000_reportes.sql`](../supabase/migrations/20261206190000_reportes.sql) y su rollback en `supabase/rollback/`.
+> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17 (esquema inicial), **51 de 51** en `humo_maestros.sql`, **126 de 126** en `humo_facturacion.sql`, **151 de 151** en `humo_egresos.sql`, **141 de 141** en `humo_horas.sql` **117 de 117** en `humo_cierre.sql`, **80 de 80** en `humo_inicio.sql` y **52 de 52** en `humo_reportes.sql`.
 
 ## Contexto del dominio
 
@@ -149,7 +150,7 @@ Postgres **no indexa las FK** por sí solo. Con este volumen, solo se agregan í
 | `v_proyectos` | Proyecto con facturado (solo emitidas), horas, mano de obra, egresos directos aprobados por grupo, `pendientes`, `costo_total`, `utilidad`, `margen`, `desvio_costo`, `avance_venta` y `sobrecosto`. Sin movimientos devuelve 0, no nulo |
 | `v_categorias` | Subcategoría con `registros`, `monto_aprobado` y el impacto de reclasificar (D6): `abiertos_n`, `abiertos_monto` y `abiertos_vinculados`, que cuentan los egresos aprobados con `naturaleza_cierre is null` |
 
-Las vistas de cada pantalla (`v_cuadre_migracion` y los reportes) se agregan en la migración de su épica. `v_bolsas_mes` llegó con la 005, `v_periodos`, `v_resultado_mes` y `v_estado_cierre` con la 006 (esta última no recibe parámetro: devuelve una fila por mes) y `v_pendientes_inicio` y `v_bitacora` con la 007.
+Las vistas de cada pantalla (`v_cuadre_migracion` y los reportes) se agregan en la migración de su épica. `v_bolsas_mes` llegó con la 005, `v_periodos`, `v_resultado_mes` y `v_estado_cierre` con la 006 (esta última no recibe parámetro: devuelve una fila por mes) `v_pendientes_inicio` y `v_bitacora` con la 007 y los reportes (`v_reporte_*_mes`) con la 008.
 
 **Comprobado en las pruebas** (con fracción 0.25, mínimo 0.5 y tarifa 65):
 - 1.10 h → 1.25 h a cobrar; 0.30 h → 0.50 h.
@@ -312,6 +313,35 @@ Hallazgos para Data/DBA:
 - **H-B2 · `registro_texto` muestra el nombre actual.** Si se renombra un cliente o un técnico, las entradas viejas muestran el nombre nuevo; `datos` conserva el valor de la época.
 - **H-B3 · `v_bitacora` no es actualizable** (tiene `join`). Un `insert` o `update` sobre ella falla con «cannot insert into view» o «cannot update view» antes de llegar al permiso; igual `authenticated` solo tiene `select`.
 
+### Migración 008 · Reportes (EP-08)
+
+| | |
+|---|---|
+| **SQL** | [`20261206190000_reportes.sql`](../supabase/migrations/20261206190000_reportes.sql): 6 vistas `v_reporte_*_mes`. **Sin RPC, sin funciones y sin cambios de tablas** |
+| **Reversible** | **SÍ**, con [`20261206190000_reportes.down.sql`](../supabase/rollback/20261206190000_reportes.down.sql). Quita las 6 vistas. Probado: las tablas conservan sus filas y la 008 se reaplica sin errores |
+| **Destructiva** | **NO**, ni la migración ni el rollback (no tocan filas) |
+| **Dependencias** | Las migraciones 001 a 007 (`facturas`, `factura_lineas`, `clientes`, `contratos`, `servicios`, `interno.usuario_activo()`, `v_tickets`, `v_egresos` y `v_bolsas_mes`) |
+| **GATE 1** | Sin cambios de tablas, checks ni triggers (solo vistas de lectura). Decisiones de Gianmarco: **D20** (contratos de varios meses: horas incluidas = horas del contrato × meses del rango dentro de la vigencia; consumo = suma mensual de mín(consumidas, incluidas)) y **D21** (el CSV sale para Excel en inglés de EE. UU.: montos sin formato, porcentajes y «—» como en pantalla; se resuelve en el front) |
+
+**Regla de congelado.** Toda cifra sale de `v_tickets`, `v_egresos`, `facturas`/`factura_lineas` y `v_bolsas_mes`, que ya resuelven `coalesce(_cierre, vivo)` fila por fila (D6, D7). Ninguna vista lee la naturaleza de `categorias_gasto`, `v_costo_hora`, `parametros` ni `contratos.tarifa_extra`. Así un mes cerrado conserva sus cifras y un mes abierto usa lo vigente, igual que `v_resultado_mes`; el humo comprueba que los totales de cada vista cuadran con `v_resultado_mes`. Ingresos: facturas `emitida` por `facturas.mes`. Egresos: `aprobado` por `egresos.mes` (las devoluciones restan). Tickets: todos, por `tickets.mes`.
+
+**Vistas de la migración 008.** Todas con `security_invoker = true` y `where interno.usuario_activo()`; `anon` no las lee y `authenticated` solo tiene `select`. Una fila por mes × dimensión, solo con movimientos. El front filtra con `gte/lte` sobre `mes`, suma meses y calcula los porcentajes.
+
+| Vista | Columnas |
+|---|---|
+| `v_reporte_servicios_mes` | `mes`, `servicio_codigo` (nulo = costo directo sin vínculo a una línea de factura, incluidos los vinculados solo a contrato, proyecto o cliente), `servicio_nombre`, `linea` (`left(servicio_codigo, 2)`), `ingresos`, `mano_obra`, `costo_directo`, `horas_invertidas`, `horas_cobrar`, `tickets`, `valor_tarifa` |
+| `v_reporte_segmentos_mes` | `mes`, `segmento` (`recurrente`, `proyecto`, `a_demanda` o nulo = directo sin vínculo o vinculado solo a un cliente), `ingresos`, `mano_obra`, `costo_directo`, `horas_invertidas`, `horas_cobrar`, `tickets` |
+| `v_reporte_categorias_mes` | `mes`, `categoria`, `subcategoria`, `naturaleza` y `grupo` efectivos, `monto`, `registros` |
+| `v_reporte_contratos_mes` | `mes`, `contrato_id`, `contrato_codigo`, `facturado`, `horas_invertidas`, `tickets`, `mano_obra`, `licencias`, `otros_directos` (directos aprobados del contrato del egreso o de la factura de su línea), `horas_incluidas` (nulo sin bolsa), `consumo_bolsa` (mín(consumidas, incluidas); nulo sin bolsa), `excedente_horas`, `excedente_monto`, `excedente_por_facturar` (de `v_bolsas_mes`; 0 sin bolsa) y `en_vigencia` (el mes cae dentro de la vigencia del contrato; sirve para D20) |
+| `v_reporte_tecnicos_mes` | `mes`, `tecnico_id`, `horas_invertidas`, `horas_cobrar`, `tickets`, `mano_obra`, `valor_tarifa`. Las horas disponibles y la capacidad se calculan en el front con `v_costo_hora` |
+| `v_reporte_clientes_mes` | `mes`, `cliente_efectivo_id`, `cliente_efectivo_nombre`, `cliente_tipo`, `ingresos`, `costo_directo` (directos aprobados por el cliente del vínculo; los que no tienen cliente no cuentan), `mano_obra`, `horas`, `tickets` |
+
+Hallazgos para Data/DBA:
+- **H-R1 · Los reportes de un mes cerrado dependen de que sus `_cierre` estén cargados.** `cerrar_mes` los llena siempre, pero si la migración (EP-10) deja tickets o egresos de un mes cerrado con `_cierre` nulos, ese mes se calcularía con la configuración vigente. Se propone que el cuadre de EP-10 compruebe que no queden filas de meses cerrados con `_cierre` nulo.
+- **H-R2 · Atributos que siguen en vivo en un mes cerrado:** el vínculo de un egreso (D11; mueve un costo directo entre código, segmento, contrato o cliente sin cambiar el estado de resultados), el cliente efectivo (H1), `horas_incluidas` del contrato (D17), el nombre de la categoría y las horas productivas y el costo hora del técnico (solo en los indicadores de capacidad). Ninguno cambia el estado de resultados del mes.
+- **H-R3 · «Sin segmento» incluye los egresos vinculados solo a un cliente** (sin contrato ni proyecto), igual que `v_egresos_listado`. Si negocio quiere que cuenten como «A demanda», es un cambio de una línea en `v_reporte_segmentos_mes` y en `v_egresos_listado`.
+- **H-R4 · Rendimiento.** Las vistas recorren `v_tickets` y `v_egresos` (≈13,000 filas al migrar). Medir con `explain analyze` un año completo en staging; si alguna pasa de 1 s, la opción prevista en 02-arquitectura es una vista materializada de los meses cerrados.
+
 ### Orden de carga para la migración del histórico (EP-10)
 1. Ejecutar con la service role y `set sifi.migracion = 'on'`: las entradas de la bitácora quedan con `origen = 'migracion'`.
 2. Cargar maestros, después facturas y líneas, después egresos y tickets, **con todos los meses abiertos**.
@@ -327,6 +357,7 @@ Hallazgos para Data/DBA:
 - **Horas:** [`supabase/tests/humo_horas.sql`](../supabase/tests/humo_horas.sql) prueba la migración 005 (registrar horas y sus validaciones, redondeo, vínculo a línea, facturar horas a demanda con un ticket de mes cerrado, bolsas y excedente, D15, interacción con EP-01, vistas, permisos y `search_path`). Se ejecuta sobre stub + 001 a 005 en una base limpia. Los cuatro humos anteriores también deben pasar sobre una base con la 005. El rollback se prueba aparte.
 - **Cierre:** [`supabase/tests/humo_cierre.sql`](../supabase/tests/humo_cierre.sql) prueba la migración 006 (serie de meses, estado de resultados, lista de cierre, errores de `cerrar_mes` y `reabrir_mes` en orden, congelamiento D7 y D6, inmutabilidad con el mes cerrado, D10, D11 y D15 con mes cerrado, reapertura D12, cierre en cadena, permisos, `search_path` y bloqueo de tablas). Usa meses relativos al mes en curso, así que no depende de la fecha. Se ejecuta sobre stub + 001 a 006 en una base limpia. Los cinco humos anteriores también deben pasar sobre una base con la 006. El rollback se prueba aparte.
 - **Inicio y bitácora:** [`supabase/tests/humo_inicio.sql`](../supabase/tests/humo_inicio.sql) prueba la migración 007 (conteos de `v_pendientes_inicio` contra sus listados destino, meses abiertos, `v_bitacora` con las acciones de facturas, egresos, horas, clientes, cierre y maestros, orden por `ts desc, id desc`, bitácora inmutable incluso para el dueño, permisos y `search_path`). Usa fechas relativas a hoy (meses y contratos), así que no depende de la fecha. Se ejecuta sobre stub + 001 a 007 en una base limpia. Los seis humos anteriores también deben pasar sobre una base con la 007. El rollback se prueba aparte.
+- **Reportes:** [`supabase/tests/humo_reportes.sql`](../supabase/tests/humo_reportes.sql) prueba la migración 008 (valores de cada vista, cuadre de las 6 contra `v_resultado_mes` en tres meses, estados que no cuentan, contratos con y sin bolsa, cliente unificado, D10 y el congelado al cerrar: D7, D6, D17, D11 y la reapertura D12, permisos y `security_invoker`). Usa fechas relativas a hoy, así que no depende de la fecha. Se ejecuta sobre stub + 001 a 008 en una base limpia. Los siete humos anteriores también deben pasar sobre una base con la 008. El rollback se prueba aparte.
 - **Más adelante:** cuando exista la CLI de Supabase, pasar estos casos a pgTAP (A18).
 
 ---
@@ -370,6 +401,8 @@ Decisión posterior, al construir EP-01 (GATE 1, Gianmarco):
 | D17 | Bolsas de meses cerrados (H-H1, GATE 1 de EP-07) | **Opción B:** la tarifa del excedente sale de los valores congelados de los tickets; las horas incluidas siguen en vivo | **`create or replace` de `v_bolsas_mes`** (mismas columnas); el rollback restaura la definición de la 005 |
 | D18 | Bitácora inmutable también para el administrador de la base (GATE 1 de EP-09) | **Opción A:** solo se permite insertar; `update`, `delete` y `truncate` se rechazan para todos | **Trigger nuevo** `bitacora_inmutable` (por fila) y `bitacora_sin_truncate` sobre `bitacora`, con la función `interno.bitacora_inmutable()` (`BITACORA_INMUTABLE`); el rollback los quita. Sin cambios de columnas ni datos |
 | D19 | Qué cuenta la tarjeta «Clientes posiblemente duplicados» (GATE 1 de EP-09) | **Opción B:** clientes con al menos un parecido (no pares), como el chip del listado | **Ninguno:** el algoritmo vive en el front; `v_pendientes_inicio` no lleva ese conteo |
+| D20 | Contratos con un rango de varios meses en Reportes (GATE 1 de EP-08) | **Opción B:** horas incluidas = horas del contrato × meses del rango dentro de la vigencia; consumo = suma mensual de mín(consumidas, incluidas) | **Ninguno:** `v_reporte_contratos_mes` entrega por mes `horas_incluidas`, `consumo_bolsa` y `en_vigencia`; el front suma |
+| D21 | Formato de los números en el CSV de Reportes (GATE 1 de EP-08) | **Opción B:** Excel en inglés de EE. UU.; montos sin formato con punto decimal, porcentajes y «—» como en pantalla | **Ninguno:** se resuelve en el front |
 
 ## Hallazgos abiertos para Data/DBA
 

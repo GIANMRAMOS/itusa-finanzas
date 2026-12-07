@@ -187,7 +187,7 @@ SiFi/
 - `v_bolsas_mes`, `v_periodos`, `v_resultado_mes` y `v_estado_cierre` (vistas sin parámetro: una fila por mes).
 - `v_pendientes_inicio` (una sola fila con los conteos de las tarjetas del Inicio y las insignias del menú) y `v_bitacora` (bitácora con fecha legible, nombre del usuario y registro resuelto; la bitácora es inmutable, D18).
 - `v_cuadre_migracion`.
-- Funciones de reporte con parámetros de periodo.
+- Vistas `v_reporte_*_mes` (una fila por mes × dimensión, filtradas por rango desde el front): `v_reporte_servicios_mes`, `v_reporte_segmentos_mes`, `v_reporte_categorias_mes`, `v_reporte_contratos_mes`, `v_reporte_tecnicos_mes` y `v_reporte_clientes_mes`.
 
 **RPC de negocio (cada una valida, escribe y registra en la bitácora en una sola transacción):**
 - Facturas: `emitir_factura`, `guardar_borrador`, `eliminar_borrador`, `anular_factura`.

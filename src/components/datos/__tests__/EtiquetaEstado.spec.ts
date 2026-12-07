@@ -4,7 +4,7 @@ import EtiquetaEstado from '../EtiquetaEstado.vue'
 
 const variante = (texto: string): string => mount(EtiquetaEstado, { props: { texto } }).classes().join(' ')
 
-describe('EtiquetaEstado: estados de Cierre', () => {
+describe('EtiquetaEstado: estados de Cierre y Reportes', () => {
   it.each([
     ['Al día', 'itu-tag--success'],
     ['Abierto', 'itu-tag--warning'],
@@ -13,6 +13,8 @@ describe('EtiquetaEstado: estados de Cierre', () => {
     ['Bloqueo', 'itu-tag--error'],
     ['Cerrado', 'itu-tag--neutral'],
     ['Sin bloqueos', 'itu-tag--neutral'],
+    ['Cuadra', 'itu-tag--success'],
+    ['Diferencia', 'itu-tag--error'],
   ])('%s usa %s', (texto, clase) => {
     expect(variante(texto)).toContain(clase)
   })

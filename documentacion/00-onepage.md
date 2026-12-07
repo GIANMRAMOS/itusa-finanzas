@@ -1,6 +1,6 @@
 # OnePage — ITUSA Sistema Financiero
 
-> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D15) y del 2026-12-07 (D16 a D19).
+> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D15) y del 2026-12-07 (D16 a D21).
 > Fuente: exploración funcional del prototipo `prototipo/itusa-sistema-financiero.html` (31 pantallas y paneles, 41 escenarios).
 
 ## Objetivo
@@ -150,6 +150,8 @@ El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario d
 | D17 | Bolsas de horas de meses cerrados (H-H1, GATE 1 de EP-07) | **Opción B:** `v_bolsas_mes` toma la tarifa del excedente de los valores congelados (`_cierre`) de los tickets del mes. Las horas incluidas siguen en vivo del contrato. No cambia el esquema | HU-03.4, HU-07.2, EP-07 |
 | D18 | Bitácora inmutable también para el administrador de la base (GATE 1 de EP-09) | **Opción A:** nadie puede modificar ni borrar la bitácora, ni el dueño de la tabla ni la service role. Solo se permite insertar. Un trigger rechaza `update`, `delete` y `truncate` con `BITACORA_INMUTABLE`; corregir algo exige deshabilitarlo con un `alter table` explícito que queda en el historial de migraciones | HU-09.2, EP-09 |
 | D19 | Qué cuenta la tarjeta «Clientes posiblemente duplicados» (GATE 1 de EP-09) | **Opción B:** cuenta **clientes** con al menos un parecido (no pares), igual que el chip «Posibles duplicados» del listado, para que el número coincida con las filas filtradas (CP-09.1.1). No cambia el esquema | HU-09.1, EP-09 |
+| D20 | Contratos con un rango de varios meses en Reportes: horas incluidas y consumo de la bolsa (GATE 1 de EP-08) | **Opción B:** las horas incluidas son las horas del contrato × los meses del rango **dentro de la vigencia** del contrato, y el consumo de la bolsa es la suma mensual de mín(consumidas, incluidas) (= invertidas − excedentes). Así consumo + excedentes = horas invertidas y el excedente es el mismo de «Bolsas de horas». No cambia el esquema | HU-08.3, EP-08 |
+| D21 | Formato de los números en el CSV de Reportes (GATE 1 de EP-08) | **Opción B (Excel en inglés de EE. UU.):** montos y horas como número sin formato (`1234.56`, punto decimal, sin `$` ni separador de miles); los porcentajes y el «—» como en pantalla (`50.0%`). Separador `,`, UTF-8 con BOM y fin de línea CRLF. No cambia el esquema | HU-08.5, EP-08 |
 
 ## Preguntas abiertas
 
