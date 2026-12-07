@@ -1,6 +1,6 @@
 # OnePage — ITUSA Sistema Financiero
 
-> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D13).
+> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D14).
 > Fuente: exploración funcional del prototipo `prototipo/itusa-sistema-financiero.html` (31 pantallas y paneles, 41 escenarios).
 
 ## Objetivo
@@ -125,7 +125,7 @@ El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario d
 | Guardado de datos | ⚠️ El prototipo es local y pierde los datos al recargar. Lo define Architect |
 | Idioma de la interfaz | ✅ Español (D5) |
 | Formato de fecha | ⚠️ El prototipo usa AAAA-MM-DD (ver el informe de UX) |
-| Egresos «NOT approved» migrados como Pendiente | ⚠️ Choca con el cierre (ver la pregunta abierta 1) |
+| Egresos «NOT approved» de QuickBooks | ✅ Se revisan antes de migrar y se cargan ya decididos (D14) |
 
 ## Decisiones tomadas (Gianmarco, 2026-12-06)
 
@@ -139,15 +139,16 @@ El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario d
 | D6 | Reclasificar subcategorías | **Solo hacia adelante:** los meses cerrados conservan su clasificación | HU-06.2 |
 | D7 | Cambio de parámetros | **Se recalculan los meses abiertos.** Los cerrados quedan fijos | HU-06.3 |
 | D8 | Bitácora de maestros | **Sí:** también se registran servicios, contratos, proyectos, técnicos, subcategorías y parámetros | HU-09.2 |
-| D9 | Egresos «NOT approved» de QuickBooks | **Se migran como Pendiente** | HU-10.1, HU-10.2 |
+| D9 | Egresos «NOT approved» de QuickBooks | ~~Se migran como Pendiente~~ **Reemplazada por D14** | HU-10.1, HU-10.2 |
 | D10 | Facturar horas de un mes cerrado | **Se permite.** El ticket pasa a "facturado" y el ingreso cuenta en el mes de la factura | HU-03.3, EP-07 |
 | D11 | Vincular un egreso de un mes cerrado | **Se permite.** Solo cambia el vínculo, con registro en la bitácora. Puede cambiar el margen por cliente o línea de un mes ya reportado; el estado de resultados del mes no cambia | HU-02.4, EP-07 |
 | D12 | Reabrir un mes | **Se recalcula con los parámetros vigentes:** al reabrir se descartan los valores congelados del cierre | HU-07.3 |
 | D13 | Líneas de un borrador de factura | **Deben estar completas y válidas** (servicio existente, descripción, cantidad > 0, precio ≥ 0), igual que al emitir. El borrador puede dejar pendientes los datos de la cabecera (referencia, periodo de servicio). No se afloja `factura_lineas` | HU-01.2, EP-01 |
+| D14 | Egresos «NOT approved» de QuickBooks (reemplaza a D9) | **Se revisan antes de la migración y se cargan ya decididos** (aprobados o rechazados). Ningún egreso histórico llega como Pendiente, así que no bloquean el cierre ni quedan sin poder decidirse. El sistema no cambia: los históricos siguen siendo de solo lectura | HU-10.1, HU-10.2, EP-02 |
 
 ## Preguntas abiertas
 
-1. **D9 frente al cierre:** los 197 egresos «NOT approved» son de meses que la migración deja cerrados (hasta septiembre 2026). Un egreso pendiente en un mes cerrado no se puede aprobar ni rechazar sin reabrir el mes, y la migración es de solo lectura. Alternativas:
+1. ✅ **Resuelta con D14 (opción c).** **D9 frente al cierre:** los 197 egresos «NOT approved» son de meses que la migración deja cerrados (hasta septiembre 2026). Un egreso pendiente en un mes cerrado no se puede aprobar ni rechazar sin reabrir el mes, y la migración es de solo lectura. Alternativas:
    - (a) Reabrir cada mes afectado para decidirlos.
    - (b) Permitir decidir solo esos egresos aunque su mes esté cerrado, como excepción registrada en la bitácora.
    - (c) Revisarlos antes de la migración y cargarlos ya decididos.

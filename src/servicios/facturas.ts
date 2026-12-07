@@ -1,3 +1,4 @@
+import { leerTodasLasFilas } from '@/servicios/paginado'
 import { supabase } from '@/servicios/supabase'
 
 /** Fila de v_facturas_listado: una factura con su cliente efectivo, referencia y márgenes ya calculados. */
@@ -91,14 +92,14 @@ export interface LineaFacturaRpc {
   precio: string | null
 }
 
-const textoONulo = (valor: string | null): string | null => (valor === null || valor.trim() === '' ? null : valor)
+export const textoONulo = (valor: string | null): string | null => (valor === null || valor.trim() === '' ? null : valor)
 
 function prepararDatos(datos: DatosFacturaRpc): DatosFacturaRpc {
   return { ...datos, num: datos.num.trim(), desde: textoONulo(datos.desde), hasta: textoONulo(datos.hasta) }
 }
 
 /** El formulario acepta coma decimal (parsearNumero); la BD solo entiende el punto. */
-const numeroParaBd = (valor: string | null): string | null => textoONulo(valor)?.trim().replace(',', '.') ?? null
+export const numeroParaBd = (valor: string | null): string | null => textoONulo(valor)?.trim().replace(',', '.') ?? null
 
 function prepararLineas(lineas: readonly LineaFacturaRpc[]): LineaFacturaRpc[] {
   return lineas.map((l) => ({
@@ -109,10 +110,11 @@ function prepararLineas(lineas: readonly LineaFacturaRpc[]): LineaFacturaRpc[] {
   }))
 }
 
-export async function listarFacturas(): Promise<FilaFactura[]> {
-  const { data, error } = await supabase.from('v_facturas_listado').select('*').order('num', { ascending: false })
-  if (error) throw error
-  return (data ?? []) as FilaFactura[]
+/** Todas las facturas: el histórico pasa de 1,000 filas, así que se lee por páginas (H-E1). */
+export function listarFacturas(): Promise<FilaFactura[]> {
+  return leerTodasLasFilas<FilaFactura>((desde, hasta) =>
+    supabase.from('v_facturas_listado').select('*').order('num', { ascending: false }).range(desde, hasta),
+  )
 }
 
 export async function listarLineas(facturaId: number): Promise<FilaLinea[]> {

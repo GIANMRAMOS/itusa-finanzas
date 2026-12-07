@@ -6,7 +6,8 @@
 > - Migración [`supabase/migrations/20261206120000_esquema_inicial.sql`](../supabase/migrations/20261206120000_esquema_inicial.sql) y su rollback en `supabase/rollback/`.
 > - Migración 002 de maestros [`supabase/migrations/20261206130000_maestros.sql`](../supabase/migrations/20261206130000_maestros.sql) y su rollback en `supabase/rollback/`.
 > - Migración 003 de facturación [`supabase/migrations/20261206140000_facturacion.sql`](../supabase/migrations/20261206140000_facturacion.sql) y su rollback en `supabase/rollback/`.
-> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17 (esquema inicial) todos los casos de `humo_maestros.sql` ✅ y **126 de 126** en `humo_facturacion.sql`.
+> - Migración 004 de egresos [`supabase/migrations/20261206150000_egresos.sql`](../supabase/migrations/20261206150000_egresos.sql) y su rollback en `supabase/rollback/`.
+> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17 (esquema inicial), **51 de 51** en `humo_maestros.sql`, **126 de 126** en `humo_facturacion.sql` y **151 de 151** en `humo_egresos.sql`.
 
 ## Contexto del dominio
 
@@ -171,9 +172,9 @@ Todo ocurre en una sola transacción: o se hace completo o no se hace nada.
 | `emitir_factura` | analista | **Implementada (migración 003).** Crea la factura emitida o convierte un borrador (misma fila). Validación completa: además de las del borrador, `CONTRATO_NO_INICIA`, `CONTRATO_VENCIDO`, `PROYECTO_CERRADO` (un proyecto suspendido no bloquea), `PERIODO_INCOMPLETO`, `FACTURA_SIN_LINEAS` y `TOTAL_CERO`. **Reservado para EP-03:** vincular tickets (`p_lineas[i].tickets`) e insertar el excedente (`p_datos.excedente`); la 003 no los lee |
 | `eliminar_borrador` | analista | **Implementada (migración 003).** Solo en estado `borrador`, del sistema y en mes abierto. La cascada borra las líneas y los excedentes, y `set null` libera los tickets. Errores: `SIN_PERMISO`, `FACTURA_NO_EXISTE`, `FACTURA_NO_BORRADOR`, `FACTURA_HISTORICA`, `FACTURA_DE_LOTE`, `MES_CERRADO` |
 | `anular_factura` | analista | **Implementada (migración 003).** Exige motivo de 5 o más caracteres. Rechaza históricas, de lote, no emitidas, de mes cerrado y con egresos vinculados no rechazados. Pone `factura_linea_id = null` en sus tickets (D10), borra su excedente y deja la bitácora. Errores: `SIN_PERMISO`, `MOTIVO_CORTO`, `FACTURA_NO_EXISTE`, `FACTURA_HISTORICA`, `FACTURA_DE_LOTE`, `FACTURA_NO_EMITIDA`, `MES_CERRADO`, `FACTURA_CON_EGRESOS` (detail = cantidad) |
-| `registrar_egreso` | analista | Estado `aprobado` si el monto es menor al umbral; `pendiente` si llega al umbral |
-| `aprobar_egreso`, `rechazar_egreso` | aprobador | Se puede aprobar un egreso propio (D1): no comparar `registrado_por` |
-| `vincular_egreso` | analista | Se permite aunque el egreso sea de un mes cerrado (D11): cambiar **solo** las columnas del vínculo y dejar en la bitácora el vínculo anterior y el nuevo |
+| `registrar_egreso` | analista | **Implementada (migración 004).** `(p_datos jsonb, p_vinculo jsonb, p_advertencias text[]) returns bigint`. Estado `aprobado` si el monto absoluto es menor al umbral (con `aprobado_en = now()` y `aprobado_por` nulo); `pendiente` si llega al umbral. Con `devolucion` guarda `-abs(monto)`. Solo los costos directos se vinculan. No escribe `metodo_pago` ni `qbo_*`. Errores, en este orden: `SIN_PERMISO`, `FECHA_INVALIDA`, `MES_CERRADO`, `FECHA_FUTURA`, `PROVEEDOR_INVALIDO`, `MONTO_INVALIDO`, `MONTO_NEGATIVO_SIN_DEVOLUCION`, `SUBCATEGORIA_NO_EXISTE`, `SUBCATEGORIA_INACTIVA`, `SUBCATEGORIA_OTRA_CATEGORIA` (detail `sub\|cat`), y los del vínculo (ver `vincular_egreso`) más `EGRESO_NO_DIRECTO` |
+| `aprobar_egreso`, `rechazar_egreso` | aprobador | **Implementadas (migración 004).** Se puede aprobar un egreso propio (D1): no comparan `registrado_por` (la bitácora marca `autoaprobado`). `rechazar_egreso` exige motivo de 5 o más caracteres y conserva el vínculo; no hay columna `rechazado_por` (quién rechazó queda en la bitácora). Errores: `SIN_PERMISO`, `MOTIVO_CORTO` (solo al rechazar), `EGRESO_NO_EXISTE`, `EGRESO_HISTORICO`, `EGRESO_NO_PENDIENTE`, `MES_CERRADO` |
+| `vincular_egreso` | analista | **Implementada (migración 004).** `(p_id bigint, p_vinculo jsonb) returns void`. Se permite aunque el egreso sea de un mes cerrado (D11): cambia **solo** las cuatro columnas del vínculo y deja en la bitácora «Corregir vínculo» con `anterior → nuevo`. Usa la naturaleza efectiva (D6). Sirve para vincular, cambiar y **quitar** el vínculo (`modo 'ninguno'`, necesario para poder anular una factura con costos aprobados). Si el vínculo no cambia, no escribe ni deja bitácora. Errores: `SIN_PERMISO`, `EGRESO_NO_EXISTE`, `EGRESO_HISTORICO`, `EGRESO_RECHAZADO`, `EGRESO_NO_DIRECTO`, `VINCULO_INVALIDO`, `VINCULO_FACTURA_NO_EXISTE` (detail = n° o `(vacía)`), `VINCULO_FACTURA_NO_EMITIDA`, `VINCULO_LINEA_NO_EXISTE` (detail = `n-x`), `VINCULO_SIN_CLIENTE`, `CLIENTE_NO_EXISTE`, `VINCULO_SIN_REFERENCIA`, `REFERENCIA_DOBLE`, `REFERENCIA_OTRO_CLIENTE`, `PROYECTO_CERRADO` |
 | `registrar_horas` | analista | Rechazar a un técnico de planilla sin horas productivas (EP-06) |
 | `guardar_cliente` | maestros | **Implementada (migración 002).** Crea o edita el cliente, sincroniza sus alias y, si recibe `p_parecidos`, deja la nota «Parecido revisado» en la bitácora. Errores: `SIN_PERMISO`, `CLIENTE_NO_EXISTE`, `CLIENTE_YA_UNIFICADO`, `CLIENTE_DUPLICADO`, `ALIAS_DUPLICADO` |
 | `unificar_clientes` | maestros | **Implementada (migración 002).** Fija `unificado_en` y el estado `inactivo`; mueve los alias del origen al destino y agrega el nombre del origen como alias. **No mueve facturas** (H1). Devuelve `{facturas, monto}`. Errores: `SIN_PERMISO`, `UNIFICAR_MISMO_CLIENTE`, `CLIENTE_NO_EXISTE`, `CLIENTE_YA_UNIFICADO`, `UNIFICACION_EN_CADENA` |
@@ -217,6 +218,35 @@ Hallazgos para Data/DBA (no bloquean EP-01):
 - **H-F1 · Excedentes en mes cerrado (EP-03).** `excedentes_facturados` tiene el trigger de mes cerrado sobre el mes del excedente, no el de la factura. Si EP-03 factura en diciembre el excedente de noviembre y noviembre ya está cerrado, el insert falla, y también fallaría después anular o eliminar esa factura. D10 dio una excepción para tickets pero no para excedentes: hay que decidirlo en EP-03.
 - **H-F2 · Funciones `interno.*` ejecutables por PUBLIC.** En 001 solo se revocó `interno.registrar`; `mes_cerrado`, `normalizar` y otras siguen ejecutables por `authenticated` (son de solo lectura). Las funciones nuevas de la 003 sí se revocan.
 
+### Migración 004 · Egresos (EP-02)
+
+| | |
+|---|---|
+| **SQL** | [`20261206150000_egresos.sql`](../supabase/migrations/20261206150000_egresos.sql): helpers `interno.monto_texto`, `interno.texto_vinculo_egreso` e `interno.leer_vinculo_egreso`; RPC `registrar_egreso`, `aprobar_egreso`, `rechazar_egreso` y `vincular_egreso`; vista `v_egresos_listado` (`v_egresos` no se toca) |
+| **Reversible** | **SÍ**, con [`20261206150000_egresos.down.sql`](../supabase/rollback/20261206150000_egresos.down.sql). Quita la vista y las funciones nuevas. Probado sobre una base con datos del humo: conserva egresos y bitácora y la 004 se reaplica sin errores |
+| **Destructiva** | **NO**, ni la migración ni el rollback: no cambian tablas ni borran datos o bitácora |
+| **Dependencias** | Las migraciones 001, 002 y 003 (usa `v_egresos`, `interno.a_numero`, `interno.a_fecha`, `interno.mes_cerrado`, `interno.hoy` e `interno.registrar`) |
+| **GATE 1** | **Sin desviación:** no se tocan tablas, `check` ni triggers |
+
+**Vista de la migración 004** (`security_invoker = true`; `anon` no la lee):
+
+| Vista | Qué entrega |
+|---|---|
+| `v_egresos_listado` | Una fila por egreso, sobre `v_egresos` (naturaleza y grupo efectivos). Agrega el vínculo a línea (`factura_num`, `linea_n`, `linea_servicio`, `tipo_linea`, `linea_descripcion`), el vínculo a referencia (`contrato_codigo`, `proyecto_codigo`), y los derivados `vinculo` (`3884-1`, `CTR-001` o `PRY-1001`), `referencia`, `segmento`, `cliente_efectivo_id` y `cliente_efectivo_nombre` (resuelve `unificado_en`, H1), `lote_codigo`, `registrado_por_nombre`, `aprobado_por_nombre` y `mes_cerrado` |
+
+**Reglas que fija la 004:**
+- **D1:** no hay control de segregación; la trazabilidad queda en `registrado_por`, `aprobado_por`, `aprobado_en` y dos entradas de bitácora.
+- **Aprobación automática (bajo el umbral):** `aprobado_en = now()` y `aprobado_por` nulo. El detalle debe mostrarlo como «Aprobado automáticamente (bajo el umbral)».
+- **Históricos:** `aprobar_egreso`, `rechazar_egreso` y `vincular_egreso` rechazan `origen = 'historico'` con `EGRESO_HISTORICO` (ver la pregunta pendiente de los «NOT approved»).
+- **Egresos de lote:** se pueden aprobar, rechazar y vincular como los del sistema.
+- **Sin edición ni borrado de egresos:** un error se corrige rechazando (si está pendiente) o registrando una devolución.
+
+**Pregunta resuelta (D14): egresos «NOT approved» de QuickBooks (D9 y pregunta abierta 1 del OnePage).** Con D9 llegan como `pendiente` y, al ser históricos, nadie puede decidirlos. **Resuelta: Gianmarco eligió la opción (c), registrada como D14** (2026-12-06): se revisan antes de migrar y se cargan ya decididos, lo que no cambia EP-02. Si elige (a), basta quitar `EGRESO_HISTORICO` de las RPC cuando el mes esté abierto (sin GATE 1); si elige (b), hace falta una excepción del trigger para `estado` en un mes cerrado (**GATE 1**, migración aparte).
+
+Hallazgos para Data/DBA y DevOps (no bloquean EP-02):
+- **H-E1 · `max_rows = 1000` de PostgREST (`supabase/config.jsonc`).** Hay 6,694 egresos históricos: sin paginar, el listado y la detección de duplicados verían solo 1,000 filas sin avisar. Por eso `listarEgresos` pagina con `range`. **También afecta a EP-01:** `listarFacturas` no pagina y el histórico trae 1,189 facturas, así que el listado de Facturación ya está truncado en silencio. Conviene extraer el paginado a un helper común, aplicarlo en `facturas.ts` y confirmar el `max_rows` del proyecto **remoto** (el `config.jsonc` es solo local).
+- **H-E2 · El prototipo contradice D11** («cambiar el vínculo exige un mes abierto»). Se siguió D11 y se ajustó HU-02.4; UX o ProductOwner deben alinear el prototipo.
+
 ### Orden de carga para la migración del histórico (EP-10)
 1. Ejecutar con la service role y `set sifi.migracion = 'on'`: las entradas de la bitácora quedan con `origen = 'migracion'`.
 2. Cargar maestros, después facturas y líneas, después egresos y tickets, **con todos los meses abiertos**.
@@ -228,6 +258,7 @@ Hallazgos para Data/DBA (no bloquean EP-01):
 - **Casos:** [`supabase/tests/humo_esquema_inicial.sql`](../supabase/tests/humo_esquema_inicial.sql) tiene 32 casos y todos deben dar ✅.
 - **Maestros:** [`supabase/tests/humo_maestros.sql`](../supabase/tests/humo_maestros.sql) prueba la migración 002 (unificar, guardar cliente, vistas, cierre de proyecto, reclasificación D6, parámetros, permisos y `search_path`). La línea del catálogo de `humo_esquema_inicial.sql` usa `on conflict do nothing` para convivir con la migración 002.
 - **Facturación:** [`supabase/tests/humo_facturacion.sql`](../supabase/tests/humo_facturacion.sql) prueba la migración 003 (emitir, borradores con líneas completas por D13, actualizar y emitir un borrador, eliminar, anular con tickets y excedentes, atomicidad, vistas, permisos y `search_path`). Se ejecuta sobre stub + 001 + 002 + 003.
+- **Egresos:** [`supabase/tests/humo_egresos.sql`](../supabase/tests/humo_egresos.sql) prueba la migración 004 (registrar con umbral, devoluciones y validaciones, vínculos a factura y a referencia, aprobar y rechazar, D1, D6, D11, quitar el vínculo también en un mes cerrado, interacción con `anular_factura`, atomicidad, vista, permisos y `search_path`). Se ejecuta sobre stub + 001 + 002 + 003 + 004, **en una base limpia**. El rollback se prueba aparte.
 - **Más adelante:** cuando exista la CLI de Supabase, pasar estos casos a pgTAP (A18).
 
 ---
@@ -264,8 +295,7 @@ Decisión posterior, al construir EP-01 (GATE 1, Gianmarco):
 | # | Pregunta | Decisión | Efecto en el esquema |
 |---|---|---|---|
 | D13 | ¿Un borrador puede guardar líneas incompletas? | **No.** Las líneas deben estar completas y válidas; solo la cabecera puede quedar pendiente | **Ninguno:** `factura_lineas` conserva sus `NOT NULL`; `guardar_borrador` valida las líneas como `emitir_factura` |
-
-Sigue pendiente la **pregunta abierta 1 del OnePage** (egresos «NOT approved»). Con la opción (c) no hace falta tocar este esquema.
+| D14 | ¿Qué hacer con los egresos «NOT approved» de QuickBooks? | **Opción (c):** se revisan antes de migrar y se cargan ya decididos (reemplaza a D9) | **Ninguno:** los históricos siguen de solo lectura (`EGRESO_HISTORICO`) |
 
 ## Hallazgos abiertos para Data/DBA
 

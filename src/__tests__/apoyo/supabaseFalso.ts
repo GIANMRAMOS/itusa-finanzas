@@ -18,6 +18,7 @@ type CallbackAuth = (evento: string, sesion: { user: { id: string } } | null) =>
 const respuestas: Record<string, RespuestaTabla> = {}
 const respuestasRpc: Record<string, RespuestaTabla> = {}
 const escrituras: Record<string, EscrituraRegistrada> = {}
+const paginasPorTabla: Record<string, unknown[][]> = {}
 let callbackAuth: CallbackAuth | null = null
 
 /** Última escritura (insert o update) hecha contra una tabla, para verificar el payload. */
@@ -28,7 +29,11 @@ export interface EscrituraRegistrada {
 }
 
 function crearConstructor(tabla: string) {
+  // Con `range`, una tabla configurada por páginas responde la que corresponde al rango pedido.
+  let pagina: number | null = null
   const responder = (): Promise<RespuestaTabla> => {
+    const paginas = paginasPorTabla[tabla]
+    if (paginas && pagina !== null) return Promise.resolve({ data: paginas[pagina] ?? [], error: null })
     const respuesta = respuestas[tabla]
     if (!respuesta) return Promise.reject(new Error(`Sin respuesta configurada para la tabla ${tabla}`))
     return Promise.resolve(respuesta)
@@ -50,6 +55,11 @@ function crearConstructor(tabla: string) {
     neq: vi.fn(() => constructor),
     in: vi.fn(() => constructor),
     order: vi.fn(() => constructor),
+    // Las páginas miden 1,000 filas (el max_rows de PostgREST): el rango [1000, 1999] es la página 1.
+    range: vi.fn((desde: number) => {
+      pagina = Math.floor(desde / 1000)
+      return constructor
+    }),
     insert: vi.fn((payload: unknown) => registrar('insert', payload)),
     update: vi.fn((payload: unknown) => registrar('update', payload)),
     single: vi.fn(responder),
@@ -81,6 +91,7 @@ export function reiniciarSupabaseFalso(): void {
   for (const clave of Object.keys(respuestas)) delete respuestas[clave]
   for (const clave of Object.keys(respuestasRpc)) delete respuestasRpc[clave]
   for (const clave of Object.keys(escrituras)) delete escrituras[clave]
+  for (const clave of Object.keys(paginasPorTabla)) delete paginasPorTabla[clave]
   callbackAuth = null
   supabaseFalso.auth.signInWithPassword.mockReset()
   supabaseFalso.auth.signOut.mockReset().mockResolvedValue({ error: null })
@@ -95,6 +106,11 @@ export function reiniciarSupabaseFalso(): void {
 
 export function responderTabla(tabla: string, data: unknown, error: unknown = null): void {
   respuestas[tabla] = { data, error }
+}
+
+/** Configura las páginas (de 1,000 filas) que devuelve una tabla leída con `range`. */
+export function responderTablaPaginada(tabla: string, paginas: unknown[][]): void {
+  paginasPorTabla[tabla] = paginas
 }
 
 /** Configura lo que devuelve `supabase.rpc(nombre, …)`. */

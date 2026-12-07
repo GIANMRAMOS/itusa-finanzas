@@ -38,6 +38,7 @@ button { cursor: pointer; }
 .app-sec { grid-column: span 12; gap: var(--space-16); min-width: 0; border-radius: var(--radius-card); }
 .app-sec.w8 { grid-column: span 8; } .app-sec.w6 { grid-column: span 6; } .app-sec.w4 { grid-column: span 4; }
 .app-sec.sticky { position: sticky; top: var(--space-16); }
+.app-sec.attn { border-color: var(--color-status-pendiente-border); }
 .app-sec-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-16); flex-wrap: wrap; }
 .app-sec-head p { margin: var(--space-4) 0 0; font-size: 14px; color: var(--color-text-secondary); }
 

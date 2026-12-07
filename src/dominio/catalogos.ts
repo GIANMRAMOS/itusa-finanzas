@@ -88,3 +88,16 @@ export const ORIGEN_FACTURA: Readonly<Record<string, string>> = {
   historico: 'Histórico',
   carga: 'Carga',
 }
+
+export const ESTADO_EGRESO: Readonly<Record<string, string>> = {
+  pendiente: 'Pendiente',
+  aprobado: 'Aprobado',
+  rechazado: 'Rechazado',
+}
+
+/** Tipo de línea de factura (LI, HW, LA) con el que se vincula el costo de cada grupo; otros_directos no tiene. */
+export const TIPO_DE_GRUPO: Readonly<Record<string, string>> = {
+  licencias: 'LI',
+  hardware_materiales: 'HW',
+  tecnicos_subcontratistas: 'LA',
+}

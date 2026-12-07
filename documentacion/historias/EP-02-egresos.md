@@ -20,7 +20,7 @@ Como **analista de finanzas**, quiero **registrar un gasto con su fecha de pago,
 Escenario 1: Egreso bajo el umbral
   Dado un egreso de $186.50 del proveedor "CDW", subcategoría "Hardware", en un mes abierto
   Cuando pulso "Registrar egreso"
-  Entonces queda "Aprobado" con un ID E-S###
+  Entonces queda "Aprobado" con un ID E-##### (ajuste de formato: H8 del modelo de datos; el prototipo usaba E-S###)
   Y aparece el aviso "Egreso registrado y aprobado."
   Y la bitácora registra "Registrar egreso"
 
@@ -190,7 +190,7 @@ Como **analista de finanzas**, quiero **cambiar o agregar el vínculo de un cost
 **Criterios de aceptación:**
 ```gherkin
 Escenario 1: Cambiar el vínculo
-  Dado un egreso directo, no rechazado, en un mes abierto
+  Dado un egreso directo, no rechazado, en un mes abierto o cerrado (D11)
   Cuando pulso "Vincular a factura" (o "Cambiar vínculo"), ingreso una factura emitida y elijo la línea
   Entonces el vínculo se actualiza
   Y la bitácora registra "Corregir vínculo" con el valor anterior → el nuevo
@@ -199,7 +199,18 @@ Escenario 2: Datos incompletos
   Dado que la factura no existe o no elegí la línea
   Cuando reviso la acción
   Entonces "Guardar vínculo" está deshabilitado
+
+Escenario 3: Quitar el vínculo
+  Dado un egreso directo, no rechazado, con un vínculo
+  Cuando pulso "Quitar vínculo"
+  Entonces el egreso queda sin vínculo ("Vínculo quitado.")
+  Y la bitácora registra "Corregir vínculo" con el valor anterior → sin vínculo
 ```
+
+> **Nota de ajuste (EP-02, 2026-12-06):**
+> - **D11:** el vínculo también se puede corregir en un mes cerrado. En ese caso solo cambian las cuatro columnas del vínculo; aprobar o rechazar sigue exigiendo un mes abierto. El prototipo decía lo contrario (ver H-E2 en [03-modelo-datos.md](../03-modelo-datos.md)).
+> - **Escenario 3:** se agregó "Quitar vínculo". Sin él, una factura con un costo aprobado vinculado nunca podría anularse (EP-01 pide "desvincúlalos primero"). Lo cubre `vincular_egreso` con modo `ninguno`.
+> - **ID del egreso:** E-##### en lugar de E-S### (HU-02.1 Esc. 1). Los ejemplos "E-S004" y "E-S001" de los casos de prueba son datos del prototipo.
 
 **Casos de prueba:**
 
@@ -207,6 +218,7 @@ Escenario 2: Datos incompletos
 |---|---|---|---|---|---|
 | CP-02.4.1 | Vincular un egreso sin vínculo | Directo sin vínculo | 1. Abrir. 2. Vincular a factura. 3. N° y línea. 4. Guardar | Vínculo actualizado; bitácora "sin vínculo → N-x" | Esc. 1 |
 | CP-02.4.2 | Línea no elegida | — | 1. Ingresar N° sin elegir la línea | Guardar deshabilitado | Esc. 2 |
+| CP-02.4.3 | Quitar el vínculo | Directo con vínculo, también de un mes cerrado | 1. Abrir. 2. Quitar vínculo | Sin vínculo; bitácora "N-x → sin vínculo" | Esc. 3 |
 
 ---
 

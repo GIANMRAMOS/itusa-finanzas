@@ -1,0 +1,310 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import EtiquetaEstado from '@/components/datos/EtiquetaEstado.vue'
+import TablaDatos from '@/components/datos/TablaDatos.vue'
+import TarjetasKpi from '@/components/datos/TarjetasKpi.vue'
+import type { Columna, OpcionCampo } from '@/components/datos/tipos'
+import Campo from '@/components/form/Campo.vue'
+import PanelLateral from '@/components/layout/PanelLateral.vue'
+import { useBusquedaFactura } from '@/composables/useBusquedaFactura'
+import { usePermisos } from '@/composables/usePermisos'
+import { ESTADO_EGRESO, GRUPO, NATURALEZA } from '@/dominio/catalogos'
+import { formatoMoneda } from '@/dominio/dinero'
+import { situacionEgreso, textoValidacion, textoVinculo, validarVinculoDetalle } from '@/dominio/egreso'
+import { traducirError } from '@/dominio/errores'
+import { segmentoCorto, textoOrigen, validarMotivo } from '@/dominio/factura'
+import { useAvisosStore } from '@/stores/avisos'
+import { useEgresosStore } from '@/stores/egresos'
+
+const props = defineProps<{ id: string }>()
+
+type Seccion = 'rechazar' | 'vincular' | 'quitar'
+
+const router = useRouter()
+const store = useEgresosStore()
+const avisos = useAvisosStore()
+const { puede } = usePermisos()
+
+const seccion = ref<Seccion | null>(null)
+const motivo = ref('')
+const facturaNum = ref('')
+const lineaN = ref('')
+const errorServidor = ref<string | null>(null)
+const trabajando = ref(false)
+
+const busqueda = useBusquedaFactura((numero) => store.buscarFactura(numero))
+
+const egreso = computed(() => store.filas.find((f) => f.id === Number(props.id)))
+const noExiste = computed(() => !egreso.value && (store.estado === 'lista' || store.estado === 'error'))
+const situacion = computed(() => (egreso.value ? situacionEgreso(egreso.value) : null))
+const validacionMotivo = computed(() => validarMotivo(motivo.value))
+
+const puedeAprobar = computed(() => puede('egreso.aprobar') && !!situacion.value?.acciones.includes('aprobar'))
+const puedeRechazar = computed(() => puede('egreso.aprobar') && !!situacion.value?.acciones.includes('rechazar'))
+const puedeVincular = computed(() => puede('egreso.vincular') && !!situacion.value?.acciones.includes('vincular'))
+const puedeQuitar = computed(() => puede('egreso.vincular') && !!situacion.value?.acciones.includes('quitar_vinculo'))
+const hayAcciones = computed(() => puedeAprobar.value || puedeRechazar.value || puedeVincular.value || puedeQuitar.value)
+
+const kpis = computed(() => {
+  const f = egreso.value
+  if (!f) return []
+  const nota = [f.servicio_codigo, f.linea_descripcion].filter(Boolean).join(' · ')
+  return [
+    { etiqueta: 'monto', valor: formatoMoneda(f.monto), nota: f.fecha, clave: true },
+    { etiqueta: 'vínculo', valor: textoVinculo(f, 'no aplica'), nota },
+    { etiqueta: 'cliente', valor: f.cliente_efectivo_nombre ?? '—', nota: f.segmento ? segmentoCorto(f.segmento) : '' },
+  ]
+})
+
+const filasAtributos = computed(() => {
+  const f = egreso.value
+  if (!f) return []
+  const grupo = f.grupo ? (GRUPO[f.grupo] ?? f.grupo) : null
+  const filas: { atributo: string; valor: string }[] = [
+    { atributo: 'Categoría / subcategoría', valor: `${f.categoria} / ${f.subcategoria}` },
+    { atributo: 'Naturaleza · grupo', valor: [NATURALEZA[f.naturaleza] ?? f.naturaleza, grupo].filter(Boolean).join(' · ') },
+    { atributo: 'Cliente', valor: f.cliente_efectivo_nombre ?? '—' },
+    { atributo: 'Referencia', valor: f.referencia ?? '—' },
+    { atributo: 'Línea de factura', valor: f.factura_num !== null ? `${f.factura_num}-${f.linea_n}` : '—' },
+    { atributo: 'Código', valor: f.servicio_codigo ?? '—' },
+    { atributo: 'Línea de servicio', valor: f.linea_nombre_corto ?? f.linea_servicio ?? '—' },
+    { atributo: 'Segmento', valor: f.segmento ? segmentoCorto(f.segmento) : '—' },
+    { atributo: 'Validación', valor: textoValidacion(f) },
+    { atributo: 'Descripción', valor: f.descripcion ?? '—' },
+  ]
+  const deQuickBooks: [string, string | null][] = [
+    ['Factura QBO', f.qbo_ref],
+    ['Clase', f.qbo_clase],
+    ['Aprobación (origen)', f.qbo_aprobacion],
+    ['Método', f.metodo_pago],
+    ['Cliente de origen', f.cliente_origen],
+    ['Observación', f.observacion],
+  ]
+  for (const [atributo, valor] of deQuickBooks) if (valor) filas.push({ atributo, valor })
+  filas.push({ atributo: 'Origen', valor: textoOrigen(f.origen, f.lote_codigo) })
+  return filas
+})
+
+const columnasAtributos: Columna<{ atributo: string; valor: string }>[] = [
+  { clave: 'atributo', etiqueta: 'Atributo', valor: (f) => f.atributo },
+  { clave: 'valor', etiqueta: 'Valor', valor: (f) => f.valor },
+]
+
+// --- Vincular a factura ---
+const buscada = computed(() => {
+  const actual = busqueda.resultado.value
+  return actual && actual.buscada === facturaNum.value.trim() ? actual : null
+})
+const estadoVinculo = computed(() => validarVinculoDetalle(facturaNum.value, lineaN.value, buscada.value?.fila ?? null))
+const facturaEmitida = computed(() => (buscada.value?.fila?.estado === 'emitida' ? buscada.value.fila : null))
+const opcionesLinea = computed<OpcionCampo[]>(() => {
+  const fila = facturaEmitida.value
+  if (!fila) return []
+  return [
+    { valor: '', texto: 'Elige la línea' },
+    ...(buscada.value?.lineas ?? []).map((l) => ({
+      valor: String(l.n),
+      texto: `${fila.num}-${l.n} · ${l.servicio_codigo ?? 'sin código'} · ${formatoMoneda(l.subtotal ?? 0)}`,
+    })),
+  ]
+})
+const hayCambioDeVinculo = computed(() => `${facturaNum.value.trim()}-${lineaN.value}` !== (egreso.value?.vinculo ?? ''))
+const guardarVinculoHabilitado = computed(() => estadoVinculo.value.valido && hayCambioDeVinculo.value && !trabajando.value)
+
+watch(facturaNum, (numero) => busqueda.programar(numero))
+
+/** Al cambiar el número de factura, la línea anterior ya no aplica. */
+function cambiarFactura(numero: string): void {
+  facturaNum.value = numero
+  lineaN.value = ''
+}
+
+function abrir(destino: Seccion): void {
+  errorServidor.value = null
+  seccion.value = destino
+}
+
+function cancelarSeccion(): void {
+  seccion.value = null
+  motivo.value = ''
+  facturaNum.value = ''
+  lineaN.value = ''
+}
+
+function cerrar(): void {
+  void router.push({ name: 'egresos' })
+}
+
+/** Ejecuta una acción del servidor mostrando el error traducido si falla. */
+async function ejecutar(accion: () => Promise<void>, aviso: string): Promise<void> {
+  trabajando.value = true
+  errorServidor.value = null
+  try {
+    await accion()
+    avisos.mostrar(aviso)
+    cerrar()
+  } catch (e) {
+    errorServidor.value = traducirError(e)
+  } finally {
+    trabajando.value = false
+  }
+}
+
+async function aprobar(): Promise<void> {
+  const f = egreso.value
+  if (!f) return
+  await ejecutar(() => store.aprobar(f.id), 'Egreso aprobado: ya afecta el resultado.')
+}
+
+async function confirmarRechazo(): Promise<void> {
+  const f = egreso.value
+  if (!f || !validacionMotivo.value.valido) return
+  await ejecutar(() => store.rechazar(f.id, motivo.value.trim()), 'Egreso rechazado.')
+}
+
+async function guardarVinculo(): Promise<void> {
+  const f = egreso.value
+  if (!f || !guardarVinculoHabilitado.value) return
+  await ejecutar(
+    () => store.vincular(f.id, { modo: 'factura', factura_num: facturaNum.value.trim(), linea_n: Number(lineaN.value) }),
+    'Vínculo actualizado.',
+  )
+}
+
+async function confirmarQuitarVinculo(): Promise<void> {
+  const f = egreso.value
+  if (!f) return
+  await ejecutar(() => store.quitarVinculo(f.id), 'Vínculo quitado.')
+}
+
+onMounted(() => store.cargar())
+</script>
+
+<template>
+  <PanelLateral :kicker="egreso ? `Egresos · ${egreso.codigo}` : 'Egresos'" :titulo="egreso?.proveedor ?? 'Egreso'" @cerrar="cerrar">
+    <div v-if="noExiste" class="app-empty">
+      <b>Egreso no encontrado</b>
+      <span>Recarga la lista.</span>
+    </div>
+    <template v-else-if="egreso">
+      <div v-if="errorServidor" class="itu-note itu-note--error" role="alert">
+        <div>{{ errorServidor }}</div>
+      </div>
+      <section class="itu-card itu-card--bordered app-sec w12">
+        <div class="app-acts">
+          <EtiquetaEstado :texto="ESTADO_EGRESO[egreso.estado] ?? egreso.estado" />
+          <EtiquetaEstado :texto="NATURALEZA[egreso.naturaleza] ?? egreso.naturaleza" />
+          <EtiquetaEstado :texto="egreso.mes_cerrado ? 'Cerrado' : 'Abierto'" />
+        </div>
+        <TarjetasKpi :items="kpis" />
+        <TablaDatos
+          :columnas="columnasAtributos"
+          :filas="filasAtributos"
+          :clave-fila="(f) => f.atributo"
+          clase="kv"
+          sin-orden
+          :tamano-pagina="0"
+          :filas-abribles="false"
+        />
+      </section>
+
+      <section v-if="situacion?.alerta" class="itu-card itu-card--bordered app-sec w12">
+        <div
+          class="itu-note"
+          :class="{ 'itu-note--error': situacion.alerta.tipo === 'err' }"
+          :role="situacion.alerta.tipo === 'err' ? 'alert' : 'status'"
+        >
+          <div>
+            <b>{{ situacion.alerta.texto }}</b>
+            <div v-if="situacion.alerta.detalle">{{ situacion.alerta.detalle }}</div>
+          </div>
+        </div>
+      </section>
+
+      <section v-if="seccion === 'rechazar' && puedeRechazar" class="itu-card itu-card--bordered app-sec w12">
+        <div class="app-sec-head"><div><h2 class="itu-section-title">Rechazar egreso</h2></div></div>
+        <p class="app-txt">El egreso rechazado no afecta el resultado; el motivo queda en la bitácora.</p>
+        <div class="app-form">
+          <Campo
+            id="egr-motivo"
+            v-model="motivo"
+            etiqueta="Motivo del rechazo"
+            tipo="area"
+            requerido
+            ancho2
+            :error="validacionMotivo.error ?? undefined"
+          />
+        </div>
+        <div class="app-acts">
+          <button
+            type="button"
+            class="itu-btn itu-btn--secondary app-dan"
+            :disabled="!validacionMotivo.valido || trabajando"
+            @click="confirmarRechazo"
+          >
+            Confirmar rechazo
+          </button>
+          <button type="button" class="itu-btn itu-btn--secondary" @click="cancelarSeccion">Cancelar</button>
+        </div>
+      </section>
+
+      <section v-if="seccion === 'vincular' && puedeVincular" class="itu-card itu-card--bordered app-sec w12">
+        <div class="app-sec-head"><div><h2 class="itu-section-title">Vínculo a factura</h2></div></div>
+        <div class="app-form">
+          <Campo
+            id="egr-det-factura"
+            :model-value="facturaNum"
+            etiqueta="N° de factura emitida"
+            requerido
+            :error="busqueda.error.value ?? undefined"
+            @update:model-value="cambiarFactura"
+          />
+          <Campo
+            v-if="facturaEmitida"
+            id="egr-det-linea"
+            v-model="lineaN"
+            etiqueta="Línea"
+            tipo="select"
+            :opciones="opcionesLinea"
+            requerido
+          />
+          <Campo v-else id="egr-det-linea-lectura" :model-value="estadoVinculo.textoLinea ?? ''" etiqueta="Línea" tipo="lectura" />
+        </div>
+        <div class="app-acts">
+          <button type="button" class="itu-btn" :disabled="!guardarVinculoHabilitado" @click="guardarVinculo">Guardar vínculo</button>
+          <button type="button" class="itu-btn itu-btn--secondary" @click="cancelarSeccion">Cancelar</button>
+        </div>
+      </section>
+
+      <section v-if="seccion === 'quitar' && puedeQuitar" class="itu-card itu-card--bordered app-sec w12">
+        <div class="app-sec-head"><div><h2 class="itu-section-title">Quitar vínculo</h2></div></div>
+        <p class="app-txt">
+          El egreso quedará sin vínculo ({{ egreso.vinculo }}) y aparecerá como observación en el cierre del mes. El cambio queda en la
+          bitácora.
+        </p>
+        <div class="app-acts">
+          <button type="button" class="itu-btn itu-btn--secondary app-dan" :disabled="trabajando" @click="confirmarQuitarVinculo">
+            Confirmar quitar vínculo
+          </button>
+          <button type="button" class="itu-btn itu-btn--secondary" @click="cancelarSeccion">Cancelar</button>
+        </div>
+      </section>
+
+      <section v-if="hayAcciones && seccion === null" class="itu-card itu-card--bordered app-sec w12">
+        <div class="app-acts">
+          <button v-if="puedeAprobar" type="button" class="itu-btn" :disabled="trabajando" @click="aprobar">Aprobar</button>
+          <button v-if="puedeRechazar" type="button" class="itu-btn itu-btn--secondary app-dan" @click="abrir('rechazar')">
+            Rechazar
+          </button>
+          <button v-if="puedeVincular" type="button" class="itu-btn itu-btn--secondary" @click="abrir('vincular')">
+            {{ situacion?.textoVincular }}
+          </button>
+          <button v-if="puedeQuitar" type="button" class="itu-btn itu-btn--secondary app-dan" @click="abrir('quitar')">
+            Quitar vínculo
+          </button>
+        </div>
+      </section>
+    </template>
+  </PanelLateral>
+</template>

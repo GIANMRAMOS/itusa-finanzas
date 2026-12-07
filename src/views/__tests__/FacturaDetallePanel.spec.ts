@@ -1,5 +1,5 @@
 /**
- * Detalle de factura: CP-01.2.4, CP-01.3.1 a CP-01.3.6, CP-01.4.1, CP-01.4.3 y permisos por rol.
+ * Detalle de factura: CP-01.2.4, CP-01.3.1 a CP-01.3.6, CP-01.4.1, CP-01.4.2, CP-01.4.3 y permisos por rol.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DOMWrapper, flushPromises } from '@vue/test-utils'
@@ -51,9 +51,14 @@ describe('Detalle de una factura emitida del sistema', () => {
     expect(negativas.some((t) => t?.includes('-$100.00'))).toBe(true)
   })
 
-  it('el proveedor es texto mientras no exista la ruta egresos-detalle (CP-01.4.2 diferido)', async () => {
-    await abrirFacturacion('/facturacion/3889', ['analista'])
-    expect(celdas('.app-drawer a').some((a) => a.textContent?.includes('Cisco'))).toBe(false)
+  it('el proveedor del egreso vinculado es un enlace a su detalle (CP-01.4.2)', async () => {
+    const { router } = await abrirFacturacion('/facturacion/3889', ['analista'])
+    const enlace = celdas('.app-drawer a').find((a) => a.textContent?.includes('Cisco'))
+    expect(enlace?.getAttribute('href')).toBe('/egresos/21')
+    await new DOMWrapper(enlace as Element).trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('egresos-detalle')
+    expect(router.currentRoute.value.params.id).toBe('21')
   })
 
   it('anular exige un motivo de 5 caracteres y luego llama a la RPC (CP-01.3.1 y CP-01.3.2)', async () => {

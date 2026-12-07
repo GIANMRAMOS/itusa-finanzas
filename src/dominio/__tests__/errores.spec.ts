@@ -53,6 +53,23 @@ describe('traducirError: códigos de negocio (P0001)', () => {
     ['FACTURA_DE_LOTE', 'Factura de una carga: se corrige revirtiendo el lote.'],
     ['FACTURA_CON_EGRESOS', 'No se puede anular: tiene egresos vinculados. Desvincúlalos primero.'],
     ['MOTIVO_CORTO', 'El motivo debe tener al menos 5 caracteres.'],
+    ['PROVEEDOR_INVALIDO', 'El proveedor debe tener al menos 2 caracteres.'],
+    ['MONTO_INVALIDO', 'El monto debe ser distinto de $0.'],
+    ['MONTO_NEGATIVO_SIN_DEVOLUCION', 'Un monto negativo solo es válido si marcas «Es una devolución».'],
+    ['SUBCATEGORIA_NO_EXISTE', 'La subcategoría ya no existe. Recarga la lista.'],
+    ['SUBCATEGORIA_INACTIVA', 'La subcategoría está inactiva.'],
+    ['SUBCATEGORIA_OTRA_CATEGORIA', 'La subcategoría no pertenece a la categoría elegida.'],
+    ['VINCULO_INVALIDO', 'Elige el tipo de vínculo.'],
+    ['VINCULO_FACTURA_NO_EXISTE', 'La factura no existe.'],
+    ['VINCULO_FACTURA_NO_EMITIDA', 'La factura no está emitida.'],
+    ['VINCULO_LINEA_NO_EXISTE', 'Elige una línea de la factura.'],
+    ['VINCULO_SIN_CLIENTE', 'Elige el cliente del vínculo.'],
+    ['VINCULO_SIN_REFERENCIA', 'Elige el contrato o proyecto.'],
+    ['EGRESO_NO_EXISTE', 'El egreso ya no existe. Recarga la lista.'],
+    ['EGRESO_HISTORICO', 'Registro migrado de QuickBooks: solo lectura.'],
+    ['EGRESO_NO_PENDIENTE', 'El egreso ya no está pendiente. Recarga la lista.'],
+    ['EGRESO_RECHAZADO', 'Un egreso rechazado no se vincula.'],
+    ['EGRESO_NO_DIRECTO', 'Gasto general o no operativo: no se vincula a facturas.'],
   ]
 
   it.each(casos)('%s se traduce a su texto en español', (codigo, texto) => {
@@ -93,6 +110,10 @@ describe('traducirError: códigos de negocio (P0001)', () => {
     ['CONTRATO_NO_INICIA', '2027-01-01', 'El contrato aún no inicia (2027-01-01).'],
     ['CONTRATO_VENCIDO', '2026-06-30', 'El contrato venció el 2026-06-30.'],
     ['LINEA_INVALIDA', '2', 'Línea 2: revisa código, descripción, cantidad y precio.'],
+    ['SUBCATEGORIA_OTRA_CATEGORIA', 'Hardware|Gastos Administrativos', 'La subcategoría Hardware no pertenece a Gastos Administrativos.'],
+    ['VINCULO_FACTURA_NO_EXISTE', '99999', 'La factura 99999 no existe.'],
+    ['VINCULO_FACTURA_NO_EMITIDA', '3890', 'La factura 3890 no está emitida.'],
+    ['VINCULO_LINEA_NO_EXISTE', '3884-9', 'La línea 3884-9 no existe en la factura 3884.'],
   ])('%s con details «%s» da el mensaje enriquecido', (message, details, texto) => {
     expect(traducirError({ code: 'P0001', message, details })).toBe(texto)
   })
@@ -103,6 +124,9 @@ describe('traducirError: códigos de negocio (P0001)', () => {
     ['FACTURA_CON_EGRESOS', 'dos'],
     ['LINEA_INVALIDA', 'x'],
     ['REFERENCIA_OTRO_CLIENTE', 'XYZ-1'],
+    ['SUBCATEGORIA_OTRA_CATEGORIA', 'Hardware'],
+    ['VINCULO_FACTURA_NO_EXISTE', ''],
+    ['VINCULO_LINEA_NO_EXISTE', 'abc'],
   ] as const)('%s con details «%s» inservibles usa el texto general', (message, details) => {
     expect(traducirError({ code: 'P0001', message, details })).toBe(MENSAJES_NEGOCIO[message])
   })

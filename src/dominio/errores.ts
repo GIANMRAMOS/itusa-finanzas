@@ -1,6 +1,6 @@
 /*
  * Traducción de errores al español. Los códigos nuevos de negocio
- * (FACTURA_DUPLICADA, etc.) se agregan aquí con cada épica.
+ * (FACTURA_DUPLICADA, VINCULO_*, etc.) se agregan aquí con cada épica.
  */
 import { formatoMoneda } from './dinero'
 import { nombreMes } from './fechas'
@@ -44,6 +44,23 @@ export type CodigoNegocio =
   | 'FACTURA_DE_LOTE'
   | 'FACTURA_CON_EGRESOS'
   | 'MOTIVO_CORTO'
+  | 'PROVEEDOR_INVALIDO'
+  | 'MONTO_INVALIDO'
+  | 'MONTO_NEGATIVO_SIN_DEVOLUCION'
+  | 'SUBCATEGORIA_NO_EXISTE'
+  | 'SUBCATEGORIA_INACTIVA'
+  | 'SUBCATEGORIA_OTRA_CATEGORIA'
+  | 'VINCULO_INVALIDO'
+  | 'VINCULO_FACTURA_NO_EXISTE'
+  | 'VINCULO_FACTURA_NO_EMITIDA'
+  | 'VINCULO_LINEA_NO_EXISTE'
+  | 'VINCULO_SIN_CLIENTE'
+  | 'VINCULO_SIN_REFERENCIA'
+  | 'EGRESO_NO_EXISTE'
+  | 'EGRESO_HISTORICO'
+  | 'EGRESO_NO_PENDIENTE'
+  | 'EGRESO_RECHAZADO'
+  | 'EGRESO_NO_DIRECTO'
 
 const MENSAJE_GENERICO = 'No se pudo completar la acción. Intenta de nuevo.'
 const MENSAJE_CONEXION = 'No se pudo conectar con el servidor. Revisa tu conexión.'
@@ -94,6 +111,23 @@ export const MENSAJES_NEGOCIO: Record<CodigoNegocio, string> = {
   FACTURA_DE_LOTE: 'Factura de una carga: se corrige revirtiendo el lote.',
   FACTURA_CON_EGRESOS: 'No se puede anular: tiene egresos vinculados. Desvincúlalos primero.',
   MOTIVO_CORTO: 'El motivo debe tener al menos 5 caracteres.',
+  PROVEEDOR_INVALIDO: 'El proveedor debe tener al menos 2 caracteres.',
+  MONTO_INVALIDO: 'El monto debe ser distinto de $0.',
+  MONTO_NEGATIVO_SIN_DEVOLUCION: 'Un monto negativo solo es válido si marcas «Es una devolución».',
+  SUBCATEGORIA_NO_EXISTE: 'La subcategoría ya no existe. Recarga la lista.',
+  SUBCATEGORIA_INACTIVA: 'La subcategoría está inactiva.',
+  SUBCATEGORIA_OTRA_CATEGORIA: 'La subcategoría no pertenece a la categoría elegida.',
+  VINCULO_INVALIDO: 'Elige el tipo de vínculo.',
+  VINCULO_FACTURA_NO_EXISTE: 'La factura no existe.',
+  VINCULO_FACTURA_NO_EMITIDA: 'La factura no está emitida.',
+  VINCULO_LINEA_NO_EXISTE: 'Elige una línea de la factura.',
+  VINCULO_SIN_CLIENTE: 'Elige el cliente del vínculo.',
+  VINCULO_SIN_REFERENCIA: 'Elige el contrato o proyecto.',
+  EGRESO_NO_EXISTE: 'El egreso ya no existe. Recarga la lista.',
+  EGRESO_HISTORICO: 'Registro migrado de QuickBooks: solo lectura.',
+  EGRESO_NO_PENDIENTE: 'El egreso ya no está pendiente. Recarga la lista.',
+  EGRESO_RECHAZADO: 'Un egreso rechazado no se vincula.',
+  EGRESO_NO_DIRECTO: 'Gasto general o no operativo: no se vincula a facturas.',
 }
 
 const MENSAJES_CODIGO: Record<string, string> = {
@@ -159,6 +193,18 @@ function enriquecerMensaje(codigo: CodigoNegocio, detalles: string | undefined):
       return detalle && /^\d+$/.test(detalle)
         ? `No se puede anular: tiene ${detalle} egresos vinculados. Desvincúlalos primero.`
         : null
+    case 'SUBCATEGORIA_OTRA_CATEGORIA': {
+      const [subcategoria, categoria] = (detalle ?? '').split('|').map((t) => t.trim())
+      return subcategoria && categoria ? `La subcategoría ${subcategoria} no pertenece a ${categoria}.` : null
+    }
+    case 'VINCULO_FACTURA_NO_EXISTE':
+      return detalle ? `La factura ${detalle} no existe.` : null
+    case 'VINCULO_FACTURA_NO_EMITIDA':
+      return detalle ? `La factura ${detalle} no está emitida.` : null
+    case 'VINCULO_LINEA_NO_EXISTE': {
+      const factura = /^(\d+)-\d+$/.exec(detalle ?? '')?.[1]
+      return factura ? `La línea ${detalle} no existe en la factura ${factura}.` : null
+    }
     default:
       return null
   }

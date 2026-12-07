@@ -4,7 +4,6 @@ import './tipos'
 /*
  * Una ruta y una vista lazy por opción de menú. Los paneles laterales son rutas hijas
  * de la vista que los abre y llevan meta.panel. Patrón para los demás paneles:
- *   egresos/:id            → EgresoDetallePanel
  *   cierre/:ym             → CierreMesPanel
  *   facturacion/:num/editar → FacturaFormPanel (con meta.roles: ['analista'])
  */
@@ -59,6 +58,22 @@ export const rutas: RouteRecordRaw[] = [
         name: 'egresos',
         component: () => import('@/views/egresos/EgresosView.vue'),
         meta: { titulo: 'Egresos', seccion: 'Operación' },
+        children: [
+          {
+            path: 'nuevo',
+            name: 'egresos-nuevo',
+            component: () => import('@/views/egresos/EgresoFormPanel.vue'),
+            props: true,
+            meta: { titulo: 'Registrar egreso', seccion: 'Operación', roles: ['analista'], panel: true },
+          },
+          {
+            path: ':id',
+            name: 'egresos-detalle',
+            component: () => import('@/views/egresos/EgresoDetallePanel.vue'),
+            props: true,
+            meta: { titulo: 'Egreso', seccion: 'Operación', panel: true },
+          },
+        ],
       },
       {
         path: 'horas',
