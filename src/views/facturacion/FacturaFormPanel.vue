@@ -10,6 +10,7 @@ import { ESTADO_CONTRATO, ESTADO_PROYECTO } from '@/dominio/catalogos'
 import { formatoMoneda } from '@/dominio/dinero'
 import { traducirError } from '@/dominio/errores'
 import {
+  esFacturaDeHoras,
   formFacturaVacio,
   puedeEmitir,
   segmentoDeReferencia,
@@ -19,9 +20,11 @@ import {
   validarFactura,
   type FormFactura,
 } from '@/dominio/factura'
+import { facturaDesdeExcedente, facturaDesdeTickets, type FacturaPrellenada } from '@/dominio/ticket'
 import { listarLineas, type DatosFacturaRpc, type LineaFacturaRpc } from '@/servicios/facturas'
 import { useAvisosStore } from '@/stores/avisos'
 import { useFacturacionStore } from '@/stores/facturacion'
+import { useHorasStore } from '@/stores/horas'
 import { useClientesStore } from '@/stores/maestros/clientes'
 import { useContratosStore } from '@/stores/maestros/contratos'
 import { useParametrosStore } from '@/stores/maestros/parametros'
@@ -34,6 +37,7 @@ const props = defineProps<{ num?: string }>()
 const router = useRouter()
 const route = useRoute()
 const store = useFacturacionStore()
+const horas = useHorasStore()
 const clientes = useClientesStore()
 const contratos = useContratosStore()
 const proyectos = useProyectosStore()
@@ -46,6 +50,14 @@ const listo = ref(false)
 const confirmado = ref(false)
 const guardando = ref(false)
 const errorServidor = ref<string | null>(null)
+/** Nota del prellenado desde Horas (tickets o excedente); null si el formulario no viene de Horas. */
+const notaHoras = ref<string | null>(null)
+/** Origen del prellenado: define de dónde viene el cliente (y el contrato) que no se pueden cambiar. */
+const origenHoras = ref<'tickets' | 'excedente' | null>(null)
+/** El prellenado no encontró nada que facturar: se muestra la nota y no el formulario. */
+const sinNadaQueFacturar = ref(false)
+
+const TEXTO_BORRADOR_HORAS = 'Una factura de horas se emite directamente: el borrador no conserva el vínculo con los tickets.'
 
 const esEdicion = computed(() => props.num !== undefined)
 const filaEdicion = computed(() => (esEdicion.value ? store.filas.find((f) => f.num === Number(props.num)) : undefined))
@@ -79,6 +91,9 @@ const emitirHabilitado = computed(
   () => resultado.value !== null && puedeEmitir(hallazgos.value, confirmado.value) && !guardando.value,
 )
 const borradorHabilitado = computed(() => resultado.value?.borradorValido === true && !guardando.value)
+const bloqueaBorrador = computed(() => esFacturaDeHoras(form))
+const nombreCliente = computed(() => clientes.filas.find((c) => String(c.id) === form.clienteId)?.nombre ?? '')
+const ayudaClienteHoras = computed(() => (origenHoras.value === 'excedente' ? 'Viene del contrato' : 'Viene de los tickets'))
 const textoAyuda = computed(() => (resultado.value ? textoAyudaEmitir(errores.value, advertencias.value, confirmado.value) : null))
 
 const segmento = computed(() => textoSegmento(segmentoDeReferencia(form.referencia)))
@@ -121,9 +136,48 @@ function cambiarCliente(clienteId: string): void {
 
 const primero = (valor: unknown): string => (typeof valor === 'string' ? valor : '')
 
-/** Formulario nuevo: número sugerido, hoy del servidor y, si viene de un proyecto, su cliente y referencia. */
-function poblarNueva(): void {
+/** Aplica el prellenado de Horas: si no hay nada que facturar, deja solo la nota. */
+function aplicarPrellenado(prellenada: FacturaPrellenada, origen: 'tickets' | 'excedente'): void {
+  notaHoras.value = prellenada.nota
+  if (prellenada.form) {
+    Object.assign(form, prellenada.form)
+    origenHoras.value = origen
+  } else {
+    sinNadaQueFacturar.value = true
+  }
+}
+
+/** `?tickets=12,13`: una línea por ticket a demanda pendiente. */
+async function prellenarDesdeTickets(ids: string): Promise<void> {
+  const numeros = ids.split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0)
+  const filas = await horas.ticketsPorId(numeros)
+  aplicarPrellenado(facturaDesdeTickets(filas, parametros.hoy ?? '', String(store.numeroSugerido)), 'tickets')
+}
+
+/** `?excedente=7:2026-11`: una línea con las horas excedentes de la bolsa de ese mes. */
+async function prellenarDesdeExcedente(valor: string): Promise<void> {
+  const partes = /^(\d+):(\d{4}-\d{2})$/.exec(valor)
+  const bolsa = partes ? await horas.bolsa(Number(partes[1]), partes[2]!) : null
+  const numero = String(store.numeroSugerido)
+  const prellenada = bolsa
+    ? facturaDesdeExcedente(bolsa, parametros.hoy ?? '', numero)
+    : { form: null, nota: 'Ese mes no tiene horas excedentes por facturar.' }
+  aplicarPrellenado(prellenada, 'excedente')
+}
+
+/** Formulario nuevo: número sugerido, hoy del servidor y, si viene de Horas o de un proyecto, lo que trae. */
+async function poblarNueva(): Promise<void> {
   Object.assign(form, formFacturaVacio(parametros.hoy ?? '', String(store.numeroSugerido)))
+  const tickets = primero(route.query.tickets)
+  const excedente = primero(route.query.excedente)
+  if (tickets) {
+    await prellenarDesdeTickets(tickets)
+    return
+  }
+  if (excedente) {
+    await prellenarDesdeExcedente(excedente)
+    return
+  }
   const proyecto = proyectos.filas.find((p) => String(p.id) === primero(route.query.proyecto))
   if (proyecto) {
     form.clienteId = String(proyecto.cliente_id)
@@ -154,8 +208,9 @@ async function poblarEdicion(): Promise<void> {
   })
 }
 
+/** Al cerrar o terminar se regresa a Horas si de ahí vino la factura; si no, al listado. */
 function cerrar(): void {
-  void router.push({ name: 'facturacion' })
+  void router.push({ name: route.query.volver === 'horas' ? 'horas' : 'facturacion' })
 }
 
 function armarDatos(): DatosFacturaRpc {
@@ -170,6 +225,7 @@ function armarDatos(): DatosFacturaRpc {
     proyecto_id: proyecto?.id ?? null,
     desde: form.desde,
     hasta: form.hasta,
+    excedente: form.excedente ? { contrato_id: form.excedente.contratoId, mes: form.excedente.mes } : null,
   }
 }
 
@@ -179,6 +235,7 @@ function armarLineas(): LineaFacturaRpc[] {
     descripcion: l.descripcion,
     cantidad: l.cantidad,
     precio: l.precio,
+    ...(l.tickets && l.tickets.length > 0 ? { tickets: l.tickets } : {}),
   }))
 }
 
@@ -208,7 +265,7 @@ onMounted(async () => {
   await Promise.all([store.cargar(true), store.cargarApoyo()])
   try {
     if (esEdicion.value) await poblarEdicion()
-    else poblarNueva()
+    else await poblarNueva()
   } catch (e) {
     errorServidor.value = traducirError(e)
   }
@@ -223,6 +280,12 @@ onMounted(async () => {
       <span>Vuelve al listado y revisa su estado.</span>
     </div>
   </PanelLateral>
+  <PanelLateral v-else-if="sinNadaQueFacturar" kicker="Facturación" titulo="Nueva factura" @cerrar="cerrar">
+    <div class="app-empty">
+      <b>{{ notaHoras }}</b>
+      <span>Vuelve a Horas y revisa los pendientes.</span>
+    </div>
+  </PanelLateral>
   <PanelLateral
     v-else
     kicker="Facturación"
@@ -233,12 +296,25 @@ onMounted(async () => {
     <div v-if="esEdicion" class="itu-note" role="status">
       <div>Editando el borrador {{ num }}.</div>
     </div>
+    <div v-if="notaHoras" class="itu-note" role="status">
+      <div>{{ notaHoras }}</div>
+    </div>
     <section class="itu-card itu-card--bordered app-sec w12">
       <div class="app-sec-head"><div><h2 class="itu-section-title">Datos de la factura</h2></div></div>
       <div class="app-form">
         <Campo id="fac-num" v-model="form.num" etiqueta="N° de factura" requerido ayuda="Sugerido: el máximo + 1" />
         <Campo id="fac-fecha" v-model="form.fecha" etiqueta="Fecha" tipo="fecha" requerido ayuda="Debe caer en un mes abierto" />
         <Campo
+          v-if="origenHoras"
+          id="fac-cliente-lectura"
+          :model-value="nombreCliente"
+          etiqueta="Cliente"
+          tipo="lectura"
+          ancho2
+          :ayuda="ayudaClienteHoras"
+        />
+        <Campo
+          v-else
           id="fac-cliente"
           :model-value="form.clienteId"
           etiqueta="Cliente"
@@ -250,6 +326,16 @@ onMounted(async () => {
           @update:model-value="cambiarCliente"
         />
         <Campo
+          v-if="origenHoras === 'excedente'"
+          id="fac-ref-lectura"
+          :model-value="form.referencia"
+          etiqueta="Contrato o proyecto"
+          tipo="lectura"
+          ancho2
+          ayuda="Viene del contrato"
+        />
+        <Campo
+          v-else
           id="fac-ref"
           v-model="form.referencia"
           etiqueta="Contrato o proyecto"
@@ -285,6 +371,7 @@ onMounted(async () => {
             Guardar borrador
           </button>
         </div>
+        <p v-if="bloqueaBorrador" class="app-txt mut">{{ TEXTO_BORRADOR_HORAS }}</p>
         <p v-if="textoAyuda" class="app-txt mut">{{ textoAyuda }}</p>
       </section>
     </template>

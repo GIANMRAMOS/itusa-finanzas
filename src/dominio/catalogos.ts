@@ -101,3 +101,15 @@ export const TIPO_DE_GRUPO: Readonly<Record<string, string>> = {
   hardware_materiales: 'HW',
   tecnicos_subcontratistas: 'LA',
 }
+
+export const ORIGEN_TICKET: Readonly<Record<string, string>> = {
+  ninjaone: 'NinjaOne',
+  proyecto: 'Proyecto',
+}
+
+/** Estado de facturación de un ticket tal como se muestra en el registro de horas. */
+export const FACTURADO_TICKET: Readonly<Record<string, string>> = {
+  facturado: 'sí',
+  sin_facturar: 'no',
+  bolsa: 'bolsa',
+}

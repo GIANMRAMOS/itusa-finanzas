@@ -22,6 +22,7 @@ import {
   type FilaLinea,
   type LineaFacturaRpc,
 } from '@/servicios/facturas'
+import { useHorasStore } from './horas'
 import { useClientesStore } from './maestros/clientes'
 import { useContratosStore } from './maestros/contratos'
 import { useParametrosStore } from './maestros/parametros'
@@ -124,7 +125,19 @@ export const useFacturacionStore = defineStore('facturacion', () => {
     return idGuardado
   }
 
-  /** Emite y recarga la lista, los proyectos y los clientes (cambia lo facturado). */
+  /**
+   * Recarga la lista, los proyectos y los clientes (cambia lo facturado) y, si Horas ya estaba
+   * cargada, también Horas: los tickets pasan a facturados o vuelven a pendientes.
+   */
+  async function recargarTrasCambio(): Promise<void> {
+    const pendientesDeRecargar: Promise<void>[] = [cargar(true), proyectos.cargar(true), clientes.cargar(true)]
+    // Se pide al usarlo y no al crear el store: Horas y facturación se usan entre sí.
+    const horas = useHorasStore()
+    if (horas.estado === 'lista') pendientesDeRecargar.push(horas.cargar(true))
+    await Promise.all(pendientesDeRecargar)
+  }
+
+  /** Emite y recarga la lista, los proyectos, los clientes y Horas (cambia lo facturado). */
   async function emitir(
     id: number | null,
     datos: DatosFacturaRpc,
@@ -132,7 +145,7 @@ export const useFacturacionStore = defineStore('facturacion', () => {
     advertencias: readonly string[],
   ): Promise<number> {
     const idEmitido = await emitirFactura(id, datos, lineas, advertencias)
-    await Promise.all([cargar(true), proyectos.cargar(true), clientes.cargar(true)])
+    await recargarTrasCambio()
     return idEmitido
   }
 
@@ -141,10 +154,10 @@ export const useFacturacionStore = defineStore('facturacion', () => {
     await cargar(true)
   }
 
-  /** Anula y recarga la lista, los proyectos y los clientes (cambia lo facturado). */
+  /** Anula y recarga la lista, los proyectos, los clientes y Horas (cambia lo facturado). */
   async function anular(id: number, motivo: string): Promise<void> {
     await anularFactura(id, motivo)
-    await Promise.all([cargar(true), proyectos.cargar(true), clientes.cargar(true)])
+    await recargarTrasCambio()
   }
 
   /** Líneas de la factura y los egresos no rechazados vinculados a ellas. */

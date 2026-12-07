@@ -119,6 +119,7 @@ select.app-cin { min-width: 160px; }
 .app-prog .itu-progress { display: flex; height: 10px; }
 .app-prog .itu-progress > span { border-radius: 0; }
 .app-prog .itu-progress > span.over { background: var(--color-status-pendiente-text); }
+.app-prog .itu-progress > span.over.excedente { background: var(--color-text-error); }
 .app-prog .ptxt { font-size: 12px; line-height: 18px; color: var(--color-text-secondary); }
 .app-sbar { display: flex; height: 16px; border-radius: var(--radius-xs); overflow: hidden; background: var(--color-bg-neutral); }
 .itu-chart__legend { flex-wrap: wrap; }

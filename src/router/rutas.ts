@@ -80,6 +80,15 @@ export const rutas: RouteRecordRaw[] = [
         name: 'horas',
         component: () => import('@/views/horas/HorasView.vue'),
         meta: { titulo: 'Horas y tickets', seccion: 'Operación' },
+        children: [
+          {
+            path: 'nuevo',
+            name: 'horas-nuevo',
+            component: () => import('@/views/horas/TicketFormPanel.vue'),
+            props: true,
+            meta: { titulo: 'Registrar horas', seccion: 'Operación', roles: ['analista'], panel: true },
+          },
+        ],
       },
       {
         path: 'carga',

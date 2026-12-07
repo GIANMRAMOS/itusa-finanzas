@@ -16,6 +16,11 @@ export function formatoMoneda(n: number | null | undefined): string {
   return `${valor < 0 ? '-$' : '$'}${texto}`
 }
 
+/** Horas con dos decimales: 5.25 · 12.00 */
+export function formatoHoras(n: number | null | undefined): string {
+  return redondear2(n ?? 0).toFixed(2)
+}
+
 /** $1,235 (sin decimales) */
 export function formatoMonedaEntera(n: number | null | undefined): string {
   const valor = Math.round(n ?? 0)

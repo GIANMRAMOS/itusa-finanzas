@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DOMWrapper, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { reiniciarSupabaseFalso, responderRpc, responderTabla, supabaseFalso } from '@/__tests__/apoyo/supabaseFalso'
-import { abrirFacturacion, datosDeFacturacion, desmontar, FACTURAS, textosDeAcciones } from '@/__tests__/apoyo/montarFacturacion'
+import { abrirFacturacion, datosDeFacturacion, desmontar, FACTURAS, LINEAS, textosDeAcciones } from '@/__tests__/apoyo/montarFacturacion'
 
 vi.mock('@/servicios/supabase', async () => ({
   supabase: (await import('@/__tests__/apoyo/supabaseFalso')).supabaseFalso,
@@ -43,6 +43,18 @@ describe('Detalle de una factura emitida del sistema', () => {
     expect(panel()).toContain('Soporte mensual')
     expect(panel()).toContain('Cisco Systems')
     expect(panel()).toContain('3889-1')
+  })
+
+  it('una factura con tickets vinculados muestra la mano de obra distinta de $0 y el margen la descuenta (EP-03)', async () => {
+    const conTickets = { ...FACTURAS[4]!, costo_directo: 0, mano_obra: 182.18, costo_vinculado: 182.18, margen: 1817.82, margen_pct: 0.9089 }
+    responderTabla('v_facturas_listado', [conTickets])
+    responderTabla('v_factura_lineas', [{ ...LINEAS[0]!, mano_obra: 182.18, costo_directo: 0, margen: 1317.82, tickets: 1 }])
+    responderTabla('v_egresos', [])
+    await abrirFacturacion('/facturacion/3889', ['analista'])
+    const kpis = Array.from(document.querySelectorAll('.itu-kpi')).map((k) => k.textContent)
+    expect(kpis[2]).toContain('$182.18')
+    expect(kpis[3]).toContain('$1,817.82')
+    expect(panel()).toContain('$1,317.82')
   })
 
   it('marca con la clase neg el margen negativo de una línea (CP-01.4.3)', async () => {

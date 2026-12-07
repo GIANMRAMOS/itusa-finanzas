@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { reiniciarSupabaseFalso, responderRpc, responderTabla, supabaseFalso } from '@/__tests__/apoyo/supabaseFalso'
 import type { FilaFactura } from '@/servicios/facturas'
 import { useFacturacionStore } from '../facturacion'
+import { useHorasStore } from '../horas'
 
 vi.mock('@/servicios/supabase', async () => ({
   supabase: (await import('@/__tests__/apoyo/supabaseFalso')).supabaseFalso,
@@ -43,6 +44,9 @@ beforeEach(() => {
   responderTabla('v_facturas_listado', listado)
   responderTabla('v_proyectos', [])
   responderTabla('v_clientes_listado', [])
+  responderTabla('v_tickets_listado', [])
+  responderTabla('v_horas_a_demanda', [])
+  responderTabla('v_bolsas_mes', [])
 })
 
 describe('cargar', () => {
@@ -122,6 +126,29 @@ describe('acciones', () => {
     expect(await store.emitir(null, datos, lineas, [])).toBe(55)
     expect(supabaseFalso.rpc).toHaveBeenCalledWith('emitir_factura', expect.objectContaining({ p_id: null }))
     expect(tablasConsultadas()).toEqual(expect.arrayContaining(['v_facturas_listado', 'v_proyectos', 'v_clientes_listado']))
+  })
+
+  it('emitir y anular recargan Horas si ya estaba cargada', async () => {
+    responderRpc('emitir_factura', 55)
+    responderRpc('anular_factura', null)
+    const store = useFacturacionStore()
+    await useHorasStore().cargar()
+    supabaseFalso.from.mockClear()
+    await store.emitir(null, datos, lineas, [])
+    expect(tablasConsultadas()).toEqual(expect.arrayContaining(['v_tickets_listado', 'v_horas_a_demanda', 'v_bolsas_mes']))
+    supabaseFalso.from.mockClear()
+    await store.anular(1, 'Error de cliente')
+    expect(tablasConsultadas()).toEqual(expect.arrayContaining(['v_tickets_listado', 'v_horas_a_demanda', 'v_bolsas_mes']))
+  })
+
+  it('emitir y anular no cargan Horas si nadie la había abierto', async () => {
+    responderRpc('emitir_factura', 55)
+    responderRpc('anular_factura', null)
+    const store = useFacturacionStore()
+    await store.emitir(null, datos, lineas, [])
+    await store.anular(1, 'Error de cliente')
+    expect(tablasConsultadas()).not.toContain('v_tickets_listado')
+    expect(useHorasStore().estado).toBe('inicial')
   })
 
   it('guardarBorrador y eliminarBorrador recargan la lista', async () => {

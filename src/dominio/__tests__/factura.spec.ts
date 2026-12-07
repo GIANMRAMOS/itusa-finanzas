@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   CHIPS_FACTURA,
   aplicarServicio,
+  esFacturaDeHoras,
   filtrarFacturas,
   formFacturaVacio,
   lineaVacia,
@@ -457,5 +458,64 @@ describe('validarMotivo', () => {
     expect(validarMotivo('')).toEqual({ valido: false, error: null })
     expect(validarMotivo('  abcd  ')).toEqual({ valido: false, error: 'Mínimo 5 caracteres' })
     expect(validarMotivo('Error de cliente')).toEqual({ valido: true, error: null })
+  })
+})
+
+describe('facturas de horas (EP-03)', () => {
+  const excedenteNov = { contratoId: 1, contratoCodigo: 'CTR-007', mes: '2026-11', horas: 3.5 }
+  const formExcedente = (): FormFactura => ({
+    ...formValido(),
+    desde: '2026-11-01',
+    hasta: '2026-11-30',
+    lineas: [{ servicio: 'MI:MS:LA', descripcion: 'Horas excedentes', cantidad: '3.5', precio: '70' }],
+    excedente: excedenteNov,
+  })
+  const formTickets = (): FormFactura => ({
+    ...formValido(),
+    referencia: '',
+    lineas: [{ servicio: 'BI:PC:LA', descripcion: 'Ticket NJ-48201', cantidad: '2', precio: '65', tickets: [12] }],
+  })
+
+  it('esFacturaDeHoras: solo con tickets en alguna línea o con excedente', () => {
+    expect(esFacturaDeHoras(formValido())).toBe(false)
+    expect(esFacturaDeHoras({ ...formValido(), excedente: null })).toBe(false)
+    expect(esFacturaDeHoras({ ...formValido(), lineas: [{ ...lineaVacia(), tickets: [] }] })).toBe(false)
+    expect(esFacturaDeHoras(formTickets())).toBe(true)
+    expect(esFacturaDeHoras(formExcedente())).toBe(true)
+  })
+
+  it('el borrador no es válido si la factura es de horas, aunque lo demás esté bien', () => {
+    expect(validarFactura(formValido(), contexto).borradorValido).toBe(true)
+    expect(validarFactura(formTickets(), contexto).borradorValido).toBe(false)
+    expect(validarFactura(formExcedente(), contexto).borradorValido).toBe(false)
+  })
+
+  it('un excedente de un mes ya pasado, con la cantidad correcta, queda listo para emitir', () => {
+    const r = validarFactura(formExcedente(), contexto)
+    expect(r.errores).toBe(0)
+    expect(r.advertencias).toBe(0)
+    expect(r.hallazgos[0]).toEqual({ tipo: 'ok', texto: 'Lista para emitir.' })
+  })
+
+  it('advierte si el excedente es del mes en curso', () => {
+    const f = { ...formExcedente(), excedente: { ...excedenteNov, mes: '2026-12' } }
+    expect(textos(f)).toContain('Dic 2026 sigue en curso: el excedente puede crecer después de facturarlo.')
+  })
+
+  it('advierte si la línea factura una cantidad distinta de las horas excedentes', () => {
+    const f = formExcedente()
+    f.lineas = [{ ...f.lineas[0]!, cantidad: '2' }]
+    expect(textos(f)).toContain('La línea 1 factura 2.00 h y el excedente es de 3.50 h.')
+  })
+
+  it('error si la referencia no es el contrato del excedente', () => {
+    const f = { ...formExcedente(), referencia: '' }
+    const r = validarFactura(f, contexto)
+    expect(r.hallazgos.map((h) => h.texto)).toContain('La factura del excedente debe ir al contrato CTR-007.')
+    expect(r.errores).toBeGreaterThan(0)
+  })
+
+  it('una factura de tickets sin advertencias de excedente queda lista', () => {
+    expect(validarFactura(formTickets(), contexto).hallazgos[0]).toEqual({ tipo: 'ok', texto: 'Lista para emitir.' })
   })
 })

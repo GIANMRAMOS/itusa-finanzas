@@ -4,7 +4,7 @@
  * factura. La base de datos es la autoridad: aquí solo se adelanta el aviso al usuario.
  */
 import { ESTADO_FACTURA, ORIGEN_FACTURA, SEGMENTO_FACTURA } from './catalogos'
-import { formatoMoneda, parsearNumero, redondear2 } from './dinero'
+import { formatoHoras, formatoMoneda, parsearNumero, redondear2 } from './dinero'
 import { diasEntre, mesDeFecha, nombreMes } from './fechas'
 import { mesCerrado, textoMesesAbiertos, type PeriodoMes } from './periodos'
 import { normalizar } from './texto'
@@ -15,6 +15,18 @@ export interface FormLinea {
   descripcion: string
   cantidad: string
   precio: string
+  /** Ids de los tickets de horas que factura la línea (facturas prellenadas desde Horas). */
+  tickets?: number[]
+}
+
+/** Excedente de una bolsa de horas que factura la factura (prellenada desde Horas). */
+export interface ExcedenteFactura {
+  contratoId: number
+  contratoCodigo: string
+  /** Mes del excedente: YYYY-MM. */
+  mes: string
+  /** Horas excedentes del mes al prellenar, para avisar si la línea factura otra cantidad. */
+  horas: number
 }
 
 export interface FormFactura {
@@ -26,6 +38,8 @@ export interface FormFactura {
   desde: string
   hasta: string
   lineas: FormLinea[]
+  /** Solo en facturas de horas excedentes. */
+  excedente?: ExcedenteFactura | null
 }
 
 /** Lo mínimo de una factura para sugerir número y detectar duplicados. */
@@ -122,6 +136,11 @@ export function segmentoDeReferencia(referencia: string): 'recurrente' | 'proyec
   if (referencia.startsWith('CTR')) return 'recurrente'
   if (referencia.startsWith('PRY')) return 'proyecto'
   return 'a_demanda'
+}
+
+/** La factura cobra horas de Horas: alguna línea con tickets o un excedente de bolsa. */
+export function esFacturaDeHoras(form: Pick<FormFactura, 'lineas' | 'excedente'>): boolean {
+  return !!form.excedente || form.lineas.some((l) => (l.tickets?.length ?? 0) > 0)
 }
 
 /** Texto del formulario: 'Recurrente (anual)'. */
@@ -286,6 +305,21 @@ export function validarFactura(form: FormFactura, contexto: ContextoFactura): Re
   const total = totalFactura(form.lineas)
   if (form.lineas.length > 0 && total <= 0) agregar('err', 'El total debe ser mayor que $0.')
 
+  const excedente = form.excedente
+  if (excedente) {
+    if (referencia !== excedente.contratoCodigo) {
+      agregar('err', `La factura del excedente debe ir al contrato ${excedente.contratoCodigo}.`)
+    }
+    if (excedente.mes === mesDeFecha(contexto.hoy)) {
+      const mes = nombreMes(excedente.mes) ?? excedente.mes
+      agregar('warn', `${mes} sigue en curso: el excedente puede crecer después de facturarlo.`)
+    }
+    const cantidad = parsearNumero(form.lineas[0]?.cantidad)
+    if (cantidad > 0 && Math.abs(cantidad - excedente.horas) >= 0.005) {
+      agregar('warn', `La línea 1 factura ${formatoHoras(cantidad)} h y el excedente es de ${formatoHoras(excedente.horas)} h.`)
+    }
+  }
+
   const proyectoPresupuestado = referencia.startsWith('PRY')
     ? contexto.proyectos.find((p) => p.codigo === referencia)
     : undefined
@@ -317,7 +351,8 @@ export function validarFactura(form: FormFactura, contexto: ContextoFactura): Re
     total,
     datosBaseValidos,
     lineasValidas,
-    borradorValido: datosBaseValidos && lineasValidas,
+    // Un borrador no conserva los tickets ni el excedente: una factura de horas se emite directamente.
+    borradorValido: datosBaseValidos && lineasValidas && !esFacturaDeHoras(form),
   }
 }
 

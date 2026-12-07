@@ -82,6 +82,8 @@ export interface DatosFacturaRpc {
   proyecto_id: number | null
   desde: string | null
   hasta: string | null
+  /** Solo en facturas de horas excedentes de una bolsa (mes YYYY-MM). */
+  excedente?: { contrato_id: number; mes: string } | null
 }
 
 /** Línea tal cual la escribió el usuario; la BD convierte y valida los números. */
@@ -90,12 +92,22 @@ export interface LineaFacturaRpc {
   descripcion: string
   cantidad: string | null
   precio: string | null
+  /** Ids de los tickets que factura la línea; solo en facturas de horas. */
+  tickets?: number[]
 }
 
 export const textoONulo = (valor: string | null): string | null => (valor === null || valor.trim() === '' ? null : valor)
 
 function prepararDatos(datos: DatosFacturaRpc): DatosFacturaRpc {
-  return { ...datos, num: datos.num.trim(), desde: textoONulo(datos.desde), hasta: textoONulo(datos.hasta) }
+  const { excedente, ...base } = datos
+  return {
+    ...base,
+    num: datos.num.trim(),
+    desde: textoONulo(datos.desde),
+    hasta: textoONulo(datos.hasta),
+    // La clave solo viaja si hay excedente: así el payload de las facturas sin horas no cambia.
+    ...(excedente ? { excedente: { contrato_id: excedente.contrato_id, mes: excedente.mes } } : {}),
+  }
 }
 
 /** El formulario acepta coma decimal (parsearNumero); la BD solo entiende el punto. */
@@ -107,6 +119,8 @@ function prepararLineas(lineas: readonly LineaFacturaRpc[]): LineaFacturaRpc[] {
     descripcion: l.descripcion,
     cantidad: numeroParaBd(l.cantidad),
     precio: numeroParaBd(l.precio),
+    // La clave solo viaja si hay tickets: así los payloads de las facturas sin horas no cambian.
+    ...(l.tickets && l.tickets.length > 0 ? { tickets: [...l.tickets] } : {}),
   }))
 }
 

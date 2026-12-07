@@ -49,4 +49,27 @@ describe('LineasFactura', () => {
     await w.find('select[aria-label="Servicio de la línea 2"]').setValue('BI:PC:LA')
     expect(lineas.value[1]).toMatchObject({ servicio: 'BI:PC:LA', precio: '95', descripcion: 'Mi texto' })
   })
+  describe('líneas de horas', () => {
+    const conTickets: FormLinea[] = [
+      { servicio: 'BI:PC:LA', descripcion: 'Ticket NJ-48201 — Impresora', cantidad: '1', precio: '65', tickets: [11] },
+      { servicio: 'BI:PC:LA', descripcion: 'Ticket NJ-48202', cantidad: '1.25', precio: '65', tickets: [12] },
+    ]
+
+    it('editar la descripción, la cantidad, el precio o el servicio conserva los tickets de la línea', async () => {
+      const { w, lineas } = montar(conTickets.map((l) => ({ ...l })))
+      await w.find('input[aria-label="Descripción de la línea 1"]').setValue('Otra descripción')
+      await w.find('input[aria-label="Cantidad de la línea 1"]').setValue('2')
+      await w.find('input[aria-label="Precio de la línea 1"]').setValue('70')
+      await w.find('select[aria-label="Servicio de la línea 1"]').setValue('MI:MS:LA')
+      expect(lineas.value[0]!.tickets).toEqual([11])
+      expect(lineas.value[1]!.tickets).toEqual([12])
+    })
+
+    it('quitar una línea descarta sus tickets y deja los de las demás', async () => {
+      const { w, lineas } = montar(conTickets.map((l) => ({ ...l })))
+      await w.findAll('button').find((b) => b.text() === 'Quitar')!.trigger('click')
+      expect(lineas.value).toHaveLength(1)
+      expect(lineas.value[0]!.tickets).toEqual([12])
+    })
+  })
 })

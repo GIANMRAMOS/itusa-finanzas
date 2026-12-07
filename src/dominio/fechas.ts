@@ -22,3 +22,11 @@ export function nombreMes(ym: string): string | null {
 export function mesDeFecha(fecha: string): string {
   return fecha.slice(0, 7)
 }
+
+/** '2026-11' → '2026-11-30'; cuenta los años bisiestos. Devuelve null si el texto no es un mes válido. */
+export function ultimoDiaMes(ym: string): string | null {
+  if (nombreMes(ym) === null) return null
+  const [anio, mes] = ym.split('-').map(Number) as [number, number]
+  const dia = new Date(Date.UTC(anio, mes, 0)).getUTCDate()
+  return `${ym}-${String(dia).padStart(2, '0')}`
+}

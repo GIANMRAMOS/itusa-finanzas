@@ -16,6 +16,14 @@ Como **analista de finanzas**, quiero **registrar las horas de un ticket con su 
 - Se puede ajustar a mano las horas a cobrar.
 - **Decisión D3:** los tickets de NinjaOne también se pueden cargar por archivo (ver HU-04.5).
 
+> **Nota de ajuste (EP-03, 2026-12-07):**
+> - **Origen:** el sistema lo deduce de la referencia (proyecto: "Proyecto"; si no, "NinjaOne") y no se elige. La base solo admite esos dos valores; "Otro" del prototipo no existe.
+> - **Contrato vencido o que aún no inicia:** se compara con la **fecha del ticket**, no con "hoy".
+> - **Vínculo a una línea de factura:** solo a líneas de facturas **emitidas** del mismo cliente; la factura puede ser de un mes cerrado.
+> - **Bolsa de horas:** el consumo suma las **horas invertidas** (decisión de Gianmarco, GATE 1).
+> - **D15:** el excedente de un mes cerrado se puede facturar en un mes abierto, y esa factura se puede anular después.
+> - **Facturas de horas:** se emiten directamente; "Guardar borrador" no aplica porque el borrador no conserva los tickets ni el excedente.
+
 **Criterios de aceptación:**
 ```gherkin
 Escenario 1: Registro válido

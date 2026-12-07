@@ -61,6 +61,31 @@ export type CodigoNegocio =
   | 'EGRESO_NO_PENDIENTE'
   | 'EGRESO_RECHAZADO'
   | 'EGRESO_NO_DIRECTO'
+  | 'TICKET_CODIGO_INVALIDO'
+  | 'TICKET_DUPLICADO'
+  | 'TECNICO_NO_EXISTE'
+  | 'TECNICO_INACTIVO'
+  | 'TECNICO_SIN_COSTO_HORA'
+  | 'PROYECTO_NO_EN_CURSO'
+  | 'SERVICIO_NO_EXISTE'
+  | 'HORAS_INVALIDAS'
+  | 'HORAS_MAXIMO'
+  | 'AJUSTE_INVALIDO'
+  | 'LINEA_FACTURA_INVALIDA'
+  | 'LINEA_FACTURA_NO_EXISTE'
+  | 'LINEA_FACTURA_NO_EMITIDA'
+  | 'LINEA_OTRO_CLIENTE'
+  | 'TICKET_NO_EXISTE'
+  | 'TICKET_REPETIDO'
+  | 'TICKET_OTRO_CLIENTE'
+  | 'TICKET_YA_FACTURADO'
+  | 'TICKET_EN_BOLSA'
+  | 'TICKET_OTRA_REFERENCIA'
+  | 'EXCEDENTE_INVALIDO'
+  | 'EXCEDENTE_SIN_BOLSA'
+  | 'EXCEDENTE_OTRO_CONTRATO'
+  | 'EXCEDENTE_SIN_HORAS'
+  | 'EXCEDENTE_YA_FACTURADO'
 
 const MENSAJE_GENERICO = 'No se pudo completar la acción. Intenta de nuevo.'
 const MENSAJE_CONEXION = 'No se pudo conectar con el servidor. Revisa tu conexión.'
@@ -128,6 +153,31 @@ export const MENSAJES_NEGOCIO: Record<CodigoNegocio, string> = {
   EGRESO_NO_PENDIENTE: 'El egreso ya no está pendiente. Recarga la lista.',
   EGRESO_RECHAZADO: 'Un egreso rechazado no se vincula.',
   EGRESO_NO_DIRECTO: 'Gasto general o no operativo: no se vincula a facturas.',
+  TICKET_CODIGO_INVALIDO: 'Indica el número de ticket.',
+  TICKET_DUPLICADO: 'El ticket ya está registrado.',
+  TECNICO_NO_EXISTE: 'El técnico ya no existe. Recarga la lista.',
+  TECNICO_INACTIVO: 'El técnico está inactivo.',
+  TECNICO_SIN_COSTO_HORA: 'Falta el costo hora del técnico: completa sus horas productivas en Personal.',
+  PROYECTO_NO_EN_CURSO: 'El proyecto no está en curso.',
+  SERVICIO_NO_EXISTE: 'El código de servicio no existe.',
+  HORAS_INVALIDAS: 'Las horas deben ser mayores que 0.',
+  HORAS_MAXIMO: 'Máximo 12 h por ticket.',
+  AJUSTE_INVALIDO: 'El ajuste de horas a cobrar debe ser un número mayor o igual a 0.',
+  LINEA_FACTURA_INVALIDA: 'Escribe la línea como número de factura y línea (ej. 3883-1).',
+  LINEA_FACTURA_NO_EXISTE: 'La línea de factura no existe.',
+  LINEA_FACTURA_NO_EMITIDA: 'La factura de esa línea no está emitida.',
+  LINEA_OTRO_CLIENTE: 'La línea es de otro cliente.',
+  TICKET_NO_EXISTE: 'Un ticket de la factura ya no existe. Recarga Horas.',
+  TICKET_REPETIDO: 'Un ticket aparece en más de una línea.',
+  TICKET_OTRO_CLIENTE: 'Un ticket es de otro cliente.',
+  TICKET_YA_FACTURADO: 'Un ticket ya está facturado. Recarga Horas.',
+  TICKET_EN_BOLSA: 'Un ticket es de una bolsa de horas: se cobra como excedente.',
+  TICKET_OTRA_REFERENCIA: 'Un ticket tiene otra referencia que la factura.',
+  EXCEDENTE_INVALIDO: 'El excedente a facturar no es válido.',
+  EXCEDENTE_SIN_BOLSA: 'El contrato no tiene bolsa de horas.',
+  EXCEDENTE_OTRO_CONTRATO: 'La factura del excedente debe ir a su contrato.',
+  EXCEDENTE_SIN_HORAS: 'Ese mes no tiene horas excedentes.',
+  EXCEDENTE_YA_FACTURADO: 'El excedente ya está facturado.',
 }
 
 const MENSAJES_CODIGO: Record<string, string> = {
@@ -158,6 +208,13 @@ function esFalloDeRed(e: unknown): boolean {
 function limpiarDetalle(detalle: string | undefined): string | null {
   const texto = detalle?.trim()
   return texto ? texto : null
+}
+
+/** 'CTR-007|2026-11' → { contrato: 'CTR-007', mes: 'Nov 2026' }; null si el detalle no tiene ese formato. */
+function excedenteDeDetalle(detalle: string | null): { contrato: string; mes: string } | null {
+  const [contrato, ym] = (detalle ?? '').split('|').map((t) => t.trim())
+  const mes = ym ? nombreMes(ym) : null
+  return contrato && mes ? { contrato, mes } : null
 }
 
 /** Mensaje más específico a partir del `details` de la BD; null si el código no lo usa o el detalle no sirve. */
@@ -204,6 +261,40 @@ function enriquecerMensaje(codigo: CodigoNegocio, detalles: string | undefined):
     case 'VINCULO_LINEA_NO_EXISTE': {
       const factura = /^(\d+)-\d+$/.exec(detalle ?? '')?.[1]
       return factura ? `La línea ${detalle} no existe en la factura ${factura}.` : null
+    }
+    case 'TICKET_DUPLICADO':
+      return detalle ? `El ticket ${detalle} ya está registrado.` : null
+    case 'TECNICO_SIN_COSTO_HORA':
+      return detalle ? `Falta el costo hora de ${detalle}: completa sus horas productivas en Personal.` : null
+    case 'PROYECTO_NO_EN_CURSO':
+      return detalle ? `El proyecto ${detalle} no está en curso.` : null
+    case 'SERVICIO_NO_EXISTE':
+      return detalle ? `El código de servicio ${detalle} no existe.` : null
+    case 'LINEA_FACTURA_NO_EXISTE':
+      return detalle ? `La línea de factura ${detalle} no existe.` : null
+    case 'LINEA_FACTURA_NO_EMITIDA':
+      return detalle ? `La factura de la línea ${detalle} no está emitida.` : null
+    case 'LINEA_OTRO_CLIENTE':
+      return detalle ? `La línea ${detalle} es de otro cliente.` : null
+    case 'TICKET_REPETIDO':
+      return detalle ? `El ticket ${detalle} aparece en más de una línea.` : null
+    case 'TICKET_OTRO_CLIENTE':
+      return detalle ? `El ticket ${detalle} es de otro cliente.` : null
+    case 'TICKET_YA_FACTURADO':
+      return detalle ? `El ticket ${detalle} ya está facturado.` : null
+    case 'TICKET_EN_BOLSA':
+      return detalle ? `El ticket ${detalle} es de una bolsa de horas: se cobra como excedente.` : null
+    case 'TICKET_OTRA_REFERENCIA':
+      return detalle ? `El ticket ${detalle} tiene otra referencia que la factura.` : null
+    case 'EXCEDENTE_OTRO_CONTRATO':
+      return detalle ? `La factura del excedente debe ir al contrato ${detalle}.` : null
+    case 'EXCEDENTE_SIN_HORAS': {
+      const partes = excedenteDeDetalle(detalle)
+      return partes ? `${partes.contrato} no tiene horas excedentes en ${partes.mes}.` : null
+    }
+    case 'EXCEDENTE_YA_FACTURADO': {
+      const partes = excedenteDeDetalle(detalle)
+      return partes ? `El excedente de ${partes.contrato} de ${partes.mes} ya está facturado.` : null
     }
     default:
       return null

@@ -142,6 +142,35 @@ describe('RPC de escritura', () => {
     })
   })
 
+  it('sin tickets ni excedente el payload es idéntico al de EP-01, sin claves nuevas', async () => {
+    responderRpc('emitir_factura', 5)
+    await emitirFactura(null, { ...datos, excedente: null }, [{ ...lineas[0]!, tickets: [] }], [])
+    const enviado = supabaseFalso.rpc.mock.calls[0]?.[1] as { p_datos: object; p_lineas: object[] }
+    expect(Object.keys(enviado.p_datos)).not.toContain('excedente')
+    expect(Object.keys(enviado.p_lineas[0]!)).not.toContain('tickets')
+    expect(enviado.p_lineas[0]).toStrictEqual(lineasEsperadas[0])
+  })
+
+  it('con tickets agrega la clave tickets solo en las líneas que los traen', async () => {
+    responderRpc('emitir_factura', 5)
+    await emitirFactura(null, datos, [{ ...lineas[0]!, tickets: [12, 13] }, lineas[1]!], [])
+    const enviado = supabaseFalso.rpc.mock.calls[0]?.[1] as { p_lineas: object[] }
+    expect(enviado.p_lineas).toStrictEqual([{ ...lineasEsperadas[0]!, tickets: [12, 13] }, lineasEsperadas[1]])
+  })
+
+  it('con excedente agrega p_datos.excedente con contrato y mes', async () => {
+    responderRpc('emitir_factura', 5)
+    await emitirFactura(null, { ...datos, excedente: { contrato_id: 1, mes: '2026-11' } }, lineas, [])
+    const enviado = supabaseFalso.rpc.mock.calls[0]?.[1] as { p_datos: unknown }
+    expect(enviado.p_datos).toStrictEqual({
+      ...datos,
+      num: '3891',
+      desde: null,
+      hasta: null,
+      excedente: { contrato_id: 1, mes: '2026-11' },
+    })
+  })
+
   it('eliminarBorrador y anularFactura envían sus parámetros', async () => {
     responderRpc('eliminar_borrador', null)
     responderRpc('anular_factura', null)
@@ -160,5 +189,26 @@ describe('RPC de escritura', () => {
     responderRpc(rpc, null, { code: 'P0001', message: 'FACTURA_DUPLICADA', details: '3891' })
     const e = await llamar().catch((x: unknown) => x)
     expect(traducirError(e)).toBe('La factura 3891 ya existe.')
+  })
+})
+
+describe('emitirFactura de horas: tickets y excedente a la vez', () => {
+  it('envía tickets por línea y excedente en el mismo payload, sin tocar el resto', async () => {
+    responderRpc('emitir_factura', 7)
+    await emitirFactura(
+      null,
+      { ...datos, excedente: { contrato_id: 1, mes: '2026-11' } },
+      [{ ...lineas[0]!, tickets: [5] }, lineas[1]!],
+      ['revisada'],
+    )
+    const enviado = supabaseFalso.rpc.mock.calls[0]?.[1] as {
+      p_datos: Record<string, unknown>
+      p_lineas: Record<string, unknown>[]
+      p_advertencias: string[]
+    }
+    expect(enviado.p_datos.excedente).toStrictEqual({ contrato_id: 1, mes: '2026-11' })
+    expect(enviado.p_lineas[0]!.tickets).toStrictEqual([5])
+    expect('tickets' in enviado.p_lineas[1]!).toBe(false)
+    expect(enviado.p_advertencias).toEqual(['revisada'])
   })
 })

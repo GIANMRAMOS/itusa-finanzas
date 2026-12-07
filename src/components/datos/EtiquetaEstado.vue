@@ -3,8 +3,8 @@ import { computed } from 'vue'
 
 const props = defineProps<{ texto: string; tono?: 'ink' | 'mut' }>()
 
-const VERDES = ['Activo', 'Vigente', 'Emitida', 'Aprobado']
-const AMARILLOS = ['Por vencer', 'Sin fecha fin', 'sin tipo', 'falta', 'Suspendido', 'Golondrino', 'Nuevo', 'Borrador', 'Pendiente', 'sin vínculo']
+const VERDES = ['Activo', 'Vigente', 'Emitida', 'Aprobado', 'sí', 'facturado']
+const AMARILLOS = ['Por vencer', 'Sin fecha fin', 'sin tipo', 'falta', 'Suspendido', 'Golondrino', 'Nuevo', 'Borrador', 'Pendiente', 'sin vínculo', 'no']
 const ROJOS = ['Vencido', 'Inactivo', 'Unificado', 'Sobrecosto', 'Anulada', 'Rechazado']
 
 const variante = computed(() => {

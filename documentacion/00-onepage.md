@@ -1,6 +1,6 @@
 # OnePage — ITUSA Sistema Financiero
 
-> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D14).
+> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D15).
 > Fuente: exploración funcional del prototipo `prototipo/itusa-sistema-financiero.html` (31 pantallas y paneles, 41 escenarios).
 
 ## Objetivo
@@ -145,6 +145,7 @@ El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario d
 | D12 | Reabrir un mes | **Se recalcula con los parámetros vigentes:** al reabrir se descartan los valores congelados del cierre | HU-07.3 |
 | D13 | Líneas de un borrador de factura | **Deben estar completas y válidas** (servicio existente, descripción, cantidad > 0, precio ≥ 0), igual que al emitir. El borrador puede dejar pendientes los datos de la cabecera (referencia, periodo de servicio). No se afloja `factura_lineas` | HU-01.2, EP-01 |
 | D14 | Egresos «NOT approved» de QuickBooks (reemplaza a D9) | **Se revisan antes de la migración y se cargan ya decididos** (aprobados o rechazados). Ningún egreso histórico llega como Pendiente, así que no bloquean el cierre ni quedan sin poder decidirse. El sistema no cambia: los históricos siguen siendo de solo lectura | HU-10.1, HU-10.2, EP-02 |
+| D15 | Facturar el excedente de horas de un mes cerrado | **Se permite.** El vínculo del excedente con su factura cuenta en el mes de la factura (como D10 para los tickets): se puede facturar en un mes abierto el excedente de un mes cerrado y anular esa factura aunque el mes del excedente se haya cerrado después. El consumo de la bolsa suma las horas invertidas | HU-03.4, EP-07 |
 
 ## Preguntas abiertas
 
