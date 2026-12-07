@@ -2,6 +2,17 @@
  * Arma lo que muestra cada pestaña de Reportes (EP-08). Es la única fuente de lo que se ve y de lo que
  * se exporta a CSV. TypeScript puro.
  */
+import {
+  notaNotApproved,
+  notApprovedExcluidos,
+  resumenCuadre,
+  tablaControles,
+  tablaNotApproved,
+  tablaOrigenes,
+  type ControlCuadre,
+  type NotApprovedCuadre,
+  type OrigenCuadre,
+} from './cuadre'
 import { rentabilidadPorContrato, type ContratoMaestro, type ContratoMes } from './contratos'
 import type { Pestana, RangoReporte } from './periodo'
 import {
@@ -40,6 +51,12 @@ export interface DatosReporte {
   clientesMes: readonly ClienteMes[]
   contratos: readonly ContratoMaestro[]
   tecnicos: readonly TecnicoMaestro[]
+  /** Cuadre de migración: se lee una sola vez, sin depender del rango. */
+  cuadre: {
+    controles: readonly ControlCuadre[]
+    origenes: readonly OrigenCuadre[]
+    notApproved: readonly NotApprovedCuadre[]
+  }
 }
 
 export interface PestanaArmada {
@@ -89,6 +106,16 @@ function armarProductividad(d: DatosReporte, r: RangoReporte): PestanaArmada {
   }
 }
 
+function armarCuadre(d: DatosReporte): PestanaArmada {
+  const { controles, origenes, notApproved } = d.cuadre
+  const notas = [resumenCuadre(controles)]
+  if (controles.length > 0) notas.push(notaNotApproved(notApprovedExcluidos(controles)))
+  return {
+    tablas: [tablaControles(controles), tablaOrigenes(origenes), tablaNotApproved(notApproved)],
+    notas,
+  }
+}
+
 /** Tablas, tarjetas y notas de la pestaña para el rango dado. */
 export function armarPestana(pestana: Pestana, datos: DatosReporte, r: RangoReporte): PestanaArmada {
   switch (pestana) {
@@ -100,5 +127,7 @@ export function armarPestana(pestana: Pestana, datos: DatosReporte, r: RangoRepo
       return armarContratos(datos, r)
     case 'productividad':
       return armarProductividad(datos, r)
+    case 'cuadre':
+      return armarCuadre(datos)
   }
 }

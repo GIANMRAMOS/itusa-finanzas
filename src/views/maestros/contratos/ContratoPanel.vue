@@ -7,6 +7,7 @@ import { usePermisos } from '@/composables/usePermisos'
 import {
   etiquetaEstadoContrato,
   formContratoVacio,
+  NOTA_CONTRATO_MIGRADO,
   opcionesCliente,
   textoValorAnual,
   validarContrato,
@@ -129,6 +130,9 @@ onMounted(async () => {
     @guardar="guardar"
     @cerrar="cerrar"
   >
+    <div v-if="contratoActual?.migrado" class="itu-note s2" role="note">
+      <div>{{ NOTA_CONTRATO_MIGRADO }}</div>
+    </div>
     <Campo
       id="ctr-cliente"
       v-model="form.clienteId"

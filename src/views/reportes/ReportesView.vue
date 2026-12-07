@@ -15,8 +15,10 @@ import {
   nombreArchivoCsv,
   notaFuente,
   PESTANAS,
+  SUBTITULO_REPORTES,
   subtituloReportes,
   textoPeriodo,
+  usaPeriodo,
   type Pestana,
 } from '@/dominio/reportes/periodo'
 import { useAvisosStore } from '@/stores/avisos'
@@ -30,6 +32,7 @@ const COMPONENTES: Record<Pestana, Component> = {
   servicio: defineAsyncComponent(() => import('./pestanas/PestanaServicio.vue')),
   contratos: defineAsyncComponent(() => import('./pestanas/PestanaContratos.vue')),
   productividad: defineAsyncComponent(() => import('./pestanas/PestanaProductividad.vue')),
+  cuadre: defineAsyncComponent(() => import('./pestanas/PestanaCuadre.vue')),
 }
 
 const store = useReportesStore()
@@ -54,10 +57,11 @@ const chip = computed<string>({
   },
 })
 
-const subtitulo = computed(() => (store.anio ? subtituloReportes(store.rango) : undefined))
+const conPeriodo = computed(() => usaPeriodo(pestana.value))
+const subtitulo = computed(() => (store.anio ? (conPeriodo.value ? subtituloReportes(store.rango) : SUBTITULO_REPORTES) : undefined))
 const periodo = computed(() => textoPeriodo(store.rango))
 const alerta = computed(() => aviso2025(store.anio, pestana.value))
-const nota = computed(() => notaFuente(store.rango))
+const nota = computed(() => (conPeriodo.value ? notaFuente(store.rango) : null))
 const componente = computed(() => COMPONENTES[pestana.value])
 
 /** Falso hasta que se conoce el periodo por defecto; antes de eso no se lee ninguna vista. */
@@ -113,24 +117,26 @@ onMounted(async () => {
   <div class="app-grid">
     <section class="itu-card itu-card--bordered app-sec w12">
       <BarraFiltros v-model:chip="chip" sin-busqueda :chips="chips">
-        <label class="itu-filter app-fsel">
-          <span class="itu-filter__label">Año:</span>
-          <select :value="store.anio" @change="cambiarAnio">
-            <option v-for="anio in store.aniosDisponibles" :key="anio" :value="anio">{{ anio }}</option>
-          </select>
-        </label>
-        <label class="itu-filter app-fsel">
-          <span class="itu-filter__label">Mes desde:</span>
-          <select :value="store.desde" @change="cambiarDesde">
-            <option v-for="mes in MESES_OPCIONES" :key="mes.valor" :value="mes.valor">{{ mes.texto }}</option>
-          </select>
-        </label>
-        <label class="itu-filter app-fsel">
-          <span class="itu-filter__label">Mes hasta:</span>
-          <select :value="store.hasta" @change="cambiarHasta">
-            <option v-for="mes in MESES_OPCIONES" :key="mes.valor" :value="mes.valor">{{ mes.texto }}</option>
-          </select>
-        </label>
+        <template v-if="conPeriodo">
+          <label class="itu-filter app-fsel">
+            <span class="itu-filter__label">Año:</span>
+            <select :value="store.anio" @change="cambiarAnio">
+              <option v-for="anio in store.aniosDisponibles" :key="anio" :value="anio">{{ anio }}</option>
+            </select>
+          </label>
+          <label class="itu-filter app-fsel">
+            <span class="itu-filter__label">Mes desde:</span>
+            <select :value="store.desde" @change="cambiarDesde">
+              <option v-for="mes in MESES_OPCIONES" :key="mes.valor" :value="mes.valor">{{ mes.texto }}</option>
+            </select>
+          </label>
+          <label class="itu-filter app-fsel">
+            <span class="itu-filter__label">Mes hasta:</span>
+            <select :value="store.hasta" @change="cambiarHasta">
+              <option v-for="mes in MESES_OPCIONES" :key="mes.valor" :value="mes.valor">{{ mes.texto }}</option>
+            </select>
+          </label>
+        </template>
       </BarraFiltros>
       <div v-if="store.error" class="itu-note itu-note--error" role="alert">
         <Icono nombre="xcircle" class="itu-note__icon" />

@@ -11,6 +11,7 @@
 > - Migración 006 de cierre [`supabase/migrations/20261206170000_cierre.sql`](../supabase/migrations/20261206170000_cierre.sql) y su rollback en `supabase/rollback/`.
 > - Migración 007 de inicio y bitácora [`supabase/migrations/20261206180000_inicio.sql`](../supabase/migrations/20261206180000_inicio.sql) y su rollback en `supabase/rollback/`.
 > - Migración 008 de reportes [`supabase/migrations/20261206190000_reportes.sql`](../supabase/migrations/20261206190000_reportes.sql) y su rollback en `supabase/rollback/`.
+> - Migración 009 de migración del histórico [`supabase/migrations/20261206200000_migracion.sql`](../supabase/migrations/20261206200000_migracion.sql) y su rollback en `supabase/rollback/`.
 > - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17 (esquema inicial), **51 de 51** en `humo_maestros.sql`, **126 de 126** en `humo_facturacion.sql`, **151 de 151** en `humo_egresos.sql`, **141 de 141** en `humo_horas.sql` **117 de 117** en `humo_cierre.sql`, **80 de 80** en `humo_inicio.sql` y **52 de 52** en `humo_reportes.sql`.
 
 ## Contexto del dominio
@@ -342,11 +343,68 @@ Hallazgos para Data/DBA:
 - **H-R3 · «Sin segmento» incluye los egresos vinculados solo a un cliente** (sin contrato ni proyecto), igual que `v_egresos_listado`. Si negocio quiere que cuenten como «A demanda», es un cambio de una línea en `v_reporte_segmentos_mes` y en `v_egresos_listado`.
 - **H-R4 · Rendimiento.** Las vistas recorren `v_tickets` y `v_egresos` (≈13,000 filas al migrar). Medir con `explain analyze` un año completo en staging; si alguna pasa de 1 s, la opción prevista en 02-arquitectura es una vista materializada de los meses cerrados.
 
+### Migración 009 · Migración del histórico (EP-10)
+
+| | |
+|---|---|
+| **SQL** | [`20261206200000_migracion.sql`](../supabase/migrations/20261206200000_migracion.sql): columna `migrado` en `servicios` y `categorias_gasto`, tabla `migracion_controles`, funciones `interno.cuadre_migracion()` e `interno.verificar_cuadre()` y vistas `v_cuadre_migracion` y `v_movimientos_origen`. **Sin RPC nuevas ni cambios en RPC o vistas existentes.** Sí relaja dos checks (D30 y D34): `factura_lineas_precio_check` pasa a un trigger y `proyectos_check` pasa a `proyectos_fin_check` |
+| **Reversible** | **SÍ**, con [`20261206200000_migracion.down.sql`](../supabase/rollback/20261206200000_migracion.down.sql). Probado: las tablas de movimientos conservan sus filas y la 009 se reaplica sin errores. El rollback restaura los checks originales (`factura_lineas_precio_check` y `proyectos_check`): **falla** si hay líneas con precio negativo o proyectos con fin < inicio; en ese caso correr antes `scripts/migracion/revertir.sql` |
+| **Destructiva** | **NO** para movimientos. El rollback pierde los valores de control y las marcas `migrado` de `servicios` y `categorias_gasto`; si hay datos migrados, correr antes `scripts/migracion/revertir.sql` o aceptar perder las marcas |
+| **Dependencias** | Las migraciones 001 a 008 (`facturas`, `factura_lineas`, `egresos`, `lotes`, `periodos`, `parametros`, maestros, `interno.normalizar` e `interno.usuario_activo()`) |
+| **GATE 1** | **D22** (esta migración) y **D23** (carga por `psql` en una sola transacción). Además D24 a D28 (alcance de la carga: rango, D14, valores de aprobación, filas sin naturaleza y cierre hasta Sep 2026) y D29 a D34 (reglas de datos: servicios `IN:NU`, precio negativo histórico, clientes homónimos, egresos sin proveedor, referencia mixta y proyectos con fechas invertidas) |
+
+**Tabla `migracion_controles`** (`clave` PK, `orden`, `grupo` en `facturas`/`egresos`/`maestros`/`cierre`/`fuente`, `descripcion`, `tipo` `conteo`/`monto`, `valor_fuente numeric(14,2)`, `bloqueante`, `nota`, `cargado_en`). RLS con lectura para usuarios activos; `anon` y `authenticated` no escriben: solo la carga, como dueño. Los valores de la fuente se calculan desde las **filas crudas** del Excel, no desde lo transformado.
+
+**`interno.cuadre_migracion()`** une los controles con el valor que calcula el sistema (`security invoker`, `search_path = ''`, sin filtrar por usuario para poder usarla desde `psql`). `estado`: `informativo` si el control no es bloqueante; `cuadra` si la diferencia es 0; `diferencia` si no, o si el sistema no sabe calcular la clave (bloqueante sin cálculo cuenta como diferencia). **`interno.verificar_cuadre()`** lanza `CUADRE_FALLIDO` (`P0001`, `detail` = claves separadas por coma) y solo la ejecuta el dueño: el SQL generado la llama antes del `commit`, así que si no cuadra no queda nada cargado.
+
+**Claves del cuadre.** Bloqueantes salvo donde se indica:
+
+| Clave | Fuente (Excel v3) | Sistema |
+|---|---|---|
+| `facturas_n`, `lineas_n` | N.º de facturas distintas; filas con N.º de factura | facturas y líneas `historico` |
+| `facturado_total`, `facturado_2025`, `facturado_2026` | Σ Subtotal (total y por año) | Σ `subtotal` de líneas de facturas `historico` emitidas (por `facturas.mes`) |
+| `facturado_recurrente`, `facturado_proyecto`, `facturado_a_demanda` (**no bloqueantes**) | Σ por la columna Segmento | Σ por `facturas.segmento` |
+| `egresos_fuente_n`, `egresos_fuente_monto`, `egresos_excluidos_n`, `egresos_excluidos_monto` (**no bloqueantes**, solo referencia) | Todas las filas de Costos y las de oct–dic 2024 | sin cálculo (valor del sistema nulo) |
+| `egresos_n`, `egresos_monto` | Fuente − excluidos − filas no movimiento | egresos `historico` (Σ `monto` con signo) |
+| `egresos_aprobado_monto` | Fuente − excluidos − rechazados D14 | Σ `monto` de egresos `historico` aprobados |
+| `not_approved_n` | Filas «NOT approved» en rango | `historico` con `qbo_aprobacion` = «not approved» (sin mayúsculas ni tildes) |
+| `not_approved_rechazado_n`, `not_approved_rechazado_monto` | Según el CSV D14 | egresos `historico` rechazados |
+| `egresos_pendientes_historicos` | 0 | egresos `historico` pendientes |
+| `egresos_cierre_nulo` (H-R1) | 0 | egresos de meses `cerrado` con `naturaleza_cierre` nulo |
+| `meses_cerrados` | 21 | periodos cerrados entre 2025-01 y `parametros.migrado_hasta` |
+| `clientes_n`, `contratos_n`, `proyectos_n`, `servicios_n`, `categorias_n`, `tecnicos_n` | Filas de cada maestro | filas con `migrado = true` |
+| `aprobacion_<valor>_n` (**no bloqueante**) | Conteo por valor original de «Aprobación (origen)» | conteo por `qbo_aprobacion` |
+| `resumen_ingresos_2026_01_10` (**no bloqueante**) | Celda en caché de la hoja Resumen | Σ de líneas de facturas emitidas con `mes` entre 2026-01 y 2026-10 |
+| `fecha_corte` (**no bloqueante**) | Fecha de corte de los datos como AAAAMMDD | sin cálculo |
+
+`aprobacion_<valor>_n`: `<valor>` es el texto original pasado por `interno.normalizar` (minúsculas, sin tildes, espacios colapsados) con los espacios cambiados por `_`, y `vacio` si está vacío; así «José» y «josé» suman en `aprobacion_jose_n` y «Approved» con «approved» en `aprobacion_approved_n`. El generador debe emitir las claves con esa regla.
+
+**Reglas de datos D30 y D34 (cambian dos checks).**
+- **D30, precio negativo.** Se quita el check de columna `factura_lineas_precio_check` (`precio >= 0`) y lo reemplaza el trigger `factura_lineas_validar_precio` (`before insert or update of precio, factura_id`), que llama a `interno.validar_precio_linea()` (`search_path = ''`, sin `execute` para `public`, `anon` ni `authenticated`). Si `precio < 0` y la factura no es `origen = 'historico'`, lanza `PRECIO_NEGATIVO` (`P0001`). La app sigue exigiendo precio ≥ 0: la RPC de facturación ya lo valida y el trigger lo respalda. También se revisa al mover una línea a otra factura (`factura_id`).
+- **D34, fechas invertidas.** Se reemplaza `proyectos_check` por `proyectos_fin_check` = `check (fin is null or fin >= inicio or migrado)`. Un proyecto nuevo de la app sigue exigiendo `fin >= inicio`.
+- **Ninguna RPC valida fechas de proyecto.** Maestros (`20261206130000_maestros.sql`) no tiene RPC de proyectos (se escriben por la tabla con RLS), así que solo lo valida el check. Al editar un proyecto migrado con fechas invertidas, la base lo deja pasar mientras siga `migrado = true`; el formulario de proyectos debe exigir que se corrijan (`fin >= inicio`) al guardar la edición.
+
+**Vistas de la migración 009.** `security_invoker = true` y `where interno.usuario_activo()`; `anon` no las lee y `authenticated` solo tiene `select`.
+
+| Vista | Columnas |
+|---|---|
+| `v_cuadre_migracion` | `orden`, `grupo`, `clave`, `descripcion`, `tipo`, `valor_fuente`, `valor_sistema` (nulo si el sistema no lo calcula), `diferencia`, `estado` (`cuadra`, `diferencia`, `informativo`), `bloqueante`, `nota`. Sin migración ejecutada, 0 filas |
+| `v_movimientos_origen` | Una fila por origen y lote: `origen` (`historico`, `sistema`, `carga`), `lote_id`, `lote_codigo`, `facturas_n` (todas), `facturas_emitidas_n`, `facturado_emitido` (Σ subtotal de las emitidas), `egresos_n`, `egresos_aprobado_monto`, `egresos_rechazado_n`. Solo aparecen los orígenes con movimientos |
+
+Hallazgos para Data/DBA:
+- **H-M1 · `v_periodos` empieza en el primer mes con datos.** Cualquier movimiento anterior a 2025-01 obliga a cerrar también esos meses, o `cerrar_mes` falla con `MES_ANTERIOR_ABIERTO`. Por eso D24 excluye los egresos de oct–dic 2024.
+- **H-M2 · La reversión no limpia la bitácora (D18).** Revertir la migración deja las entradas «Crear …», «Cerrar mes» y «Decidir egreso migrado» con origen Migración, más las de «Eliminar …». Para una bitácora limpia, la vía es restaurar el respaldo.
+- **H-M3 · `migrado` editable por el rol Maestros.** Con el grant de tabla de `insert`/`update`, el rol Maestros puede cambiar `migrado` por la API en servicios, contratos, proyectos, técnicos y categorías (como en H3). No afecta los movimientos, pero sí el cuadre de maestros. Sugerencia: un trigger que impida cambiar `migrado` fuera de `sifi.migracion = 'on'` (migración aparte).
+
 ### Orden de carga para la migración del histórico (EP-10)
-1. Ejecutar con la service role y `set sifi.migracion = 'on'`: las entradas de la bitácora quedan con `origen = 'migracion'`.
+0. **Comprobaciones previas** (el SQL generado aborta sin escribir nada): `YA_MIGRADO` si `parametros.migrado_hasta` no es nulo o existe algún registro `historico`; `PERIODO_CERRADO_EN_RANGO` si hay un periodo cerrado entre 2025-01 y el cierre pedido; `CHOQUE_DE_IDS` si ya existe un contrato, proyecto o número de factura de la fuente.
+1. Aplicar con `psql` (D23), en **una sola transacción**, con `set local sifi.migracion = 'on'`: las entradas de la bitácora quedan con `origen = 'migracion'`.
 2. Cargar maestros, después facturas y líneas, después egresos y tickets, **con todos los meses abiertos**.
 3. **Crear los contratos antes que las facturas.** Las facturas "Recurring" de QuickBooks que no tengan contrato quedarían como `a_demanda`, porque el segmento sale de la referencia.
-4. Cargar los valores `_cierre` y **al final** insertar los periodos de enero 2025 a septiembre 2026 como `cerrado`. Así el trigger no necesita ninguna excepción para la migración.
+4. Cargar los valores `_cierre` y los valores de la fuente en `migracion_controles`.
+5. **Al final** insertar los periodos de enero 2025 a septiembre 2026 como `cerrado` y fijar `parametros.migrado_hasta`. Así el trigger no necesita ninguna excepción para la migración.
+6. **Verificar el cuadre** con `interno.verificar_cuadre()` antes del `commit`: si algún control bloqueante no cuadra, `CUADRE_FALLIDO` deshace toda la carga. El resultado de `interno.cuadre_migracion()` queda en la salida de `psql`.
+7. **Reversión de datos** (`scripts/migracion/revertir.sql`): borra periodos del rango, `migrado_hasta`, egresos y facturas `historico` y los maestros `migrado = true`, y vacía `migracion_controles`. La bitácora no se borra (H-M2); si algo de la app ya depende de lo migrado, la FK aborta todo. En producción la reversión preferida es restaurar el respaldo.
 
 ### Pruebas
 - **Archivos:** [`supabase/tests/stub_supabase.sql`](../supabase/tests/stub_supabase.sql) simula lo mínimo de Supabase (`auth.users`, `auth.uid()`, roles y permisos por defecto). Con eso se prueba en un Postgres local, sin Docker.
@@ -403,6 +461,19 @@ Decisión posterior, al construir EP-01 (GATE 1, Gianmarco):
 | D19 | Qué cuenta la tarjeta «Clientes posiblemente duplicados» (GATE 1 de EP-09) | **Opción B:** clientes con al menos un parecido (no pares), como el chip del listado | **Ninguno:** el algoritmo vive en el front; `v_pendientes_inicio` no lleva ese conteo |
 | D20 | Contratos con un rango de varios meses en Reportes (GATE 1 de EP-08) | **Opción B:** horas incluidas = horas del contrato × meses del rango dentro de la vigencia; consumo = suma mensual de mín(consumidas, incluidas) | **Ninguno:** `v_reporte_contratos_mes` entrega por mes `horas_incluidas`, `consumo_bolsa` y `en_vigencia`; el front suma |
 | D21 | Formato de los números en el CSV de Reportes (GATE 1 de EP-08) | **Opción B:** Excel en inglés de EE. UU.; montos sin formato con punto decimal, porcentajes y «—» como en pantalla | **Ninguno:** se resuelve en el front |
+| D22 | Migración 009 de EP-10 (GATE 1 de EP-10, D-1) | **Aprobada:** tabla `migracion_controles` (valores de control del Excel v3), columna `migrado` en `servicios` y `categorias_gasto`, funciones `interno.cuadre_migracion()` e `interno.verificar_cuadre()` y vistas `v_cuadre_migracion` y `v_movimientos_origen` | **Sí:** migración 009 (tabla, 2 columnas, 2 funciones y 2 vistas) |
+| D23 | Mecanismo de carga del histórico (GATE 1 de EP-10, D-2; ajusta A14) | **Aprobada:** la carga se aplica con `psql` (cadena de conexión del rol `postgres`) ejecutando un `.sql` generado en **una sola transacción**, con la verificación de cuadre antes del `commit`. No se usa la service role por supabase-js | **Ninguno:** la carga es datos, no esquema; `verificar_cuadre()` hace fallar la transacción si no cuadra |
+| D24 | Egresos de oct–dic 2024 (588; GATE 1 de EP-10) | **No se migran:** quedan excluidos por rango y el cuadre los muestra como «excluidos por rango» con su conteo y monto (Excel = migrados + excluidos, diferencia 0). Los «NOT approved» migrados son 191, no 197; los 6 de 2024 se informan en la observación | **Ninguno:** `migracion_controles` guarda el conteo y monto excluidos como controles informativos |
+| D25 | Cómo entra la decisión D14 de los «NOT approved» (GATE 1 de EP-10) | **Un CSV de decisiones aparte** de los 191 egresos «NOT approved» en rango (generado por el script; decisión aprobado o rechazado y motivo). El script exige que estén todas, que la identidad de cada fila coincida con el Excel y que cada rechazo traiga motivo. La fuente queda intacta | **Ninguno:** los egresos históricos rechazados ya existen (`estado = 'rechazado'` con `motivo_rechazo`) |
+| D26 | Valores de «Aprobación (origen)» distintos de «NOT approved» (GATE 1 de EP-10) | «approved», «José», «josé», «Itusa» y el vacío se migran como **aprobados**; el texto original queda en `qbo_aprobacion` y el cuadre muestra el conteo por cada valor original | **Ninguno:** el texto original queda en `egresos.qbo_aprobacion`; las claves `aprobacion_<valor>_n` del cuadre lo cuentan |
+| D27 | Filas de Costos sin naturaleza (9; GATE 1 de EP-10) | Si son filas vacías o de totales se **ignoran** (se informan como «filas no movimiento»); si son egresos reales **bloquean** la generación hasta asignarles una subcategoría | **Ninguno:** la categoría de cada egreso sigue siendo obligatoria |
+| D28 | Cierre de los meses migrados (GATE 1 de EP-10) | Se cierran de **Ene 2025 a Sep 2026** (21 meses; `migrado_hasta = 2026-09-01`). **Oct 2026 queda abierto** con lo migrado en **solo lectura**; se completa en el sistema y se cierra con `cerrar_mes` | **Ninguno:** la carga inserta las 21 filas de `periodos` al final; no cambian triggers |
+| D29 | Servicios `IN:NSu:LA` e `IN:NSu:LI` de QuickBooks (GATE 1 de EP-10) | **No se fusionan** con `IN:NS`. Se migran como servicios propios con código válido **`IN:NU:LA`** e **`IN:NU:LI`** (el check exige `^[A-Z]{2}:[A-Z]{2}:(LA|LI|HW)$`), con el nombre del Excel y en `notas` «Código en QuickBooks: IN:NSu:LA» (o LI) | **Ninguno** en el esquema: son filas de `servicios` (con `migrado = true`) |
+| D30 | Líneas con precio negativo (descuentos de QuickBooks; GATE 1 de EP-10) | Se **aceptan** (29 líneas, −8,502.48), **solo en facturas con `origen = 'historico'`**. La app sigue exigiendo precio ≥ 0 (la RPC ya lo valida y un trigger lo respalda) | **Sí:** el check `factura_lineas_precio_check` se reemplaza por el trigger `factura_lineas_validar_precio` (`interno.validar_precio_linea()`, error `PRECIO_NEGATIVO` si la factura no es histórica) |
+| D31 | Clientes que solo difieren en la puntuación (GATE 1 de EP-10) | Los dos clientes se **unifican en el que tiene facturas**; el otro nombre queda como **alias** | **Ninguno:** la carga usa `cliente_alias` |
+| D32 | Egresos sin proveedor (14; $13,891.77; GATE 1 de EP-10) | Se cargan con proveedor = **«Sin proveedor»** | **Ninguno:** la carga crea el proveedor «Sin proveedor» |
+| D33 | Facturas con líneas de contrato y de proyecto mezcladas (72; GATE 1 de EP-10) | La referencia de la factura es la de la **línea de mayor subtotal** (empate: la primera línea). Los controles `facturado_<segmento>` son **informativos** | **Ninguno:** la regla vive en el script de transformación |
+| D34 | Proyectos con fin anterior al inicio (30; GATE 1 de EP-10) | Se migran **con las fechas tal cual**. La base lo permite solo para proyectos `migrado = true` | **Sí:** el check `proyectos_check` se reemplaza por `proyectos_fin_check` = `check (fin is null or fin >= inicio or migrado)` |
 
 ## Hallazgos abiertos para Data/DBA
 

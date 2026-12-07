@@ -337,6 +337,8 @@ export interface EgresoListado {
   vinculo: string | null
   registrado_por_nombre: string | null
   aprobado_por_nombre: string | null
+  /** Texto original de «Aprobación» en QuickBooks (solo los migrados lo traen). */
+  qbo_aprobacion?: string | null
 }
 
 /** Directo, no rechazado, de un mes abierto y sin vínculo: lo que el cierre del mes marca como observación. */
@@ -388,13 +390,25 @@ export function textoVinculo(fila: Pick<EgresoListado, 'vinculo' | 'naturaleza'>
   return fila.naturaleza === 'directo' ? 'sin vínculo' : textoNoDirecto
 }
 
+export const TEXTO_APROBADO_D14 = 'Aprobado en la revisión previa a la migración (D14)'
+
+/** Egreso migrado que en QuickBooks figuraba «NOT approved» y quedó aprobado en la revisión D14. */
+function esAprobadoD14(fila: Pick<EgresoListado, 'origen' | 'estado' | 'qbo_aprobacion'>): boolean {
+  return (
+    fila.origen === 'historico' &&
+    fila.estado === 'aprobado' &&
+    (fila.qbo_aprobacion ?? '').trim().toLowerCase() === 'not approved'
+  )
+}
+
 /** Fila «Validación» del detalle: estado, motivo y quién registró y aprobó. */
 export function textoValidacion(
-  fila: Pick<EgresoListado, 'estado' | 'motivo_rechazo' | 'origen' | 'registrado_por_nombre' | 'aprobado_por_nombre'>,
+  fila: Pick<EgresoListado, 'estado' | 'motivo_rechazo' | 'origen' | 'registrado_por_nombre' | 'aprobado_por_nombre' | 'qbo_aprobacion'>,
 ): string {
   const partes: string[] = []
   const registro = fila.origen !== 'historico' && fila.registrado_por_nombre ? `registrado por ${fila.registrado_por_nombre}` : null
   if (fila.estado === 'aprobado') {
+    if (esAprobadoD14(fila)) return TEXTO_APROBADO_D14
     if (fila.aprobado_por_nombre) {
       partes.push('Aprobado')
       if (registro) partes.push(registro)
@@ -432,6 +446,18 @@ export function situacionEgreso(
   const accionesVinculo: AccionEgreso[] = puedeVincular ? (fila.vinculo ? ['vincular', 'quitar_vinculo'] : ['vincular']) : []
   const textoVincular = puedeVincular ? (fila.vinculo ? 'Cambiar vínculo' : 'Vincular a factura') : null
 
+  // El histórico va primero: casi todo lo migrado está en meses cerrados y debe leerse como solo lectura.
+  if (fila.origen === 'historico') {
+    return {
+      alerta: {
+        tipo: 'info',
+        texto: 'Registro migrado de QuickBooks: solo lectura.',
+        detalle: 'Para corregirlo, registra el ajuste en un mes abierto.',
+      },
+      acciones: [],
+      textoVincular: null,
+    }
+  }
   if (fila.mes_cerrado) {
     const mes = nombreMes(mesDeFecha(fila.fecha)) ?? mesDeFecha(fila.fecha)
     return {
@@ -443,13 +469,6 @@ export function situacionEgreso(
       },
       acciones: accionesVinculo,
       textoVincular,
-    }
-  }
-  if (fila.origen === 'historico') {
-    return {
-      alerta: { tipo: 'info', texto: 'Registro migrado de QuickBooks: solo lectura.', detalle: null },
-      acciones: [],
-      textoVincular: null,
     }
   }
   const acciones: AccionEgreso[] = fila.estado === 'pendiente' ? ['aprobar', 'rechazar'] : []

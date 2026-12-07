@@ -40,19 +40,27 @@ async function elegir(select: ReturnType<ReturnType<typeof selectores>['at']>, v
 }
 
 describe('Reportes: pestañas y ruta', () => {
-  it('/reportes abre el Resumen con el título, el subtítulo del periodo por defecto y los 4 chips', async () => {
+  it('/reportes abre el Resumen con el título, el subtítulo del periodo por defecto y los 5 chips', async () => {
     const { w } = await abrirReportes('/reportes', ['gerencia'])
     expect(w.find('h1').text()).toBe('Reportes')
     expect(w.find('.itu-page-sub').text()).toBe(`${SUBTITULO_REPORTES} · Ene 2026 – Dic 2026`)
-    expect(w.findAll('.itu-chip').map((c) => c.text())).toEqual(['Resumen', 'Por servicio', 'Contratos', 'Productividad'])
+    expect(w.findAll('.itu-chip').map((c) => c.text())).toEqual(['Resumen', 'Por servicio', 'Contratos', 'Productividad', 'Cuadre de migración'])
     expect(w.find('.itu-chip--on').text()).toBe('Resumen')
     expect(w.find('#rep-resumen').exists()).toBe(true)
   })
 
-  it.each(['/reportes/xyz', '/reportes/cuadre'])('%s redirige al Resumen reemplazando la ruta', async (ruta) => {
-    const { w, router } = await abrirReportes(ruta, ['gerencia'])
+  it('/reportes/xyz redirige al Resumen reemplazando la ruta', async () => {
+    const { w, router } = await abrirReportes('/reportes/xyz', ['gerencia'])
     expect(router.currentRoute.value.params.tab).toBe('resumen')
     expect(w.find('#rep-resumen').exists()).toBe(true)
+  })
+
+  it('/reportes/cuadre ya no redirige: abre el Cuadre de migración', async () => {
+    const { w, router } = await abrirReportes('/reportes/cuadre', ['gerencia'])
+    expect(router.currentRoute.value.params.tab).toBe('cuadre')
+    expect(w.find('.itu-chip--on').text()).toBe('Cuadre de migración')
+    expect(w.find('#rep-controles').exists()).toBe(true)
+    expect(w.find('#rep-resumen').exists()).toBe(false)
   })
 
   it('no hay buscador en la barra de filtros', async () => {
@@ -156,7 +164,7 @@ describe('Reportes: error de carga', () => {
     responderTabla('v_resultado_mes', null, { message: 'Failed to fetch' })
     const { w } = await abrirReportes('/reportes', ['gerencia'])
     expect(w.find('.itu-note--error').text()).toContain('No se pudo conectar con el servidor')
-    expect(w.findAll('.itu-chip')).toHaveLength(4)
+    expect(w.findAll('.itu-chip')).toHaveLength(5)
     await w.findAll('.itu-chip')[2]!.trigger('click')
     await flushPromises()
     await esperarPestana()

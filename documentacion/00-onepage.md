@@ -1,6 +1,6 @@
 # OnePage — ITUSA Sistema Financiero
 
-> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D15) y del 2026-12-07 (D16 a D21).
+> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D15) y del 2026-12-07 (D16 a D34).
 > Fuente: exploración funcional del prototipo `prototipo/itusa-sistema-financiero.html` (31 pantallas y paneles, 41 escenarios).
 
 ## Objetivo
@@ -152,6 +152,19 @@ El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario d
 | D19 | Qué cuenta la tarjeta «Clientes posiblemente duplicados» (GATE 1 de EP-09) | **Opción B:** cuenta **clientes** con al menos un parecido (no pares), igual que el chip «Posibles duplicados» del listado, para que el número coincida con las filas filtradas (CP-09.1.1). No cambia el esquema | HU-09.1, EP-09 |
 | D20 | Contratos con un rango de varios meses en Reportes: horas incluidas y consumo de la bolsa (GATE 1 de EP-08) | **Opción B:** las horas incluidas son las horas del contrato × los meses del rango **dentro de la vigencia** del contrato, y el consumo de la bolsa es la suma mensual de mín(consumidas, incluidas) (= invertidas − excedentes). Así consumo + excedentes = horas invertidas y el excedente es el mismo de «Bolsas de horas». No cambia el esquema | HU-08.3, EP-08 |
 | D21 | Formato de los números en el CSV de Reportes (GATE 1 de EP-08) | **Opción B (Excel en inglés de EE. UU.):** montos y horas como número sin formato (`1234.56`, punto decimal, sin `$` ni separador de miles); los porcentajes y el «—» como en pantalla (`50.0%`). Separador `,`, UTF-8 con BOM y fin de línea CRLF. No cambia el esquema | HU-08.5, EP-08 |
+| D22 | Migración 009 de EP-10 (GATE 1 de EP-10, D-1) | **Aprobada:** tabla `migracion_controles` (valores de control del Excel v3), columna `migrado` en `servicios` y `categorias_gasto`, funciones `interno.cuadre_migracion()` e `interno.verificar_cuadre()` y vistas `v_cuadre_migracion` y `v_movimientos_origen` | HU-10.1, HU-10.2, EP-10 |
+| D23 | Mecanismo de carga del histórico (GATE 1 de EP-10, D-2; ajusta A14) | **Aprobada:** la carga se aplica con `psql` (cadena de conexión del rol `postgres`) ejecutando un `.sql` generado en **una sola transacción**, con la verificación de cuadre antes del `commit`. No se usa la service role por supabase-js | HU-10.1, HU-10.2, A14 |
+| D24 | Egresos de oct–dic 2024 (588; GATE 1 de EP-10) | **No se migran:** quedan excluidos por rango y el cuadre los muestra como «excluidos por rango» con su conteo y monto (Excel = migrados + excluidos, diferencia 0). Los «NOT approved» migrados son 191, no 197; los 6 de 2024 se informan en la observación | HU-10.1, HU-10.2 |
+| D25 | Cómo entra la decisión D14 de los «NOT approved» (GATE 1 de EP-10) | **Un CSV de decisiones aparte** de los 191 egresos «NOT approved» en rango (generado por el script; decisión aprobado o rechazado y motivo). El script exige que estén todas, que la identidad de cada fila coincida con el Excel y que cada rechazo traiga motivo. La fuente queda intacta | HU-10.2 |
+| D26 | Valores de «Aprobación (origen)» distintos de «NOT approved» (GATE 1 de EP-10) | «approved», «José», «josé», «Itusa» y el vacío se migran como **aprobados**; el texto original queda en `qbo_aprobacion` y el cuadre muestra el conteo por cada valor original | HU-10.2 |
+| D27 | Filas de Costos sin naturaleza (9; GATE 1 de EP-10) | Si son filas vacías o de totales se **ignoran** (se informan como «filas no movimiento»); si son egresos reales **bloquean** la generación hasta asignarles una subcategoría | HU-10.1 |
+| D28 | Cierre de los meses migrados (GATE 1 de EP-10) | Se cierran de **Ene 2025 a Sep 2026** (21 meses; `migrado_hasta = 2026-09-01`). **Oct 2026 queda abierto** con lo migrado en **solo lectura**; se completa en el sistema y se cierra con `cerrar_mes` | HU-10.1 |
+| D29 | Servicios `IN:NSu:LA` e `IN:NSu:LI` de QuickBooks (GATE 1 de EP-10) | **No se fusionan** con `IN:NS`. Se migran como servicios propios con código válido **`IN:NU:LA`** e **`IN:NU:LI`** (el check exige `^[A-Z]{2}:[A-Z]{2}:(LA|LI|HW)$`), con el nombre del Excel y en `notas` «Código en QuickBooks: IN:NSu:LA» (o LI) | HU-10.1 |
+| D30 | Líneas con precio negativo (descuentos de QuickBooks; GATE 1 de EP-10) | Se **aceptan** (29 líneas, −8,502.48), **solo en facturas con `origen = 'historico'`**. La app sigue exigiendo precio ≥ 0 (la RPC ya lo valida y un trigger lo respalda) | HU-10.1 |
+| D31 | Clientes que solo difieren en la puntuación (GATE 1 de EP-10) | Los dos clientes se **unifican en el que tiene facturas**; el otro nombre queda como **alias** | HU-10.1 |
+| D32 | Egresos sin proveedor (14; $13,891.77; GATE 1 de EP-10) | Se cargan con proveedor = **«Sin proveedor»** | HU-10.1 |
+| D33 | Facturas con líneas de contrato y de proyecto mezcladas (72; GATE 1 de EP-10) | La referencia de la factura es la de la **línea de mayor subtotal** (empate: la primera línea). Los controles `facturado_<segmento>` son **informativos** | HU-10.1 |
+| D34 | Proyectos con fin anterior al inicio (30; GATE 1 de EP-10) | Se migran **con las fechas tal cual**. La base lo permite solo para proyectos `migrado = true` | HU-10.1 |
 
 ## Preguntas abiertas
 

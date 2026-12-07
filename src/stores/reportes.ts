@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { traducirError } from '@/dominio/errores'
+import type { ControlCuadre, NotApprovedCuadre, OrigenCuadre } from '@/dominio/reportes/cuadre'
 import { armarPestana } from '@/dominio/reportes/pestanas'
 import {
   ajustarRango,
@@ -26,6 +27,7 @@ import {
   type FilaTecnicoMes,
   type RangoMeses,
 } from '@/servicios/reportes'
+import { listarCuadre, listarMovimientosOrigen, listarNotApproved } from '@/servicios/migracion'
 import { useContratosStore } from './maestros/contratos'
 import { useParametrosStore } from './maestros/parametros'
 import { useTecnicosStore } from './maestros/tecnicos'
@@ -62,6 +64,7 @@ const CONJUNTOS_POR_PESTANA: Record<Pestana, Conjunto[]> = {
   servicio: ['servicios', 'categorias'],
   contratos: ['contratosMes'],
   productividad: ['tecnicosMes', 'clientesMes'],
+  cuadre: [],
 }
 
 /**
@@ -94,12 +97,20 @@ export const useReportesStore = defineStore('reportes', () => {
     servicio: 'inicial',
     contratos: 'inicial',
     productividad: 'inicial',
+    cuadre: 'inicial',
   })
   const errores = ref<Record<Pestana, string | null>>({
     resumen: null,
     servicio: null,
     contratos: null,
     productividad: null,
+    cuadre: null,
+  })
+  /** Cuadre de migración: no depende del rango; se lee una vez y se conserva hasta forzar. */
+  const cuadre = ref<{ controles: ControlCuadre[]; origenes: OrigenCuadre[]; notApproved: NotApprovedCuadre[] }>({
+    controles: [],
+    origenes: [],
+    notApproved: [],
   })
 
   /** Rango del que se leyó cada conjunto ('desde|hasta'); null si no está cargado. */
@@ -138,7 +149,7 @@ export const useReportesStore = defineStore('reportes', () => {
   const armado = computed(() =>
     armarPestana(
       pestanaActual.value,
-      { ...datos.value, contratos: contratos.filas, tecnicos: tecnicos.filas },
+      { ...datos.value, contratos: contratos.filas, tecnicos: tecnicos.filas, cuadre: cuadre.value },
       rango.value,
     ),
   )
@@ -200,12 +211,33 @@ export const useReportesStore = defineStore('reportes', () => {
     return almacen.error
   }
 
+  /** Lee las tres listas del cuadre una sola vez; el error queda traducido en `errores.cuadre`. */
+  async function cargarCuadre(forzar: boolean): Promise<void> {
+    if (estados.value.cuadre === 'lista' && !forzar) return
+    if (estados.value.cuadre === 'cargando') return
+    estados.value.cuadre = 'cargando'
+    errores.value.cuadre = null
+    try {
+      const [controles, origenes, notApproved] = await Promise.all([
+        listarCuadre(),
+        listarMovimientosOrigen(),
+        listarNotApproved(),
+      ])
+      cuadre.value = { controles, origenes, notApproved }
+      estados.value.cuadre = 'lista'
+    } catch (e) {
+      errores.value.cuadre = traducirError(e)
+      estados.value.cuadre = 'error'
+    }
+  }
+
   /**
    * Carga lo que pide la pestaña para el rango actual. Lo ya leído de ese rango no se vuelve a pedir
    * (salvo con `forzar`). El error queda traducido en `error`; no se propaga.
    */
   async function cargar(pestana: Pestana, forzar = false): Promise<void> {
     pestanaActual.value = pestana
+    if (pestana === 'cuadre') return cargarCuadre(forzar)
     const rangoPedido: RangoMeses = { desde: rango.value.desde, hasta: rango.value.hasta }
     const clave = claveRango.value
     const pendientes = CONJUNTOS_POR_PESTANA[pestana].filter((c) => forzar || rangoCargado[c] !== clave)
@@ -241,6 +273,7 @@ export const useReportesStore = defineStore('reportes', () => {
     aniosDisponibles,
     pestanaActual,
     datos,
+    cuadre,
     estados,
     errores,
     estado,

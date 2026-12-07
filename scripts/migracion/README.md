@@ -1,0 +1,119 @@
+# Migración del histórico de QuickBooks (EP-10)
+
+Script local que lee el Excel `Modelo_Rentabilidad_por_Servicio_v3`, lo valida y genera **un archivo SQL transaccional** que se aplica a mano con `psql`. El script **nunca se conecta a la base**: solo lee el Excel y escribe archivos.
+
+## Reglas que no se rompen
+
+- **El Excel y todo lo que se genera de él llevan datos de clientes y proveedores.** Nunca van al repositorio: el script se niega a escribir dentro del repo (excepto `generar-muestra`, que usa datos inventados) y `.gitignore` bloquea `*.xlsx`, `**/salida-migracion/` y `scripts/migracion/salida/`.
+- **La cadena de conexión `SIFI_DB_URL` la ingresa quien ejecuta la carga, en su terminal.** No se escribe en ningún archivo, README, comando guardado ni mensaje. Se usa conexión **directa** o el **session pooler**; **nunca el transaction pooler** (no sostiene una transacción larga ni `set local`).
+- Antes de tocar producción: **respaldo manual verificado** (`pg_dump -Fc` y una restauración de prueba en staging).
+- Después de cargar: borrar o cifrar los `.sql` y los informes generados.
+
+## Requisitos
+
+Node 22.18 o superior (el script corre con `node` y elimina los tipos de forma nativa; no hay dependencias nuevas) y `psql`. La migración 009 (`20261206200000_migracion.sql`) debe estar aplicada en la base destino.
+
+## Comandos
+
+```bash
+# Ruta del Excel: --excel o la variable SIFI_MIGRACION_EXCEL.
+# Salida por defecto: <carpeta del Excel>/salida-migracion/ (siempre fuera del repo).
+npm run migracion -- validar       --excel <ruta> [--salida <dir>] [--d14 <csv>] [--d14-todos aprobado|rechazado] [--correcciones <csv>] [--cerrar-hasta 2026-09]
+npm run migracion -- plantilla-d14 --excel <ruta> [--salida <dir>] [--correcciones <csv>]
+npm run migracion -- generar       --excel <ruta> [--salida <dir>] [--d14 <csv>] [--d14-todos aprobado|rechazado] [--correcciones <csv>] [--cerrar-hasta 2026-09]
+npm run migracion -- generar-muestra
+```
+
+| Comando | Qué hace |
+|---|---|
+| `validar` | Lee y valida. Escribe `informe-validacion.md` y `.json` (conteos, errores y advertencias por hoja y fila, controles de la fuente, muestreo para comparar en pantalla). Sale con código 1 si hay errores. |
+| `plantilla-d14` | Escribe `revision-d14.csv` con los egresos «NOT approved» del rango, para que negocio decida. |
+| `generar` | Exige 0 errores y la decisión D14 de **todos** los «NOT approved». Escribe `carga-AAAAMMDD-HHMM.sql` (termina en `commit`), `ensayo-AAAAMMDD-HHMM.sql` (idéntico, termina en `rollback`) y `sha256-AAAAMMDD-HHMM.txt`. Si faltan decisiones, **no genera nada** y nombra las filas del Excel que faltan. |
+| `generar-muestra` | Regenera `supabase/tests/fixtures/migracion_muestra.sql` desde el libro sintético de `__tests__/fixtures/` (sin datos reales). Es lo que usa el humo de la migración. Un spec comprueba que el archivo versionado coincide con lo generado. |
+
+Si no se indica `--d14` ni `--d14-todos` y existe `revision-d14.csv` en la carpeta de salida, `validar` y `generar` lo usan.
+
+## Archivos de decisiones
+
+- **`revision-d14.csv`** (D14): columnas `fila, fecha, proveedor, subcategoria, monto, descripcion, decision, motivo, decidido_por`. Quien revisa completa `decision` (`aprobado` o `rechazado`), `motivo` (obligatorio al rechazar, 5 o más caracteres) y `decidido_por`. El script comprueba que fila + fecha + proveedor + monto coincidan con el Excel (detecta si alguien editó la fuente) y que estén **todas** las filas.
+- **`correcciones.csv`** (opcional, `--correcciones`): `hoja, fila, campo, valor_nuevo, motivo`. Cada corrección se aplica sobre una copia en memoria y el informe la cuenta.
+- `--d14-todos aprobado|rechazado` decide todos en bloque (motivo fijo «Decisión en bloque (D14)»). Solo se justifica con confirmación escrita de negocio.
+
+## Reglas de datos aplicadas
+
+| Decisión | Qué hace el script |
+|---|---|
+| D24 | Los egresos anteriores a 2025-01-01 no se migran (se informan como excluidos por rango). |
+| D25 y D26 | «NOT approved» se decide por el CSV D14. «approved», «José», «josé», «Itusa» y el vacío se cargan como aprobados, con el texto original en `qbo_aprobacion`. |
+| D27 | Las filas de egresos sin naturaleza que están vacías o son totales se ignoran; si son reales, bloquean. |
+| D28 | Se cierran los meses de 2025-01 a 2026-09 (`migrado_hasta = 2026-09-01`); octubre de 2026 queda abierto con lo migrado en solo lectura. |
+| D29 | `IN:NSu:LA` e `IN:NSu:LI` se cargan como servicios propios `IN:NU:LA` e `IN:NU:LI`, con el nombre del Excel y la nota «Código en QuickBooks: …». Sus líneas y contratos usan el código nuevo. |
+| D30 | Las líneas con precio negativo (descuentos) se cargan con cantidad > 0 y precio < 0; una cantidad negativa se normaliza. Una factura con total negativo es error. |
+| D31 | Los clientes con el mismo nombre al normalizar se unifican en el que tiene más facturas; el otro nombre queda como alias. El control `clientes_n` cuenta los clientes resultantes (filas del Excel menos las unificadas). |
+| D32 | Los egresos sin proveedor se cargan con proveedor «Sin proveedor». |
+| D33 | Si las líneas de una factura traen referencias distintas, gana la de mayor subtotal (empate: la de la línea de menor N°). `facturado_<segmento>` es informativo. |
+| D34 | Los proyectos con fin anterior al inicio se cargan con las fechas tal cual. |
+
+Los montos con más de 2 decimales se redondean **por fila** a centavos (mitad hacia afuera del cero, como `round()` de Postgres) y los controles de monto se calculan con el mismo redondeo.
+
+## Runbook
+
+1. **Local, sin base**
+   1. `validar` y revisar `informe-validacion.md`.
+   2. `plantilla-d14`; negocio completa `revision-d14.csv` (y `correcciones.csv` si hace falta).
+   3. `validar` de nuevo hasta llegar a **0 errores**.
+2. **Base local limpia** (stub + migraciones 001 a 009): `generar`, aplicar `carga-….sql` y comprobar que el cuadre impreso da 0 en todos los controles bloqueantes. Para repetir: `psql … -f scripts/migracion/revertir.sql`.
+3. **Staging**
+   1. Aplicar la 009 y correr los humos.
+   2. Restaurar en staging un volcado de producción, para que el ensayo choque con lo mismo que encontrará producción.
+   3. Aplicar `ensayo-….sql`: debe terminar con el cuadre impreso y `ROLLBACK`.
+   4. Aplicar `carga-….sql`.
+   5. Revisar en la app los casos CP-10.1.1 a CP-10.1.3, CP-10.1.5 y CP-10.2.1 a CP-10.2.3.
+4. **Producción**
+   1. Respaldo manual verificado.
+   2. Aplicar la 009.
+   3. Aplicar `ensayo-….sql`: verde y sin escribir nada.
+   4. Aplicar `carga-….sql`.
+   5. Abrir Reportes → «Cuadre de migración» y guardar el CSV del cuadre como evidencia.
+5. **Después**: borrar o cifrar los `.sql` y los informes generados.
+
+### Cómo se aplica un archivo
+
+La variable de conexión la define quien ejecuta, solo en su sesión de terminal (sin dejarla en el historial ni en archivos del repo):
+
+```bash
+# SIFI_DB_URL = conexión directa o session pooler de Supabase (nunca el transaction pooler)
+psql "$SIFI_DB_URL" -v ON_ERROR_STOP=1 -f <carpeta-de-salida>/ensayo-AAAAMMDD-HHMM.sql
+psql "$SIFI_DB_URL" -v ON_ERROR_STOP=1 -f <carpeta-de-salida>/carga-AAAAMMDD-HHMM.sql
+```
+
+Cada archivo es **una sola transacción**: si algo falla o el cuadre no da 0, no queda nada cargado.
+
+### Errores que puede devolver la carga
+
+| Error | Significa | Qué hacer |
+|---|---|---|
+| `YA_MIGRADO` | Ya hay histórico cargado, `migrado_hasta` fijado o controles de una carga anterior. | Si es una prueba, `revertir.sql`; en producción, restaurar el respaldo. |
+| `PERIODO_CERRADO_EN_RANGO` | Hay periodos cerrados entre 2025-01 y el mes de cierre. | Revisar el ambiente: la migración va antes de operar. |
+| `CHOQUE_DE_IDS` | Ya existen contratos, proyectos o facturas con esos identificadores. | Limpiar el ambiente de prueba o elegir otro. |
+| `CHOQUE_DE_MAESTROS` | En la base ya existe un cliente, servicio o subcategoría con el mismo nombre (p. ej. datos de prueba creados en Supabase). La carga aborta sin cargar nada. | Borrar esos registros de prueba antes de la carga y volver a aplicarla. |
+| `ORDEN_EGRESOS` / `VINCULOS_PERDIDOS` | Comprobación interna fallida (códigos fuera de orden o un vínculo no se resolvió). | No cargar; avisar a desarrollo. |
+| `CUADRE_FALLIDO` | Algún control bloqueante no cuadra (la clave va en `DETAIL`). | No hay nada cargado; revisar el informe y el control. |
+
+## Reversión de datos
+
+`revertir.sql` deshace los **datos** migrados (periodos cerrados, `migrado_hasta`, egresos y facturas históricos, maestros con `migrado = true` y `migracion_controles`) en una sola transacción y deja la bitácora «Revertir migración». La bitácora de la carga no se borra (solo inserción). Si alguna factura o egreso del sistema usa un servicio, cliente u otro maestro migrado, `revertir.sql` aborta por clave foránea sin borrar nada (hay que quitar antes esa dependencia); si octubre de 2026 ya se cerró desde la app, hay que reabrirlo primero. En producción la reversión preferida es **restaurar el respaldo**.
+
+```bash
+psql "$SIFI_DB_URL" -v ON_ERROR_STOP=1 -f scripts/migracion/revertir.sql
+```
+
+## Pruebas
+
+```bash
+npx vitest run scripts                      # specs del script (entorno node)
+npx vue-tsc --noEmit -p tsconfig.scripts.json
+npm run migracion -- generar-muestra        # regenera supabase/tests/fixtures/migracion_muestra.sql
+```
+
+El libro sintético (`__tests__/fixtures/datos-sinteticos.ts`) cubre una vez cada regla: egresos de 2024 excluidos, «NOT approved» aprobado y rechazado, devolución, octubre de 2026 abierto, D29 a D34.

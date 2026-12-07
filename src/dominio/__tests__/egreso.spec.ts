@@ -253,6 +253,8 @@ const fila = (extra: Partial<EgresoListado>): EgresoListado => ({
   ...extra,
 })
 
+const DETALLE_HISTORICO = 'Para corregirlo, registra el ajuste en un mes abierto.'
+
 const listado: EgresoListado[] = [
   fila({ id: 1, codigo: 'E-00001', vinculo: '3884-1', fecha: '2026-12-03' }),
   fila({ id: 2, codigo: 'E-00002', proveedor: 'Pax8', estado: 'pendiente', monto: 2310, subcategoria: 'Licencias', fecha: '2026-12-04' }),
@@ -339,9 +341,40 @@ describe('textos del detalle', () => {
 
   it('un histórico de mes abierto es solo lectura', () => {
     const s = situacionEgreso(fila({ origen: 'historico', estado: 'pendiente' }))
-    expect(s.alerta).toEqual({ tipo: 'info', texto: 'Registro migrado de QuickBooks: solo lectura.', detalle: null })
+    expect(s.alerta).toEqual({ tipo: 'info', texto: 'Registro migrado de QuickBooks: solo lectura.', detalle: DETALLE_HISTORICO })
     expect(s.acciones).toEqual([])
     expect(s.textoVincular).toBeNull()
+  })
+
+  it('HU-10.1 Esc. 1 y 2: un histórico de mes cerrado muestra solo lectura y no la alerta de mes cerrado', () => {
+    const s = situacionEgreso(fila({ origen: 'historico', mes_cerrado: true, fecha: '2025-01-15', naturaleza: 'directo' }))
+    expect(s.alerta).toEqual({ tipo: 'info', texto: 'Registro migrado de QuickBooks: solo lectura.', detalle: DETALLE_HISTORICO })
+    expect(s.acciones).toEqual([])
+    expect(s.textoVincular).toBeNull()
+  })
+
+  it('un histórico rechazado o pendiente de mes cerrado tampoco ofrece aprobar, rechazar ni vincular', () => {
+    for (const estado of ['pendiente', 'rechazado', 'aprobado']) {
+      const s = situacionEgreso(fila({ origen: 'historico', mes_cerrado: true, estado, vinculo: '3884-1' }))
+      expect(s.acciones).toEqual([])
+      expect(s.textoVincular).toBeNull()
+    }
+  })
+
+  it('textoValidacion distingue el aprobado D14 (NOT approved) de otros aprobados migrados', () => {
+    const d14 = 'Aprobado en la revisión previa a la migración (D14)'
+    expect(textoValidacion(fila({ origen: 'historico', registrado_por_nombre: null, qbo_aprobacion: 'NOT approved' }))).toBe(d14)
+    expect(textoValidacion(fila({ origen: 'historico', registrado_por_nombre: null, qbo_aprobacion: 'not Approved ' }))).toBe(d14)
+    expect(textoValidacion(fila({ origen: 'historico', registrado_por_nombre: null, qbo_aprobacion: 'Approved' }))).toBe('Aprobado')
+    expect(textoValidacion(fila({ origen: 'sistema', qbo_aprobacion: 'NOT approved' }))).not.toBe(d14)
+  })
+
+  it('un rechazado D14 sigue mostrando «Rechazado · motivo»', () => {
+    expect(
+      textoValidacion(
+        fila({ origen: 'historico', estado: 'rechazado', motivo_rechazo: 'Duplicado', registrado_por_nombre: null, qbo_aprobacion: 'NOT approved' }),
+      ),
+    ).toBe('Rechazado · Duplicado')
   })
 
   it('un histórico de mes cerrado no ofrece ninguna acción', () => {

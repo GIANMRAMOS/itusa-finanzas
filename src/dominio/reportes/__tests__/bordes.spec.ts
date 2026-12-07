@@ -94,7 +94,7 @@ describe('las cifras vienen de las vistas, sin recalcular con tarifas vigentes',
     resultados: [
       { mes: '2026-01-01', ingresos: 1000, costo_directo: 200, mano_obra: 100, generales: 150, no_operativo: 50, utilidad_bruta: 700, generales_netos: 50, utilidad_operativa: 650, resultado: 600 },
     ],
-    servicios: [], segmentos: [], categorias: [],
+    servicios: [], segmentos: [], categorias: [], cuadre: { controles: [], origenes: [], notApproved: [] },
     contratosMes: [mes('01', { horas_invertidas: 10, consumo_bolsa: 10, mano_obra: 123.45 })],
     tecnicosMes: [{ mes: '2026-01-01', tecnico_id: 1, horas_invertidas: 10, horas_cobrar: 10, tickets: 1, mano_obra: 123.45, valor_tarifa: 650 }],
     clientesMes: [],
@@ -127,10 +127,11 @@ describe('las cifras vienen de las vistas, sin recalcular con tarifas vigentes',
 describe('año o rango sin datos', () => {
   const vacio: DatosReporte = {
     resultados: [], servicios: [], segmentos: [], categorias: [], contratosMes: [], tecnicosMes: [], clientesMes: [], contratos: [], tecnicos: [],
+    cuadre: { controles: [], origenes: [], notApproved: [] },
   }
   const r = rangoDe('2024', '01', '12')
 
-  it.each(['resumen', 'servicio', 'contratos', 'productividad'] as const)('%s se arma sin NaN ni Infinity y se exporta', (pestana) => {
+  it.each(['resumen', 'servicio', 'contratos', 'productividad', 'cuadre'] as const)('%s se arma sin NaN ni Infinity y se exporta', (pestana) => {
     const armado = armarPestana(pestana, vacio, r)
     const csv = reporteACsv(armado.tablas)
     expect(csv).not.toMatch(/NaN|Infinity|undefined|null/)

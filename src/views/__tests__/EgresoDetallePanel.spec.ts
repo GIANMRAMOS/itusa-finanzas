@@ -57,6 +57,7 @@ describe('Contenido del detalle', () => {
   it('un histórico muestra los datos de QuickBooks y es de solo lectura (CP-02.3.4)', async () => {
     await abrirEgresos('/egresos/6', ['analista', 'aprobador'])
     expect(panel()).toContain('Registro migrado de QuickBooks: solo lectura.')
+    expect(panel()).toContain('Para corregirlo, registra el ajuste en un mes abierto.')
     expect(panel()).toContain('QBO-77')
     expect(panel()).toContain('NOT approved en QuickBooks')
     expect(accionesVisibles()).toEqual([])

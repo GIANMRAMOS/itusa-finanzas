@@ -16,3 +16,8 @@ dist/
 # Cobertura de pruebas y archivos de compilación incremental
 coverage/
 *.tsbuildinfo
+
+# Migración EP-10: el Excel fuente y las salidas con datos de clientes nunca van al repositorio
+*.xlsx
+**/salida-migracion/
+scripts/migracion/salida/

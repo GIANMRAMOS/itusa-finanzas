@@ -14,14 +14,22 @@ import {
   subtituloReportes,
   SUBTITULO_REPORTES,
   textoPeriodo,
+  usaPeriodo,
 } from '../periodo'
 
 describe('pestañas', () => {
-  it('son las 4 de EP-08 y reconoce solo esas', () => {
-    expect(PESTANAS.map(([clave]) => clave)).toEqual(['resumen', 'servicio', 'contratos', 'productividad'])
+  it('son las 4 de EP-08 más el cuadre de migración (EP-10) y reconoce solo esas', () => {
+    expect(PESTANAS.map(([clave]) => clave)).toEqual(['resumen', 'servicio', 'contratos', 'productividad', 'cuadre'])
+    expect(PESTANAS.at(-1)).toEqual(['cuadre', 'Cuadre de migración'])
     expect(esPestana('contratos')).toBe(true)
-    expect(esPestana('cuadre')).toBe(false)
+    expect(esPestana('cuadre')).toBe(true)
+    expect(esPestana('xyz')).toBe(false)
     expect(esPestana(undefined)).toBe(false)
+  })
+
+  it('solo el cuadre queda sin filtro de periodo (D-5) y su CSV no lleva rango', () => {
+    expect(PESTANAS.filter(([clave]) => !usaPeriodo(clave)).map(([clave]) => clave)).toEqual(['cuadre'])
+    expect(nombreArchivoCsv('cuadre', rangoDe('2026', '01', '10'))).toBe('reporte_cuadre.csv')
   })
 })
 

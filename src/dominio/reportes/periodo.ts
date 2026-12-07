@@ -9,12 +9,18 @@ export const PESTANAS = [
   ['servicio', 'Por servicio'],
   ['contratos', 'Contratos'],
   ['productividad', 'Productividad'],
+  ['cuadre', 'Cuadre de migración'],
 ] as const
 
 export type Pestana = (typeof PESTANAS)[number][0]
 
 export function esPestana(valor: unknown): valor is Pestana {
   return PESTANAS.some(([clave]) => clave === valor)
+}
+
+/** El cuadre de migración compara el histórico completo: no usa el filtro de periodo (D-5). */
+export function usaPeriodo(pestana: Pestana): boolean {
+  return pestana !== 'cuadre'
 }
 
 export const MESES_OPCIONES: readonly { valor: string; texto: string }[] = [
@@ -119,8 +125,9 @@ export function notaFuente(r: RangoReporte): string | null {
   return r.ym1 <= MES_FUENTE_INCOMPLETA && r.ym2 >= MES_FUENTE_INCOMPLETA ? NOTA_FUENTE : null
 }
 
-/** 'reporte_resumen_2026-01_2026-10.csv' */
+/** 'reporte_resumen_2026-01_2026-10.csv'; el cuadre no lleva rango: 'reporte_cuadre.csv'. */
 export function nombreArchivoCsv(pestana: Pestana, r: RangoReporte): string {
+  if (!usaPeriodo(pestana)) return `reporte_${pestana}.csv`
   return `reporte_${pestana}_${r.ym1}_${r.ym2}.csv`
 }
 

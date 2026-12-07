@@ -274,6 +274,18 @@ describe('Contratos (CP-05.4.1, 05.4.2)', () => {
     expect(avisoActual()).toBe('Contrato guardado.')
   })
 
+  it('CP-10.1.5: el detalle de un contrato migrado trae la nota del fee derivado y sin fecha fin', async () => {
+    await abrirMaestro('/maestros/contratos/1', ['analista'])
+    const panel = el('.app-drawer').textContent ?? ''
+    expect(panel).toContain('Contrato migrado: el fee se derivó de la facturación recurrente de QuickBooks, sin fecha fin ni bolsa de horas.')
+    expect(panel).toContain('Sin fecha fin')
+  })
+
+  it('un contrato nuevo no trae la nota de migrado', async () => {
+    await abrirMaestro('/maestros/contratos/nuevo', ['maestros'])
+    expect(el('.app-drawer').textContent).not.toContain('Contrato migrado')
+  })
+
   it('horas incluidas sin tarifa extra: error y Guardar deshabilitado', async () => {
     await abrirMaestro('/maestros/contratos/nuevo', ['maestros'])
     await llenar()

@@ -1,7 +1,7 @@
 # EP-10 · Migración del histórico — Historias de usuario
 
 > Prioridad de la épica: **Must** · Ver [01-epicas.md](../01-epicas.md)
-> Fuente: QuickBooks de enero 2025 a octubre 2026 (Excel v3). Contiene 1,189 facturas con 3,404 líneas y 6,694 egresos. Octubre 2026 viene incompleto.
+> Fuente: QuickBooks de enero 2025 a octubre 2026 (Excel v3). Contiene 1,189 facturas con 3,404 líneas y 6,694 egresos. Octubre 2026 viene incompleto. Los 588 egresos de oct–dic 2024 (6 de ellos «NOT approved») **no se migran**: quedan excluidos por rango y el cuadre los informa como «excluidos por rango» (D24).
 
 ---
 
@@ -17,7 +17,7 @@ Como **responsable de cierre**, quiero **que el histórico de QuickBooks quede c
   - IT Services → A demanda.
 - Contratos derivados de la facturación recurrente, con el fee derivado de QuickBooks y sin fecha fin ni bolsa de horas.
 - Meses cerrados hasta septiembre 2026, según el parámetro "Meses migrados cerrados hasta".
-- **Decisión D14 (reemplaza a D9):** los 197 egresos marcados «NOT approved» en QuickBooks se revisan antes de la migración y se cargan **ya decididos** (aprobados o rechazados). Ninguno llega como Pendiente.
+- **Decisión D14 (reemplaza a D9):** los 191 egresos «NOT approved» de enero 2025 a octubre 2026 (los 6 de oct–dic 2024 quedan excluidos por rango) se revisan antes de la migración y se cargan **ya decididos** (aprobados o rechazados). Ninguno llega como Pendiente.
 
 **Criterios de aceptación:**
 ```gherkin
@@ -75,9 +75,10 @@ Escenario 2: Movimientos por origen
   Entonces cada origen muestra la cantidad de facturas, lo facturado emitido y sus egresos
 
 Escenario 3: Egresos "NOT approved" en QuickBooks
-  Dado 197 egresos marcados «NOT approved» en el origen
+  Dado 191 egresos marcados «NOT approved» en el rango migrado (más 6 de oct–dic 2024 excluidos por rango)
   Cuando veo la observación
   Entonces se lista cada uno con su ID, fecha, proveedor y subcategoría, junto con el monto total
+  Y la observación informa los 6 egresos «NOT approved» de oct–dic 2024 que quedaron fuera por rango
   Y cada uno figura con el estado decidido en la revisión previa (D14): los rechazados no suman al resultado
 ```
 
@@ -87,7 +88,7 @@ Escenario 3: Egresos "NOT approved" en QuickBooks
 |---|---|---|---|---|---|
 | CP-10.2.1 | Cuadre en cero | Migración completa | 1. Abrir el Cuadre | Todos los controles con diferencia 0 | Esc. 1 |
 | CP-10.2.2 | Origen L-### | Lote contabilizado | 1. Ver Movimientos por origen | El lote aparece con sus montos | Esc. 2 |
-| CP-10.2.3 | NOT approved | — | 1. Ver la observación | 197 filas con su estado decidido (aprobado o rechazado) y su total; ninguna Pendiente; los rechazados no suman al resultado | Esc. 3 |
+| CP-10.2.3 | NOT approved | — | 1. Ver la observación | 191 filas con su estado decidido (aprobado o rechazado) y su total, más la nota de los 6 excluidos por rango; ninguna Pendiente; los rechazados no suman al resultado | Esc. 3 |
 
 > ✅ **Resuelta con D14:** se eligió la opción (c), decidirlos antes de migrar.
 >

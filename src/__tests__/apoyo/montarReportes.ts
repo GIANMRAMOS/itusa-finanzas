@@ -22,6 +22,7 @@ import type {
   FilaServicioMes,
   FilaTecnicoMes,
 } from '@/servicios/reportes'
+import type { FilaCuadre, FilaNotApproved, FilaOrigen } from '@/servicios/migracion'
 import ReportesView from '@/views/reportes/ReportesView.vue'
 import { crearRouterDePrueba } from './enrutadorFalso'
 import { configurarUsuario, responderRpc, responderTabla, responderTablaPaginada, sesionGuardada } from './supabaseFalso'
@@ -75,6 +76,26 @@ export const CATEGORIAS: FilaCategoriaMes[] = [
   categoria('Gastos Administrativos', 'Renta', 'general', 900),
   categoria('Licencias', 'Licencias', 'directo', 1200),
   categoria('Tecnología', 'Software', 'general', 600),
+]
+
+/** Cuadre de migración: un control que cuadra, uno con diferencia, uno informativo y los «NOT approved» fuera de rango. */
+export const CUADRE: FilaCuadre[] = [
+  { orden: 1, grupo: 'facturas', clave: 'facturas_n', descripcion: 'Facturas (N° distintos)', tipo: 'conteo', valor_fuente: 1189, valor_sistema: 1189, diferencia: 0, estado: 'cuadra', bloqueante: true, nota: null },
+  { orden: 2, grupo: 'facturas', clave: 'facturado_total', descripcion: 'Facturado total', tipo: 'monto', valor_fuente: 1673913.02, valor_sistema: 1673913.02, diferencia: 0, estado: 'cuadra', bloqueante: true, nota: null },
+  { orden: 3, grupo: 'egresos', clave: 'egresos_excluidos_n', descripcion: 'Egresos excluidos por rango', tipo: 'conteo', valor_fuente: 588, valor_sistema: null, diferencia: null, estado: 'informativo', bloqueante: false, nota: null },
+  { orden: 4, grupo: 'egresos', clave: 'not_approved_excluidos_n', descripcion: '«NOT approved» excluidos por rango', tipo: 'conteo', valor_fuente: 6, valor_sistema: null, diferencia: null, estado: 'informativo', bloqueante: false, nota: null },
+  { orden: 5, grupo: 'maestros', clave: 'clientes_n', descripcion: 'Clientes', tipo: 'conteo', valor_fuente: 100, valor_sistema: 98, diferencia: -2, estado: 'diferencia', bloqueante: true, nota: null },
+]
+
+export const ORIGENES: FilaOrigen[] = [
+  { origen: 'historico', lote_id: null, lote_codigo: null, facturas_n: 1189, facturas_emitidas_n: 1189, facturado_emitido: 1673913.02, egresos_n: 6106, egresos_aprobado_monto: 1600000.5, egresos_rechazado_n: 12 },
+  { origen: 'sistema', lote_id: null, lote_codigo: null, facturas_n: 3, facturas_emitidas_n: 2, facturado_emitido: 3000, egresos_n: 4, egresos_aprobado_monto: 500, egresos_rechazado_n: 0 },
+  { origen: 'carga', lote_id: 1, lote_codigo: 'L-001', facturas_n: 5, facturas_emitidas_n: 5, facturado_emitido: 700, egresos_n: 0, egresos_aprobado_monto: 0, egresos_rechazado_n: 0 },
+]
+
+export const NOT_APPROVED: FilaNotApproved[] = [
+  { codigo: 'E-00010', fecha: '2025-02-03', proveedor: 'Proveedor A', categoria: 'Compras', subcategoria: 'Hardware', monto: 120.5, estado: 'aprobado', motivo_rechazo: null },
+  { codigo: 'E-00011', fecha: '2025-03-04', proveedor: 'Proveedor B', categoria: 'Compras', subcategoria: 'Hardware', monto: 80, estado: 'rechazado', motivo_rechazo: 'Duplicado' },
 ]
 
 const bolsa = { horas_incluidas: null, consumo_bolsa: null, excedente_horas: 0, excedente_monto: 0, excedente_por_facturar: 0, en_vigencia: true }
@@ -134,6 +155,9 @@ export function datosDeReportes(): void {
   responderTablaPaginada('v_reporte_clientes_mes', [CLIENTES_MES])
   responderTabla('v_contratos', CONTRATOS)
   responderTabla('v_costo_hora', TECNICOS)
+  responderTabla('v_cuadre_migracion', CUADRE)
+  responderTabla('v_movimientos_origen', ORIGENES)
+  responderTablaPaginada('v_egresos_listado', [NOT_APPROVED])
 }
 
 let wrapper: VueWrapper | null = null

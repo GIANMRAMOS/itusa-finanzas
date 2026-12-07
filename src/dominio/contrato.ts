@@ -36,6 +36,10 @@ export interface ContextoContrato {
 
 export type EstadoContrato = 'vigente' | 'por_vencer' | 'vencido' | 'sin_fecha_fin'
 
+/** Nota del detalle de un contrato migrado de QuickBooks (HU-10.1, CP-10.1.5). */
+export const NOTA_CONTRATO_MIGRADO =
+  'Contrato migrado: el fee se derivó de la facturación recurrente de QuickBooks, sin fecha fin ni bolsa de horas.'
+
 export const CHIPS_CONTRATO = [
   'Todos',
   'Requieren atención',
