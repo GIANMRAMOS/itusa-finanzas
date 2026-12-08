@@ -5,6 +5,7 @@
 import type { Control } from './controles.ts'
 import type { Fuente } from './fuente.ts'
 import type { Hallazgo } from './hallazgos.ts'
+import { LARGO_MAXIMO_PROVEEDOR, proveedoresLargos } from './proveedores.ts'
 import { separarHallazgos, type OpcionesValidacion, type ResultadoValidacion } from './validar.ts'
 
 export interface EntradaInforme {
@@ -121,6 +122,14 @@ export function informeMarkdown(entrada: EntradaInforme): string {
   l.push(...seccionHallazgos('Errores', errores))
   l.push(...seccionHallazgos('Advertencias', advertencias))
 
+  l.push('## Proveedores que se crearán (HU-06.4)', '')
+  const largos = proveedoresLargos(validacion.proveedores)
+  l.push(`- Proveedores distintos al normalizar: ${validacion.proveedores.length} (los desactivados al crear: ${validacion.proveedores.filter((p) => !p.activo).length}).`)
+  l.push(`- Pares con nombres parecidos que no se fusionan: ${validacion.proveedoresParecidos.length}.`)
+  l.push(`- Nombres de más de ${LARGO_MAXIMO_PROVEEDOR} caracteres: ${largos.length}.`)
+  for (const [a, b] of validacion.proveedoresParecidos) l.push(`  - «${a}» ~ «${b}»`)
+  l.push('')
+
   l.push('## Clientes con nombres parecidos', '')
   if (validacion.clientesParecidos.length === 0) l.push('Ninguno.')
   for (const [a, b] of validacion.clientesParecidos) l.push(`- «${a}» ~ «${b}»`)
@@ -163,6 +172,7 @@ export function informeJson(entrada: EntradaInforme): string {
       controles: entrada.controles,
       muestreo: entrada.validacion.muestreo,
       clientesParecidos: entrada.validacion.clientesParecidos,
+      proveedores: { total: entrada.validacion.proveedores.length, largos: proveedoresLargos(entrada.validacion.proveedores).length, parecidos: entrada.validacion.proveedoresParecidos },
     },
     null,
     2,

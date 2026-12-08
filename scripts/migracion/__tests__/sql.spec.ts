@@ -77,6 +77,7 @@ describe('estructura del SQL generado', () => {
       '-- 0. Comprobaciones previas',
       '-- 1. servicios',
       '-- 2. categorias_gasto',
+      '-- 2b. proveedores',
       '-- 3. clientes',
       '-- 4. tecnicos',
       '-- 5. contratos',
@@ -116,6 +117,37 @@ describe('estructura del SQL generado', () => {
   it('comprueba antes de escribir que el histórico no esté ya cargado ni choque con lo existente', () => {
     const previa = carga.slice(carga.indexOf('-- 0.'), carga.indexOf('-- 1.'))
     for (const codigo of ['YA_MIGRADO', 'PERIODO_CERRADO_EN_RANGO', 'CHOQUE_DE_IDS', 'CHOQUE_DE_MAESTROS']) expect(previa).toContain(codigo)
+  })
+
+  it('aborta con FALTA_MIGRACION_010 si la tabla de proveedores no existe, antes de cualquier otra comprobación', () => {
+    const previa = carga.slice(carga.indexOf('-- 0.'), carga.indexOf('-- 1.'))
+    expect(previa).toContain("to_regclass('public.proveedores') is null")
+    expect(previa.indexOf('FALTA_MIGRACION_010')).toBeLessThan(previa.indexOf('YA_MIGRADO'))
+  })
+
+  it('crea los proveedores migrados reutilizando los que ya existen, y escapa las comillas', () => {
+    const paso = carga.slice(carga.indexOf('-- 2b.'), carga.indexOf('-- 3.'))
+    expect(paso).toContain('insert into public.proveedores (nombre, activo, migrado) values')
+    expect(paso).toContain('on conflict on constraint proveedores_nombre_unico do nothing;')
+    expect(paso).toContain("('Sin proveedor', false, true)")
+    expect(paso).toContain("('Proveedor Uno', true, true)")
+    expect(paso).not.toContain('proveedor  uno')
+    const d = destinoDe(datosSinteticos())
+    d.proveedores[0]!.nombre = "O'Brien SA"
+    expect(generarSql(d, 'carga')).toContain("('O''Brien SA', ")
+    expect(carga.indexOf('-- 2b.')).toBeGreaterThan(carga.indexOf('-- 2. categorias_gasto'))
+  })
+
+  it('enlaza cada egreso con su proveedor por nombre normalizado, conserva el texto original y comprueba PROVEEDORES_PERDIDOS', () => {
+    expect(carga).toContain('join public.proveedores pv on pv.nombre_norm = interno.normalizar(v.proveedor)')
+    expect(carga).toContain('insert into public.egresos (fecha, proveedor, proveedor_id,')
+    expect(carga).toContain("'proveedor  uno'")
+    expect(carga).toContain('PROVEEDORES_PERDIDOS')
+    expect(carga).toContain(`count(distinct proveedor_id) from public.egresos where origen = 'historico') <> ${destino.proveedores.length}`)
+  })
+
+  it('suma los proveedores al resumen de la bitácora', () => {
+    expect(carga).toContain(`"proveedores":${destino.proveedores.length}`)
   })
 
   it('escribe la bitácora «Migrar histórico» con el hash, las decisiones D14 y un «Cerrar mes» por mes', () => {

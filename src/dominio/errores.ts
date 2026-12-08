@@ -45,6 +45,9 @@ export type CodigoNegocio =
   | 'FACTURA_CON_EGRESOS'
   | 'MOTIVO_CORTO'
   | 'PROVEEDOR_INVALIDO'
+  | 'PROVEEDOR_REQUERIDO'
+  | 'PROVEEDOR_NO_EXISTE'
+  | 'PROVEEDOR_INACTIVO'
   | 'MONTO_INVALIDO'
   | 'MONTO_NEGATIVO_SIN_DEVOLUCION'
   | 'SUBCATEGORIA_NO_EXISTE'
@@ -145,6 +148,9 @@ export const MENSAJES_NEGOCIO: Record<CodigoNegocio, string> = {
   FACTURA_CON_EGRESOS: 'No se puede anular: tiene egresos vinculados. Desvincúlalos primero.',
   MOTIVO_CORTO: 'El motivo debe tener al menos 5 caracteres.',
   PROVEEDOR_INVALIDO: 'El proveedor debe tener al menos 2 caracteres.',
+  PROVEEDOR_REQUERIDO: 'Elige un proveedor de la lista.',
+  PROVEEDOR_NO_EXISTE: 'El proveedor ya no existe. Recarga la lista.',
+  PROVEEDOR_INACTIVO: 'El proveedor está desactivado: elige otro.',
   MONTO_INVALIDO: 'El monto debe ser distinto de $0.',
   MONTO_NEGATIVO_SIN_DEVOLUCION: 'Un monto negativo solo es válido si marcas «Es una devolución».',
   SUBCATEGORIA_NO_EXISTE: 'La subcategoría ya no existe. Recarga la lista.',
@@ -202,6 +208,18 @@ const MENSAJES_CODIGO: Record<string, string> = {
   '23503': 'El registro está en uso por otros datos.',
   '23514': 'Algún dato no cumple las reglas del sistema.',
   PGRST301: 'Tu sesión expiró. Vuelve a ingresar.',
+}
+
+/** Restricciones únicas que tienen un mensaje propio (se busca su nombre en el error 23505). */
+const MENSAJES_RESTRICCION: Record<string, string> = {
+  proveedores_nombre_unico: 'Ya existe un proveedor con ese nombre.',
+}
+
+/** Mensaje de la restricción violada en un 23505, o null si no es una de las conocidas. */
+function mensajeDeRestriccion(e: unknown): string | null {
+  const texto = `${leerCampo(e, 'message') ?? ''} ${leerCampo(e, 'details') ?? ''}`
+  const nombre = Object.keys(MENSAJES_RESTRICCION).find((restriccion) => texto.includes(restriccion))
+  return nombre ? (MENSAJES_RESTRICCION[nombre] ?? null) : null
 }
 
 function esCodigoNegocio(valor: string): valor is CodigoNegocio {
@@ -349,6 +367,10 @@ export function traducirError(e: unknown): string {
       return enriquecerMensaje(mensaje, leerCampo(e, 'details')) ?? MENSAJES_NEGOCIO[mensaje]
     }
     return MENSAJE_GENERICO
+  }
+  if (codigo === '23505') {
+    const propio = mensajeDeRestriccion(e)
+    if (propio) return propio
   }
   if (codigo && Object.prototype.hasOwnProperty.call(MENSAJES_CODIGO, codigo)) {
     return MENSAJES_CODIGO[codigo] ?? MENSAJE_GENERICO

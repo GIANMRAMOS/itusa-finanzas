@@ -33,7 +33,7 @@ export const MATRIZ_PERMISOS: Readonly<Record<Accion, readonly Rol[]>> = {
   'mes.cerrar': ['cierre'],
   // Reabrir un mes lo hace solo quien tiene el rol de cierre (D2).
   'mes.reabrir': ['cierre'],
-  // Clientes, servicios, contratos, proyectos, personal, categorías y parámetros.
+  // Clientes, servicios, contratos, proyectos, personal, categorías, proveedores y parámetros.
   'maestros.editar': ['maestros'],
   'reportes.ver': ROLES,
   'reportes.descargar': ROLES,

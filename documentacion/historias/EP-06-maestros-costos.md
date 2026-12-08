@@ -154,3 +154,110 @@ Escenario 6: Recálculo solo en meses abiertos (D7)
 | CP-06.3.6 | Recálculo selectivo | Ticket de 1.10 h en Sep (cerrado) y en Nov (abierto) | 1. Fracción 0.5. 2. Guardar. 3. Ver ambos | Nov: 1.50 h a cobrar; Sep: 1.25 h sin cambio | Esc. 6 |
 
 > **Decisión D7:** los meses abiertos se recalculan con el valor vigente y los cerrados quedan fijos. Implica guardar los parámetros vigentes (o los valores calculados) al cerrar cada mes (nota para Data/Architect).
+
+---
+
+## HU-06.4: Mantener el maestro de proveedores y elegirlo al registrar un egreso
+
+Como **administrador de maestros**, quiero **mantener la lista de proveedores a quienes les compramos, con su nombre y un código interno que genera el sistema**, para **que el analista de finanzas elija el proveedor de una lista al registrar un egreso, en vez de escribirlo a mano cada vez**.
+**Prioridad:** Must
+
+**Notas de negocio:**
+- Datos del proveedor:
+  - **Código interno (D35):** lo **genera el sistema** al crear el proveedor (`PRV-0001`, `PRV-0002`, …; pasado `PRV-9999` sigue con el número completo, sin truncar). No se escribe ni se puede cambiar.
+  - **Nombre:** de 2 a 100 caracteres. No puede repetirse sin importar mayúsculas, tildes ni espacios ("CDW" y "cdw " son el mismo proveedor).
+- Un proveedor con egresos no se elimina: se **desactiva**. Los desactivados no aparecen al registrar egresos, pero los egresos anteriores conservan su proveedor.
+- En el egreso, el proveedor **se elige del maestro**. Ya no se acepta texto libre (cambia el campo proveedor de HU-02.1).
+- Búsqueda al elegir: desde la **3.ª letra** escrita se muestran los proveedores activos cuyo nombre o código **contiene** ese texto, sin distinguir mayúsculas ni tildes. Primero los que empiezan por el texto y luego el resto, en orden alfabético, con un máximo de 10.
+- **Quién da de alta (D37):** solo el administrador de maestros crea, edita y desactiva proveedores. El analista de finanzas solo los busca y elige.
+- **Alta desde el egreso (D37):** cuando la búsqueda no encuentra nada, el administrador de maestros ve el enlace «Crear proveedor», que abre el alta **en otra pestaña** con el nombre ya escrito, para no perder el egreso a medio llenar. El analista ve «Pide al administrador de maestros que lo cree.».
+- **Histórico de QuickBooks (D36):** de la migración se crea **un proveedor por cada nombre distinto** (sin importar mayúsculas, tildes ni espacios), con el código generado y marcado como migrado. «Sin proveedor» (D32) se crea **desactivado**.
+- Toda alta, edición o desactivación queda en la bitácora.
+
+**Criterios de aceptación:**
+```gherkin
+Escenario 1: Crear un proveedor
+  Dado el nombre "CDW Corporation"
+  Cuando pulso "Guardar proveedor"
+  Entonces el proveedor queda activo en el listado con el código "PRV-0001" que genera el sistema
+  Y aparece el aviso "Proveedor guardado."
+  Y la bitácora registra "Crear proveedor"
+
+Escenario 2: Validaciones
+  Dado un nombre vacío, de 1 carácter o de más de 100 caracteres
+  Cuando reviso la validación
+  Entonces se muestra "El nombre debe tener entre 2 y 100 caracteres."
+  Y "Guardar proveedor" queda deshabilitado
+
+Escenario 3: Nombre repetido
+  Dado que ya existe el proveedor "PRV-0001 · CDW Corporation"
+  Cuando intento crear otro con el nombre "cdw corporation"
+  Entonces se muestra "Ya existe un proveedor con ese nombre."
+  Y no se crea
+
+Escenario 4: Editar y desactivar
+  Dado un proveedor con egresos registrados
+  Cuando cambio su nombre o lo desactivo
+  Entonces el cambio se guarda y queda en la bitácora
+  Y el código se muestra pero no se puede editar
+  Y no existe la opción de eliminarlo
+
+Escenario 5: Buscar el proveedor al registrar un egreso
+  Dado los proveedores activos "CDW Corporation", "Amazon Business" y "Cdwise LLC"
+  Cuando escribo "cdw" en el campo proveedor del egreso
+  Entonces se muestran "CDW Corporation" y "Cdwise LLC" con su código
+  Y al elegir uno queda seleccionado en el egreso
+
+Escenario 6: Menos de 3 letras
+  Dado el campo proveedor del egreso
+  Cuando escribo "cd"
+  Entonces no se muestra la lista
+  Y se indica "Escribe al menos 3 letras para buscar."
+
+Escenario 7: Sin coincidencias
+  Dado que ningún proveedor activo contiene "xyz"
+  Cuando escribo "xyz"
+  Entonces se muestra "No hay proveedores que coincidan."
+  Y si tengo rol de administrador de maestros, aparece el enlace "Crear proveedor", que abre el alta en otra pestaña con "xyz" escrito
+  Y si no lo tengo, se muestra "Pide al administrador de maestros que lo cree."
+
+Escenario 8: El egreso exige un proveedor del maestro
+  Dado que escribí un texto en el campo proveedor pero no elegí ninguno de la lista
+  Cuando intento guardar el egreso
+  Entonces se muestra "Elige un proveedor de la lista."
+  Y el egreso no se guarda
+
+Escenario 9: Proveedor desactivado
+  Dado el proveedor desactivado "Old Vendor Inc"
+  Cuando busco "old" al registrar un egreso
+  Entonces no aparece en la lista
+  Y los egresos que ya lo tenían siguen mostrándolo
+```
+
+**Casos de prueba:**
+
+| ID | Caso | Precondición | Pasos | Resultado esperado | Criterio |
+|---|---|---|---|---|---|
+| CP-06.4.1 | Crear proveedor | — | 1. Nombre CDW Corporation. 2. Guardar | Activo en el listado con el código PRV-0001; aviso; bitácora | Esc. 1 |
+| CP-06.4.2 | Nombre de 101 caracteres | — | 1. Nombre de 101 caracteres | Error; guardar deshabilitado | Esc. 2 |
+| CP-06.4.5 | Nombre repetido | Existe CDW Corporation | 1. Crear con nombre "cdw  corporation" | "Ya existe un proveedor con ese nombre." | Esc. 3 |
+| CP-06.4.6 | Editar y desactivar | Proveedor con egresos | 1. Cambiar nombre. 2. Desactivar | Guardado; código no editable; sin opción de eliminar; bitácora | Esc. 4 |
+| CP-06.4.7 | Búsqueda con 3 letras | CDW Corporation, Amazon Business, Cdwise LLC | 1. Nuevo egreso. 2. Escribir "cdw" | CDW Corporation y Cdwise LLC, con código | Esc. 5 |
+| CP-06.4.8 | Búsqueda por código y sin tildes | Proveedor "Línea Técnica" con código PRV-0004 | 1. Escribir "lin". 2. Escribir "prv-0004" | Aparece en ambos casos | Esc. 5 |
+| CP-06.4.9 | Menos de 3 letras | — | 1. Escribir "cd" | Sin lista; "Escribe al menos 3 letras para buscar." | Esc. 6 |
+| CP-06.4.10 | Sin coincidencias | — | 1. Escribir "xyz" como administrador de maestros y como analista | "No hay proveedores que coincidan."; el administrador ve el enlace "Crear proveedor" (otra pestaña, con "xyz" escrito); el analista ve "Pide al administrador de maestros que lo cree." | Esc. 7 |
+| CP-06.4.11 | Texto libre no aceptado | — | 1. Escribir "Proveedor nuevo" sin elegir. 2. Guardar egreso | "Elige un proveedor de la lista."; no se guarda | Esc. 8 |
+| CP-06.4.12 | Desactivado fuera de la búsqueda | Old Vendor Inc desactivado con egresos | 1. Buscar "old". 2. Abrir un egreso anterior | No aparece en la búsqueda; el egreso anterior lo muestra | Esc. 9 |
+
+> Los casos CP-06.4.3 (código con caracteres no permitidos) y CP-06.4.4 (código repetido) se **retiraron** por D35: el código ya no lo escribe el usuario. Los demás conservan su ID.
+
+**Impacto en otras historias:**
+- **HU-02.1:** el proveedor deja de ser texto libre y pasa a elegirse del maestro (Esc. 5 a 8). El aviso de posible duplicado (mismo proveedor y monto en menos de 3 días) compara por proveedor del maestro. Los egresos muestran el **nombre vigente** del maestro; el texto con que se registraron queda guardado como «texto original» (D-2).
+- **EP-04 (carga masiva):** el archivo debe traer el código o el nombre exacto de un proveedor activo; si no existe, la fila se rechaza.
+- **EP-10 (migración):** los egresos históricos traen el proveedor como texto, incluido «Sin proveedor» (D32). Según D36, el generador crea un proveedor por cada nombre normalizado distinto (migrado, con código generado) y enlaza los egresos; «Sin proveedor» queda desactivado. La migración 010 se aplica después de la 009 y antes de la carga.
+- **EP-11 (roles):** crear, editar y desactivar proveedores es del administrador de maestros; el analista de finanzas solo los busca y elige.
+
+**GATE 1 · Decisiones de Gianmarco (2026-12-07):**
+- **D35 · Código interno:** lo genera el sistema (`PRV-0001`, sin truncar pasado `PRV-9999`); no es editable ni se escribe.
+- **D36 · Histórico de QuickBooks:** se crea un proveedor por cada nombre normalizado distinto, con `migrado = true`; «Sin proveedor» se crea desactivado.
+- **D37 · Quién crea proveedores:** solo el administrador de maestros crea, edita y desactiva. Desde el egreso, el enlace «Crear proveedor» abre el alta en otra pestaña con el nombre prellenado; el analista ve «Pide al administrador de maestros que lo cree.».

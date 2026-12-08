@@ -17,7 +17,10 @@ export interface FormEgreso {
   fecha: string
   monto: string
   devolucion: boolean
-  proveedor: string
+  /** Id del proveedor elegido del maestro; vacío = sin elegir. */
+  proveedorId: string
+  /** Lo que el usuario escribió en el selector de proveedor (puede no haber elegido aún). */
+  proveedorTexto: string
   descripcion: string
   categoria: string
   subcategoriaId: string
@@ -45,6 +48,7 @@ export interface EgresoResumen {
   codigo: string
   fecha: string
   proveedor: string
+  proveedor_id: number
   monto: number
   estado: string
 }
@@ -83,6 +87,8 @@ export interface ContextoEgreso {
   categorias: readonly CategoriaEgreso[]
   egresos: readonly EgresoResumen[]
   umbral: number
+  /** Proveedores del maestro (activos o no): sirven para detectar uno desactivado o que ya no existe. */
+  proveedores: readonly { id: number; activo: boolean }[]
   contratos: readonly { codigo: string; cliente_id: number }[]
   proyectos: readonly { codigo: string; cliente_id: number }[]
   /** Resultado de la última búsqueda de factura; null si aún no se ha buscado ninguna. */
@@ -113,15 +119,14 @@ const CHIP_SIN_VINCULO = 'Directos sin vínculo en meses abiertos'
 /** Margen de días en que dos egresos iguales se consideran un posible duplicado. */
 const DIAS_DUPLICADO = 3
 
-const PROVEEDOR_MINIMO = 2
-
 /** Formulario nuevo: fecha de hoy y vínculo a factura (el modo por defecto del prototipo). */
 export function formEgresoVacio(hoy: string): FormEgreso {
   return {
     fecha: hoy,
     monto: '',
     devolucion: false,
-    proveedor: '',
+    proveedorId: '',
+    proveedorTexto: '',
     descripcion: '',
     categoria: '',
     subcategoriaId: '',
@@ -158,16 +163,15 @@ export function lineaPropuesta<T extends LineaVinculable>(lineas: readonly T[], 
   return mejor ?? lineas[0] ?? null
 }
 
-/** Mismo proveedor (normalizado) y monto con signo, a ±3 días; ignora los rechazados. */
+/** Mismo proveedor del maestro (por id) y monto con signo, a ±3 días; ignora los rechazados. */
 export function posibleDuplicado<T extends EgresoResumen>(
   egresos: readonly T[],
-  consulta: { proveedor: string; monto: number; fecha: string },
+  consulta: { proveedorId: number; monto: number; fecha: string },
 ): T | undefined {
-  const proveedor = normalizar(consulta.proveedor)
   return egresos.find(
     (e) =>
       e.estado !== 'rechazado' &&
-      normalizar(e.proveedor) === proveedor &&
+      e.proveedor_id === consulta.proveedorId &&
       Math.abs(e.monto - consulta.monto) < 0.005 &&
       Math.abs(diasEntre(e.fecha, consulta.fecha)) <= DIAS_DUPLICADO,
   )
@@ -259,7 +263,12 @@ export function validarEgreso(form: FormEgreso, contexto: ContextoEgreso): Resul
     agregar('err', 'La fecha de pago no puede ser futura.')
   }
 
-  if (form.proveedor.trim().length < PROVEEDOR_MINIMO) agregar('err', 'El proveedor debe tener al menos 2 caracteres.')
+  const proveedorId = form.proveedorId ? Number(form.proveedorId) : null
+  if (proveedorId === null) {
+    agregar('err', 'Elige un proveedor de la lista.')
+  } else if (!contexto.proveedores.some((p) => p.id === proveedorId && p.activo)) {
+    agregar('err', 'El proveedor está desactivado: elige otro.')
+  }
 
   const valorEscrito = parsearNumero(form.monto)
   if (Number.isNaN(valorEscrito) || valorEscrito === 0) {
@@ -295,8 +304,8 @@ export function validarEgreso(form: FormEgreso, contexto: ContextoEgreso): Resul
   }
 
   const duplicado =
-    monto !== null && fechaValida
-      ? posibleDuplicado(contexto.egresos, { proveedor: form.proveedor, monto, fecha: form.fecha })
+    monto !== null && fechaValida && proveedorId !== null
+      ? posibleDuplicado(contexto.egresos, { proveedorId, monto, fecha: form.fecha })
       : undefined
   if (duplicado) {
     agregar(
@@ -325,6 +334,8 @@ export interface EgresoListado {
   codigo: string
   fecha: string
   proveedor: string
+  /** Código del proveedor del maestro (PRV-0001); la búsqueda también lo usa. */
+  proveedor_codigo?: string
   descripcion: string | null
   monto: number
   subcategoria: string
@@ -345,7 +356,7 @@ export interface EgresoListado {
 export const esDirectoSinVinculoAbierto = (fila: Pick<EgresoListado, 'estado' | 'mes_cerrado' | 'naturaleza' | 'vinculo'>): boolean =>
   fila.estado !== 'rechazado' && !fila.mes_cerrado && fila.naturaleza === 'directo' && fila.vinculo === null
 
-/** Filtra por chip, naturaleza y búsqueda (proveedor, descripción, subcategoría o código); fecha descendente. */
+/** Filtra por chip, naturaleza y búsqueda (proveedor y su código, descripción, subcategoría o código); fecha descendente. */
 export function filtrarEgresos<T extends EgresoListado>(
   filas: readonly T[],
   chip: string,
@@ -365,7 +376,7 @@ export function filtrarEgresos<T extends EgresoListado>(
     .filter(
       (f) =>
         !q ||
-        normalizar(`${f.proveedor} ${f.descripcion ?? ''} ${f.subcategoria}`).includes(q) ||
+        normalizar(`${f.proveedor} ${f.proveedor_codigo ?? ''} ${f.descripcion ?? ''} ${f.subcategoria}`).includes(q) ||
         f.codigo.toLowerCase().includes(codigo),
     )
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id)

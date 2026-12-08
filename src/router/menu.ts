@@ -31,6 +31,7 @@ export const SECCIONES_MENU: SeccionMenu[] = [
       { ruta: 'proyectos', etiqueta: 'Proyectos', icono: 'network' },
       { ruta: 'personal', etiqueta: 'Personal', icono: 'users' },
       { ruta: 'categorias', etiqueta: 'Categorías de gasto', icono: 'filter' },
+      { ruta: 'proveedores', etiqueta: 'Proveedores', icono: 'wallet' },
       { ruta: 'parametros', etiqueta: 'Parámetros', icono: 'sliders' },
     ],
   },

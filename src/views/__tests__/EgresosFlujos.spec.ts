@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DOMWrapper, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { avisoActual, clic, el, escribir, llamadas } from '@/__tests__/apoyo/interaccion'
+import { avisoActual, clic, el, elegirProveedor, escribir, llamadas } from '@/__tests__/apoyo/interaccion'
 import { abrirEgresos, datosDeEgresos, desmontar, EGRESOS, esperarBusqueda } from '@/__tests__/apoyo/montarEgresos'
 import { reiniciarSupabaseFalso, responderRpc, responderTabla } from '@/__tests__/apoyo/supabaseFalso'
 import type { FilaEgreso } from '@/servicios/egresos'
@@ -38,7 +38,7 @@ describe('Flujos de egresos', () => {
 
     await router.push('/egresos/nuevo')
     await flushPromises()
-    await escribir('#egr-proveedor', 'Softchoice')
+    await elegirProveedor('amazon')
     await escribir('#egr-monto', '1500')
     await escribir('#egr-categoria', 'Gastos de Proyectos')
     await escribir('#egr-subcategoria', '2')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contarLetras, levenshteinAcotado, normalizar, sonParecidos } from '../texto'
+import { contarLetras, levenshteinAcotado, normalizar, normalizarComoBd, sonParecidos } from '../texto'
 
 describe('normalizar', () => {
   it('quita tildes, signos y espacios repetidos', () => {
@@ -43,5 +43,39 @@ describe('sonParecidos', () => {
 describe('contarLetras', () => {
   it('cuenta solo letras, con acentos y ñ', () => {
     expect(contarLetras('A1 ñÁ-9')).toBe(3)
+  })
+})
+
+describe('normalizarComoBd (igual que interno.normalizar)', () => {
+  it('quita tildes, pasa a minúsculas y colapsa espacios', () => {
+    expect(normalizarComoBd('  Línea   Técnica ')).toBe('linea tecnica')
+  })
+  it('conserva los signos: «LT-» sigue siendo de 3 caracteres', () => {
+    expect(normalizarComoBd('LT-')).toBe('lt-')
+    expect(normalizarComoBd('LT-')).toHaveLength(3)
+  })
+  it('«CDW, Inc» y «CDW Inc» son distintos', () => {
+    expect(normalizarComoBd('CDW, Inc')).not.toBe(normalizarComoBd('CDW Inc'))
+  })
+  it('tolera null y undefined', () => {
+    expect(normalizarComoBd(null)).toBe('')
+    expect(normalizarComoBd(undefined)).toBe('')
+  })
+  it('la ñ pierde la tilde como en unaccent: «Ñandú» = «nandu», y «ÑANDÚ» igual', () => {
+    expect(normalizarComoBd('Ñandú')).toBe('nandu')
+    expect(normalizarComoBd('ÑANDÚ')).toBe('nandu')
+  })
+  it('mayúsculas con tildes, tabulaciones y saltos de línea se colapsan en un espacio', () => {
+    expect(normalizarComoBd('CORPORACIÓN\t\tDE   Línea\n Técnica')).toBe('corporacion de linea tecnica')
+  })
+  it('conserva signos como & # . , \' y paréntesis', () => {
+    expect(normalizarComoBd("  A&B #1, S.A. (O'Brien) ")).toBe("a&b #1, s.a. (o'brien)")
+  })
+  it('es idempotente y no cambia el largo de un nombre ya normalizado', () => {
+    const una = normalizarComoBd('  Pingüino   NORTE-Ñ ')
+    expect(normalizarComoBd(una)).toBe(una)
+  })
+  it('solo espacios da cadena vacía', () => {
+    expect(normalizarComoBd('   \t ')).toBe('')
   })
 })

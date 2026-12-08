@@ -11,7 +11,7 @@ Script local que lee el Excel `Modelo_Rentabilidad_por_Servicio_v3`, lo valida y
 
 ## Requisitos
 
-Node 22.18 o superior (el script corre con `node` y elimina los tipos de forma nativa; no hay dependencias nuevas) y `psql`. La migración 009 (`20261206200000_migracion.sql`) debe estar aplicada en la base destino.
+Node 22.18 o superior (el script corre con `node` y elimina los tipos de forma nativa; no hay dependencias nuevas) y `psql`. Las migraciones 009 (`20261206200000_migracion.sql`) y **010** (`20261207120000_proveedores.sql`, HU-06.4) deben estar aplicadas en la base destino, en ese orden y **antes** de la carga (D-3). Sin la 010 el SQL generado aborta en su paso 0 con `FALTA_MIGRACION_010`.
 
 ## Comandos
 
@@ -51,6 +51,7 @@ Si no se indica `--d14` ni `--d14-todos` y existe `revision-d14.csv` en la carpe
 | D30 | Las líneas con precio negativo (descuentos) se cargan con cantidad > 0 y precio < 0; una cantidad negativa se normaliza. Una factura con total negativo es error. |
 | D31 | Los clientes con el mismo nombre al normalizar se unifican en el que tiene más facturas; el otro nombre queda como alias. El control `clientes_n` cuenta los clientes resultantes (filas del Excel menos las unificadas). |
 | D32 | Los egresos sin proveedor se cargan con proveedor «Sin proveedor». |
+| D35 y D36 | La carga **crea los proveedores** del maestro (HU-06.4): uno por cada nombre distinto al normalizar (`interno.normalizar`: minúsculas, sin tildes, espacios colapsados, **con** signos; «CDW, Inc» y «CDW Inc» son distintos), con la grafía del primer egreso en orden de carga, `migrado = true` y código `PRV-####` generado por la base en orden alfabético del nombre normalizado. «Sin proveedor» se crea **desactivado**. Cada egreso histórico lleva `proveedor_id` y conserva en `proveedor` el texto original de QuickBooks. Si un proveedor con ese nombre ya existe (creado en la app o por el relleno de la 010) se reutiliza: no se marca como migrado y `revertir.sql` no lo borra. Los nombres de más de 100 caracteres se cargan tal cual (la base lo admite solo con `migrado`). |
 | D33 | Si las líneas de una factura traen referencias distintas, gana la de mayor subtotal (empate: la de la línea de menor N°). `facturado_<segmento>` es informativo. |
 | D34 | Los proyectos con fin anterior al inicio se cargan con las fechas tal cual. |
 
@@ -62,16 +63,16 @@ Los montos con más de 2 decimales se redondean **por fila** a centavos (mitad h
    1. `validar` y revisar `informe-validacion.md`.
    2. `plantilla-d14`; negocio completa `revision-d14.csv` (y `correcciones.csv` si hace falta).
    3. `validar` de nuevo hasta llegar a **0 errores**.
-2. **Base local limpia** (stub + migraciones 001 a 009): `generar`, aplicar `carga-….sql` y comprobar que el cuadre impreso da 0 en todos los controles bloqueantes. Para repetir: `psql … -f scripts/migracion/revertir.sql`.
+2. **Base local limpia** (stub + migraciones 001 a 010): `generar`, aplicar `carga-….sql` y comprobar que el cuadre impreso da 0 en todos los controles bloqueantes. Para repetir: `psql … -f scripts/migracion/revertir.sql`.
 3. **Staging**
-   1. Aplicar la 009 y correr los humos.
+   1. Aplicar la 009 y la 010, y correr los humos (`humo_migracion.sql` corre sobre 001 a 010).
    2. Restaurar en staging un volcado de producción, para que el ensayo choque con lo mismo que encontrará producción.
    3. Aplicar `ensayo-….sql`: debe terminar con el cuadre impreso y `ROLLBACK`.
    4. Aplicar `carga-….sql`.
    5. Revisar en la app los casos CP-10.1.1 a CP-10.1.3, CP-10.1.5 y CP-10.2.1 a CP-10.2.3.
 4. **Producción**
    1. Respaldo manual verificado.
-   2. Aplicar la 009.
+   2. Aplicar la 009 y después la 010 (la 010 y el front de proveedores salen juntos).
    3. Aplicar `ensayo-….sql`: verde y sin escribir nada.
    4. Aplicar `carga-….sql`.
    5. Abrir Reportes → «Cuadre de migración» y guardar el CSV del cuadre como evidencia.
@@ -97,12 +98,13 @@ Cada archivo es **una sola transacción**: si algo falla o el cuadre no da 0, no
 | `PERIODO_CERRADO_EN_RANGO` | Hay periodos cerrados entre 2025-01 y el mes de cierre. | Revisar el ambiente: la migración va antes de operar. |
 | `CHOQUE_DE_IDS` | Ya existen contratos, proyectos o facturas con esos identificadores. | Limpiar el ambiente de prueba o elegir otro. |
 | `CHOQUE_DE_MAESTROS` | En la base ya existe un cliente, servicio o subcategoría con el mismo nombre (p. ej. datos de prueba creados en Supabase). La carga aborta sin cargar nada. | Borrar esos registros de prueba antes de la carga y volver a aplicarla. |
-| `ORDEN_EGRESOS` / `VINCULOS_PERDIDOS` | Comprobación interna fallida (códigos fuera de orden o un vínculo no se resolvió). | No cargar; avisar a desarrollo. |
+| `FALTA_MIGRACION_010` | La base no tiene la tabla `proveedores` ni `egresos.proveedor_id`. | Aplicar la 010 y volver a cargar; no se escribió nada. |
+| `ORDEN_EGRESOS` / `VINCULOS_PERDIDOS` / `PROVEEDORES_PERDIDOS` | Comprobación interna fallida (códigos fuera de orden, un vínculo o un proveedor no se resolvió). | No cargar; avisar a desarrollo. |
 | `CUADRE_FALLIDO` | Algún control bloqueante no cuadra (la clave va en `DETAIL`). | No hay nada cargado; revisar el informe y el control. |
 
 ## Reversión de datos
 
-`revertir.sql` deshace los **datos** migrados (periodos cerrados, `migrado_hasta`, egresos y facturas históricos, maestros con `migrado = true` y `migracion_controles`) en una sola transacción y deja la bitácora «Revertir migración». La bitácora de la carga no se borra (solo inserción). Si alguna factura o egreso del sistema usa un servicio, cliente u otro maestro migrado, `revertir.sql` aborta por clave foránea sin borrar nada (hay que quitar antes esa dependencia); si octubre de 2026 ya se cerró desde la app, hay que reabrirlo primero. En producción la reversión preferida es **restaurar el respaldo**.
+`revertir.sql` deshace los **datos** migrados (periodos cerrados, `migrado_hasta`, egresos y facturas históricos, maestros con `migrado = true`, incluidos los proveedores migrados si existe la tabla, y `migracion_controles`) en una sola transacción y deja la bitácora «Revertir migración». La bitácora de la carga no se borra (solo inserción). Si alguna factura o egreso del sistema usa un servicio, cliente u otro maestro migrado, `revertir.sql` aborta por clave foránea sin borrar nada (hay que quitar antes esa dependencia); si octubre de 2026 ya se cerró desde la app, hay que reabrirlo primero. En producción la reversión preferida es **restaurar el respaldo**.
 
 ```bash
 psql "$SIFI_DB_URL" -v ON_ERROR_STOP=1 -f scripts/migracion/revertir.sql
@@ -117,3 +119,15 @@ npm run migracion -- generar-muestra        # regenera supabase/tests/fixtures/m
 ```
 
 El libro sintético (`__tests__/fixtures/datos-sinteticos.ts`) cubre una vez cada regla: egresos de 2024 excluidos, «NOT approved» aprobado y rechazado, devolución, octubre de 2026 abierto, D29 a D34.
+
+## Advertencias de proveedores (`validar`)
+
+La columna de origen es «Proveedor / concepto»: puede traer conceptos que no son proveedores (comisiones, transferencias) y variantes que solo difieren en los signos. Por eso `validar` informa, sin bloquear:
+
+| Código | Qué informa |
+|---|---|
+| `W-PRV-RESUMEN` | Cuántos proveedores se crearán (uno por nombre normalizado distinto). |
+| `W-PRV-LARGO` | Cada nombre de más de 100 caracteres (se carga tal cual, como migrado). |
+| `W-PRV-PARECIDOS` | Pares que `sonParecidos` considera iguales pero que **no** se fusionan (p. ej. «CDW, Inc» y «CDW Inc»). Después de cargar, el administrador desactiva o renombra los que sobren desde Proveedores, sin tocar los egresos. |
+
+El informe lista los pares parecidos en la sección «Proveedores que se crearán».

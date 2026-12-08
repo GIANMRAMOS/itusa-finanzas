@@ -61,7 +61,9 @@ const filasAtributos = computed(() => {
   const f = egreso.value
   if (!f) return []
   const grupo = f.grupo ? (GRUPO[f.grupo] ?? f.grupo) : null
+  const proveedor = `${f.proveedor} · ${f.proveedor_codigo}${f.proveedor_activo ? '' : ' (inactivo)'}`
   const filas: { atributo: string; valor: string }[] = [
+    { atributo: 'Proveedor', valor: proveedor },
     { atributo: 'Categoría / subcategoría', valor: `${f.categoria} / ${f.subcategoria}` },
     { atributo: 'Naturaleza · grupo', valor: [NATURALEZA[f.naturaleza] ?? f.naturaleza, grupo].filter(Boolean).join(' · ') },
     { atributo: 'Cliente', valor: f.cliente_efectivo_nombre ?? '—' },
@@ -81,6 +83,8 @@ const filasAtributos = computed(() => {
     ['Cliente de origen', f.cliente_origen],
     ['Observación', f.observacion],
   ]
+  // El texto original solo se muestra si difiere del nombre vigente (p. ej. migrados fusionados o renombrados).
+  if (f.proveedor_original !== f.proveedor) filas.push({ atributo: 'Texto original', valor: f.proveedor_original })
   for (const [atributo, valor] of deQuickBooks) if (valor) filas.push({ atributo, valor })
   filas.push({ atributo: 'Origen', valor: textoOrigen(f.origen, f.lote_codigo) })
   return filas

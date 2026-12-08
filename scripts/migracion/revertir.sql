@@ -11,12 +11,14 @@
 --   3. borra los egresos históricos;
 --   4. borra las facturas históricas (sus líneas caen en cascada);
 --   5. borra los maestros con migrado = true (proyectos, contratos, técnicos, clientes con sus alias, subcategorías y servicios);
---   6. borra los valores de control (migracion_controles);
---   7. deja la bitácora «Revertir migración».
+--   6. borra los proveedores con migrado = true, solo si la tabla existe (migración 010, HU-06.4); los proveedores que ya
+--      existían antes de la carga (creados en la app o por el relleno de la 010) no están marcados y se conservan;
+--   7. borra los valores de control (migracion_controles);
+--   8. deja la bitácora «Revertir migración».
 --
 -- La bitácora de la carga NO se borra (es de solo inserción): queda como rastro, junto con las entradas «Eliminar …».
 -- Si algo del sistema ya depende de lo migrado (un egreso vinculado a una línea histórica, una factura de un cliente
--- migrado…) la clave foránea lo impide y se deshace todo sin perder nada.
+-- migrado, un egreso del sistema con un proveedor migrado…) la clave foránea lo impide y se deshace todo sin perder nada.
 -- Si octubre de 2026 ya se cerró desde la app, falla con MES_CERRADO: primero hay que reabrirlo.
 -- =============================================================================
 \set ON_ERROR_STOP on
@@ -36,6 +38,7 @@ declare
   v_clientes   integer;
   v_categorias integer;
   v_servicios  integer;
+  v_proveedores integer := 0;
   v_controles  integer;
 begin
   -- 1 y 2. Periodos cerrados por la migración y marca de migrado_hasta.
@@ -67,11 +70,18 @@ begin
   delete from public.servicios where migrado;
   get diagnostics v_servicios = row_count;
 
-  -- 6. Valores de control.
+  -- 6. Proveedores migrados. Los egresos históricos ya se borraron, así que solo quedan los del sistema que los usen (la clave foránea lo impide).
+  -- Dinámico para que el script siga sirviendo si la 010 se revirtió y la tabla ya no existe.
+  if to_regclass('public.proveedores') is not null then
+    execute 'delete from public.proveedores where migrado';
+    get diagnostics v_proveedores = row_count;
+  end if;
+
+  -- 7. Valores de control.
   delete from public.migracion_controles;
   get diagnostics v_controles = row_count;
 
-  -- 7. Rastro en la bitácora.
+  -- 8. Rastro en la bitácora.
   perform interno.registrar(
     'Revertir migración', 'migracion', 'EP-10',
     format('Se revirtieron %s facturas, %s egresos y %s periodos cerrados.', v_facturas, v_egresos, v_periodos),
@@ -79,7 +89,7 @@ begin
       'periodos', v_periodos, 'egresos', v_egresos, 'facturas', v_facturas,
       'proyectos', v_proyectos, 'contratos', v_contratos, 'tecnicos', v_tecnicos,
       'alias', v_alias, 'clientes', v_clientes, 'categorias', v_categorias,
-      'servicios', v_servicios, 'controles', v_controles));
+      'servicios', v_servicios, 'proveedores', v_proveedores, 'controles', v_controles));
 end
 $rev$;
 

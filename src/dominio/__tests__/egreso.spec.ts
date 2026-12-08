@@ -57,8 +57,13 @@ const contexto = (extra: Partial<ContextoEgreso> = {}): ContextoEgreso => ({
     { mes: '2026-10-01', estado: 'abierto' },
   ],
   categorias,
-  egresos: [{ codigo: 'E-00001', fecha: '2026-12-03', proveedor: 'CDW', monto: 186.5, estado: 'aprobado' }],
+  egresos: [{ codigo: 'E-00001', fecha: '2026-12-03', proveedor: 'CDW', proveedor_id: 1, monto: 186.5, estado: 'aprobado' }],
   umbral: 1000,
+  proveedores: [
+    { id: 1, activo: true },
+    { id: 2, activo: true },
+    { id: 3, activo: false },
+  ],
   contratos: [{ codigo: 'CTR-007', cliente_id: 1 }],
   proyectos: [{ codigo: 'PRY-1287', cliente_id: 1 }],
   factura: { buscada: '3884', fila: factura3884, lineas },
@@ -67,7 +72,8 @@ const contexto = (extra: Partial<ContextoEgreso> = {}): ContextoEgreso => ({
 
 const formCdw = (extra: Partial<FormEgreso> = {}): FormEgreso => ({
   ...formEgresoVacio('2026-12-05'),
-  proveedor: 'Dell',
+  proveedorId: '2',
+  proveedorTexto: 'Dell · PRV-0002',
   monto: '186.50',
   categoria: 'Gastos de Proyectos',
   subcategoriaId: '1',
@@ -99,13 +105,24 @@ describe('validarEgreso', () => {
     expect(quedaPendiente(-2000, 1000)).toBe(true)
   })
 
-  it('CP-02.1.4: fecha de mes cerrado, futura, proveedor corto y monto cero', () => {
+  it('CP-02.1.4: fecha de mes cerrado, futura y monto cero', () => {
     expect(textos(formCdw({ fecha: '2026-09-10' }))).toContain('Sep 2026 está cerrado: no admite registros.')
     expect(textos(formCdw({ fecha: '2026-12-06' }))).toContain('La fecha de pago no puede ser futura.')
     expect(textos(formCdw({ fecha: '2026-13-01' }))).toContain('Fecha de pago inválida.')
-    expect(textos(formCdw({ proveedor: 'A' }))).toContain('El proveedor debe tener al menos 2 caracteres.')
     expect(textos(formCdw({ monto: '0' }))).toContain('El monto debe ser distinto de $0.')
     expect(textos(formCdw({ monto: 'abc' }))).toContain('El monto debe ser distinto de $0.')
+  })
+
+  it('CP-06.4.11: sin proveedor elegido pide uno de la lista y bloquea', () => {
+    const r = validarEgreso(formCdw({ proveedorId: '', proveedorTexto: 'cdw' }), contexto())
+    expect(r.hallazgos.map((h) => h.texto)).toContain('Elige un proveedor de la lista.')
+    expect(r.errores).toBe(1)
+    expect(r.hallazgos.every((h) => h.tipo !== 'ok')).toBe(true)
+  })
+
+  it('CP-06.4.12: un proveedor desactivado o que ya no existe da error', () => {
+    expect(textos(formCdw({ proveedorId: '3' }))).toContain('El proveedor está desactivado: elige otro.')
+    expect(textos(formCdw({ proveedorId: '99' }))).toContain('El proveedor está desactivado: elige otro.')
   })
 
   it('un mes sin fila en periodos se considera abierto', () => {
@@ -128,7 +145,7 @@ describe('validarEgreso', () => {
   })
 
   it('CP-02.1.7: detecta el duplicado y avisa con el código, proveedor, monto y fecha', () => {
-    const r = validarEgreso(formCdw({ proveedor: 'cdw ' }), contexto())
+    const r = validarEgreso(formCdw({ proveedorId: '1' }), contexto())
     expect(r.hallazgos.map((h) => h.texto)).toContain('Posible duplicado: E-00001 (CDW, $186.50, 2026-12-03).')
     expect(r.advertencias).toBeGreaterThan(0)
     expect(r.hallazgos[0]?.texto).toBe('Sin errores. Revisa las advertencias.')
@@ -225,12 +242,14 @@ describe('cálculos', () => {
   })
 
   it('posibleDuplicado: borde de 3 días, ignora rechazados y distingue el signo', () => {
-    const base = { codigo: 'E-1', proveedor: 'CDW', monto: 186.5, estado: 'aprobado', fecha: '2026-12-02' }
-    const consulta = { proveedor: 'cdw', monto: 186.5, fecha: '2026-12-05' }
+    const base = { codigo: 'E-1', proveedor: 'CDW', proveedor_id: 1, monto: 186.5, estado: 'aprobado', fecha: '2026-12-02' }
+    const consulta = { proveedorId: 1, monto: 186.5, fecha: '2026-12-05' }
     expect(posibleDuplicado([base], consulta)).toBeDefined()
     expect(posibleDuplicado([{ ...base, fecha: '2026-12-01' }], consulta)).toBeUndefined()
     expect(posibleDuplicado([{ ...base, estado: 'rechazado' }], consulta)).toBeUndefined()
     expect(posibleDuplicado([base], { ...consulta, monto: -186.5 })).toBeUndefined()
+    // Mismo texto de proveedor pero otro proveedor del maestro: no es duplicado.
+    expect(posibleDuplicado([base], { ...consulta, proveedorId: 2 })).toBeUndefined()
   })
 })
 
@@ -286,6 +305,14 @@ describe('listado', () => {
     expect(filtrarEgresos(listado, 'Por aprobar', 'Todas', '').map((f) => f.id)).toEqual([2, 7])
     expect(filtrarEgresos(listado, 'Rechazados', 'Todas', '').map((f) => f.id)).toEqual([3])
     expect(filtrarEgresos(listado, 'Todos', 'General', '').map((f) => f.id)).toEqual([3])
+  })
+
+  it('HU-06.4: la búsqueda también encuentra por el código del proveedor', () => {
+    const filas = [
+      fila({ id: 1, codigo: 'E-00001', proveedor: 'CDW Corporation', proveedor_codigo: 'PRV-0001' }),
+      fila({ id: 2, codigo: 'E-00002', proveedor: 'Amazon Business', proveedor_codigo: 'PRV-0002' }),
+    ]
+    expect(filtrarEgresos(filas, 'Todos', 'Todas', 'prv-0002').map((f) => f.id)).toEqual([2])
   })
 
   it('CP-02.5.3: busca por código, proveedor, descripción y subcategoría sin tildes', () => {

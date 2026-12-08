@@ -1,22 +1,31 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { OpcionCampo } from '@/components/datos/tipos'
 import PanelValidacion from '@/components/feedback/PanelValidacion.vue'
 import Campo from '@/components/form/Campo.vue'
+import CampoBusqueda from '@/components/form/CampoBusqueda.vue'
 import VinculoEgreso, { type VinculoForm } from '@/components/form/VinculoEgreso.vue'
 import PanelLateral from '@/components/layout/PanelLateral.vue'
+import { usePermisos } from '@/composables/usePermisos'
 import { GRUPO, NATURALEZA } from '@/dominio/catalogos'
 import { formatoMoneda } from '@/dominio/dinero'
 import { formEgresoVacio, validarEgreso, type FacturaBuscada, type FormEgreso } from '@/dominio/egreso'
 import { traducirError } from '@/dominio/errores'
+import {
+  buscarProveedores,
+  MENSAJE_BUSQUEDA_CORTA,
+  MENSAJE_BUSQUEDA_VACIA,
+} from '@/dominio/proveedor'
 import { puedeGuardar } from '@/dominio/validacion'
 import type { DatosEgresoRpc, VinculoEgresoRpc } from '@/servicios/egresos'
+import type { FilaProveedor } from '@/servicios/proveedores'
 import { useAvisosStore } from '@/stores/avisos'
 import { useEgresosStore } from '@/stores/egresos'
 import { useCategoriasStore } from '@/stores/maestros/categorias'
 import { useContratosStore } from '@/stores/maestros/contratos'
 import { useParametrosStore } from '@/stores/maestros/parametros'
+import { useProveedoresStore } from '@/stores/maestros/proveedores'
 import { useProyectosStore } from '@/stores/maestros/proyectos'
 
 const router = useRouter()
@@ -25,10 +34,13 @@ const categorias = useCategoriasStore()
 const contratos = useContratosStore()
 const proyectos = useProyectosStore()
 const parametros = useParametrosStore()
+const proveedores = useProveedoresStore()
+const { puede } = usePermisos()
 const avisos = useAvisosStore()
 
 const form = reactive<FormEgreso>(formEgresoVacio(''))
 const factura = ref<FacturaBuscada | null>(null)
+const proveedorElegido = ref<FilaProveedor | null>(null)
 const listo = ref(false)
 const confirmado = ref(false)
 const guardando = ref(false)
@@ -50,6 +62,24 @@ const advertencias = computed(() => resultado.value?.advertencias ?? 0)
 const textosAdvertencia = computed(() => hallazgos.value.filter((h) => h.tipo === 'warn').map((h) => h.texto))
 const subcategoria = computed(() => resultado.value?.subcategoria ?? null)
 const esDirecto = computed(() => subcategoria.value?.naturaleza === 'directo')
+
+// El formulario guarda solo el id del proveedor elegido; al editar el texto la elección se pierde.
+watch(proveedorElegido, (elegido) => {
+  form.proveedorId = elegido ? String(elegido.id) : ''
+})
+
+const buscarProveedor = (texto: string) => buscarProveedores(proveedores.filas, texto)
+const textoProveedor = (p: FilaProveedor) => ({ principal: p.nombre, secundario: p.codigo })
+const errorProveedor = computed(() =>
+  form.proveedorTexto.trim() !== '' && form.proveedorId === '' ? 'Elige un proveedor de la lista.' : undefined,
+)
+const puedeCrearProveedor = computed(() => puede('maestros.editar'))
+const anunciarProveedores = (n: number): string => (n === 1 ? '1 proveedor' : `${n} proveedores`)
+
+/** Al volver a esta pestaña tras crear un proveedor en otra, el selector lo encuentra sin recargar la página. */
+function recargarProveedores(): void {
+  if (document.visibilityState !== 'hidden') void proveedores.cargar(true)
+}
 
 // Si cambian las advertencias, la confirmación anterior ya no vale.
 watch(
@@ -104,7 +134,7 @@ function cerrar(): void {
 function armarDatos(): DatosEgresoRpc {
   return {
     fecha: form.fecha,
-    proveedor: form.proveedor,
+    proveedor_id: form.proveedorId ? Number(form.proveedorId) : null,
     descripcion: form.descripcion,
     monto: form.monto,
     devolucion: form.devolucion,
@@ -151,6 +181,13 @@ onMounted(async () => {
   await Promise.all([store.cargar(true), store.cargarApoyo()])
   Object.assign(form, formEgresoVacio(parametros.hoy ?? ''))
   listo.value = true
+  window.addEventListener('focus', recargarProveedores)
+  document.addEventListener('visibilitychange', recargarProveedores)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('focus', recargarProveedores)
+  document.removeEventListener('visibilitychange', recargarProveedores)
 })
 </script>
 
@@ -168,7 +205,34 @@ onMounted(async () => {
             <span>Es una devolución</span>
           </label>
         </div>
-        <Campo id="egr-proveedor" v-model="form.proveedor" etiqueta="Proveedor" requerido ancho2 />
+        <CampoBusqueda
+          id="egr-proveedor"
+          v-model="proveedorElegido"
+          v-model:texto="form.proveedorTexto"
+          etiqueta="Proveedor"
+          requerido
+          ancho2
+          placeholder="Escribe al menos 3 letras del nombre o el código"
+          :buscar="buscarProveedor"
+          :texto-opcion="textoProveedor"
+          :clave-opcion="(p) => p.id"
+          :mensaje-corto="MENSAJE_BUSQUEDA_CORTA"
+          :mensaje-vacio="MENSAJE_BUSQUEDA_VACIA"
+          :anunciar-resultados="anunciarProveedores"
+          :error="errorProveedor"
+        >
+          <template #vacio="{ texto }">
+            <RouterLink
+              v-if="puedeCrearProveedor"
+              :to="{ name: 'proveedores-nuevo', query: { nombre: texto.trim() } }"
+              target="_blank"
+              class="itu-link"
+            >
+              Crear proveedor
+            </RouterLink>
+            <span v-else class="itu-field__help">Pide al administrador de maestros que lo cree.</span>
+          </template>
+        </CampoBusqueda>
         <Campo id="egr-descripcion" v-model="form.descripcion" etiqueta="Descripción" tipo="area" ancho2 />
         <Campo
           id="egr-categoria"

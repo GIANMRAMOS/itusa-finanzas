@@ -10,7 +10,7 @@
 | EP-03 | Horas y tickets | Must | 4 | [historias/EP-03-horas.md](historias/EP-03-horas.md) |
 | EP-04 | Carga masiva | Should | 5 | [historias/EP-04-carga-masiva.md](historias/EP-04-carga-masiva.md) |
 | EP-05 | Maestros comerciales | Must | 6 | [historias/EP-05-maestros-comerciales.md](historias/EP-05-maestros-comerciales.md) |
-| EP-06 | Maestros de costos y parámetros | Must | 3 | [historias/EP-06-maestros-costos.md](historias/EP-06-maestros-costos.md) |
+| EP-06 | Maestros de costos y parámetros | Must | 4 | [historias/EP-06-maestros-costos.md](historias/EP-06-maestros-costos.md) |
 | EP-07 | Cierre de periodo | Must | 3 | [historias/EP-07-cierre.md](historias/EP-07-cierre.md) |
 | EP-08 | Reportes de rentabilidad | Should | 5 | [historias/EP-08-reportes.md](historias/EP-08-reportes.md) |
 | EP-09 | Inicio y bitácora | Should | 2 | [historias/EP-09-inicio-bitacora.md](historias/EP-09-inicio-bitacora.md) |
@@ -100,6 +100,7 @@ El cierre (EP-07) depende de que existan facturas, egresos y horas, y los report
   - Personal: pago, cargas, otros costos, horas productivas y costo hora. Los subcontratados se costean vía egresos.
   - Categorías y subcategorías de gasto, con naturaleza y grupo, y reclasificación con aviso de impacto.
   - Parámetros: fracción facturable, mínimo por ticket, tarifa estándar, umbral de aprobación y alerta de vencimiento.
+  - Proveedores: nombre (máx. 100 caracteres) y código interno generado por el sistema (`PRV-0001`), con búsqueda desde la 3.ª letra al registrar un egreso; solo el administrador de maestros los crea (HU-06.4, D35 a D37).
 - **Done cuando:** un técnico de planilla sin horas productivas impide registrar sus horas, y cada cambio de parámetros queda en la bitácora.
 
 ## EP-07 · Cierre de periodo

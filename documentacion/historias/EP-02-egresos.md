@@ -12,13 +12,14 @@ Como **analista de finanzas**, quiero **registrar un gasto con su fecha de pago,
 
 **Notas de negocio:**
 - La naturaleza y el grupo se deducen de la subcategoría y son de solo lectura.
+- El proveedor **se elige del maestro de proveedores** (HU-06.4, D35 a D37); ya no se escribe texto libre. Los desactivados no se pueden elegir. El egreso muestra el nombre vigente del proveedor.
 - Un monto negativo solo vale para una devolución.
 - Desde el umbral, el egreso queda "Pendiente". Por debajo, queda "Aprobado".
 
 **Criterios de aceptación:**
 ```gherkin
 Escenario 1: Egreso bajo el umbral
-  Dado un egreso de $186.50 del proveedor "CDW", subcategoría "Hardware", en un mes abierto
+  Dado un egreso de $186.50 del proveedor "CDW Corporation" (elegido del maestro de proveedores), subcategoría "Hardware", en un mes abierto
   Cuando pulso "Registrar egreso"
   Entonces queda "Aprobado" con un ID E-##### (ajuste de formato: H8 del modelo de datos; el prototipo usaba E-S###)
   Y aparece el aviso "Egreso registrado y aprobado."
@@ -31,9 +32,9 @@ Escenario 2: Egreso desde el umbral
   Y al registrarlo queda "Pendiente" y no afecta el resultado
 
 Escenario 3: Validaciones de datos
-  Dado una fecha de pago futura o en un mes cerrado, un proveedor de menos de 2 caracteres, un monto 0, o una subcategoría que no corresponde a la categoría
+  Dado una fecha de pago futura o en un mes cerrado, sin proveedor elegido del maestro (o con uno desactivado), un monto 0, o una subcategoría que no corresponde a la categoría
   Cuando reviso la validación
-  Entonces se muestra el error correspondiente y "Registrar egreso" queda deshabilitado
+  Entonces se muestra el error correspondiente ("Elige un proveedor de la lista." o "El proveedor está desactivado: elige otro.") y "Registrar egreso" queda deshabilitado
 
 Escenario 4: Devolución
   Dado un monto negativo
@@ -42,7 +43,7 @@ Escenario 4: Devolución
   Y al marcarlo, el error desaparece
 
 Escenario 5: Posible duplicado
-  Dado un egreso del mismo proveedor y el mismo monto registrado hace menos de 3 días
+  Dado un egreso del mismo proveedor del maestro y el mismo monto registrado hace menos de 3 días
   Cuando reviso la validación
   Entonces se muestra la advertencia "Posible duplicado: E-xxx (…)" y el registro exige confirmación
 

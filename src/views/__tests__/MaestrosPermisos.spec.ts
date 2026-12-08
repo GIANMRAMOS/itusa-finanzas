@@ -26,6 +26,7 @@ const LISTADOS: Array<[string, string, string]> = [
   ['Proyectos', '/maestros/proyectos', 'Nuevo proyecto'],
   ['Personal', '/maestros/personal', 'Nuevo técnico'],
   ['Categorías', '/maestros/categorias', 'Nueva subcategoría'],
+  ['Proveedores', '/maestros/proveedores', 'Nuevo proveedor'],
 ]
 
 describe('listados de maestros: botón de crear según rol', () => {
@@ -44,6 +45,43 @@ describe('listados de maestros: botón de crear según rol', () => {
       expect(w.find('table').exists()).toBe(true)
     },
   )
+})
+
+describe('proveedores: alta restringida al rol maestros', () => {
+  it('maestros ve Guardar proveedor y Cancelar al editar; analista y gerencia solo Cerrar', async () => {
+    await abrirMaestro('/maestros/proveedores/1', ['maestros'])
+    await flushPromises()
+    expect(textosDeAcciones()).toEqual(expect.arrayContaining(['Guardar proveedor', 'Cancelar']))
+    desmontarMaestro()
+    for (const rol of ['analista', 'gerencia']) {
+      setActivePinia(createPinia())
+      await abrirMaestro('/maestros/proveedores/1', [rol])
+      await flushPromises()
+      expect(textosDeAcciones()).not.toContain('Guardar proveedor')
+      expect(textosDeAcciones()).toContain('Cerrar')
+      desmontarMaestro()
+    }
+  })
+
+  it('maestros abre el alta y el panel dice «Guardar proveedor»', async () => {
+    const { router } = await abrirMaestro('/maestros/proveedores/nuevo', ['maestros'])
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('proveedores-nuevo')
+    expect(textosDeAcciones()).toContain('Guardar proveedor')
+  })
+
+  it.each(['analista', 'gerencia'])('%s: «nuevo» lo redirige fuera del alta y no ve el panel de guardar', async (rol) => {
+    const { router } = await abrirMaestro('/maestros/proveedores/nuevo', [rol])
+    await flushPromises()
+    expect(router.currentRoute.value.name).not.toBe('proveedores-nuevo')
+    expect(textosDeAcciones()).not.toContain('Guardar proveedor')
+  })
+
+  it.each(['analista', 'gerencia'])('%s ve el listado con los proveedores en solo lectura', async (rol) => {
+    const { w } = await abrirMaestro('/maestros/proveedores', [rol])
+    expect(w.text()).toContain('CDW Corporation')
+    expect(w.text()).toContain('Old Vendor Inc')
+  })
 })
 
 describe('parámetros', () => {

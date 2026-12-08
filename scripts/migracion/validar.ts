@@ -25,6 +25,7 @@ import {
   type Segmento,
 } from './mapeos.ts'
 import { aCentavos, decimales, normalizarBD, sonParecidos } from './normalizar.ts'
+import { agruparProveedores, LARGO_MAXIMO_PROVEEDOR, proveedoresLargos, proveedoresParecidos, type ProveedorDestino } from './proveedores.ts'
 
 export interface OpcionesValidacion {
   /** Primer día migrable (los egresos anteriores se excluyen por rango). */
@@ -115,6 +116,10 @@ export interface ResultadoValidacion {
   muestreo: { facturas: number[]; egresos: number[] }
   /** Clientes que se cargan (uno por nombre normalizado) y los que se unifican en ellos (D31). */
   clientesResueltos: ClienteResuelto[]
+  /** Proveedores que se crearán (HU-06.4, D36): uno por nombre normalizado distinto de los egresos migrables. */
+  proveedores: ProveedorDestino[]
+  /** Pares de proveedores con nombres parecidos que NO se fusionan (nombres originales). */
+  proveedoresParecidos: [string, string][]
 }
 
 const HOJA_CATEGORIAS = 'Categorias_Gasto'
@@ -602,6 +607,23 @@ export function validarFuente(fuente: Fuente, opciones: OpcionesValidacion): Res
     agregar(advertencia('W-EGR-SIN-NATURALEZA-RESUMEN', 'Costos', null, `${sinNaturaleza.total} fila(s) sin naturaleza: ${sinNaturaleza.fueraDeRango} fuera del rango, ${sinNaturaleza.enRango} dentro (${sinNaturaleza.sinFechaOMonto} sin fecha o monto, ${sinNaturaleza.conFechaYMonto} con ambos).`))
   }
 
+  // HU-06.4 (D35 y D36): la carga crea un proveedor por cada nombre normalizado distinto; se informa antes de generar.
+  const nombresProveedor = fuente.egresos
+    .filter((e) => clasificacion.get(e.fila) === 'migrable' && e.fecha !== null)
+    .sort((a, b) => (a.fecha! < b.fecha! ? -1 : a.fecha! > b.fecha! ? 1 : a.fila - b.fila))
+    .map((e) => e.proveedor ?? PROVEEDOR_POR_DEFECTO)
+  const proveedores = agruparProveedores(nombresProveedor, PROVEEDOR_POR_DEFECTO)
+  const parecidosProveedores = proveedoresParecidos(proveedores)
+  if (proveedores.length > 0) {
+    agregar(advertencia('W-PRV-RESUMEN', 'Costos', null, `Se crearán ${proveedores.length} proveedor(es) en el maestro, uno por cada nombre distinto al normalizar (con «${PROVEEDOR_POR_DEFECTO}» desactivado). Revise y desactive o renombre los que sean conceptos y no proveedores.`))
+  }
+  for (const p of proveedoresLargos(proveedores)) {
+    agregar(advertencia('W-PRV-LARGO', 'Costos', null, `El proveedor / concepto «${p.nombre.slice(0, 60)}…» tiene ${p.nombre.length} caracteres (el máximo en la app es ${LARGO_MAXIMO_PROVEEDOR}): se carga tal cual, marcado como migrado.`))
+  }
+  if (parecidosProveedores.length > 0) {
+    agregar(advertencia('W-PRV-PARECIDOS', 'Costos', null, `${parecidosProveedores.length} par(es) de proveedores con nombres parecidos (se crean separados; revíselos y desactive los repetidos en Proveedores): ${parecidosProveedores.slice(0, 10).map(([a, b]) => `«${a}» ~ «${b}»`).join('; ')}${parecidosProveedores.length > 10 ? '; …' : ''}`))
+  }
+
   // Pregunta 8: proyectos sin inicio → fecha de su primera factura y, si no hay, de su primer egreso.
   const respaldoInicio = inicioDeRespaldoPorProyecto(grupos, fuente.egresos, clasificacion)
   for (const [codigo, p] of proyectosPorCodigo) {
@@ -670,6 +692,7 @@ export function validarFuente(fuente: Fuente, opciones: OpcionesValidacion): Res
     egresosMigrables,
     clientesUnificados: contarUnificados(clientesResueltos),
     egresosSinProveedor: sinProveedor.n,
+    proveedores: proveedores.length,
     notApprovedEnRango: notApprovedEnRango.length,
   }
 
@@ -684,6 +707,8 @@ export function validarFuente(fuente: Fuente, opciones: OpcionesValidacion): Res
     notApprovedEnRango,
     clientesParecidos,
     clientesResueltos,
+    proveedores,
+    proveedoresParecidos: parecidosProveedores,
     muestreo: {
       facturas: muestrear(numerosFactura, 10, 2026).sort((a, b) => a - b),
       egresos: muestrear(filasMigrables, 10, 2026).sort((a, b) => a - b),

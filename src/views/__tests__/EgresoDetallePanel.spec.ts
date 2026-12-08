@@ -41,6 +41,31 @@ describe('Contenido del detalle', () => {
     expect(panel()).toContain('Sistema')
   })
 
+  it('Esc. 9: un egreso de un proveedor desactivado muestra nombre, código y la etiqueta «inactivo»', async () => {
+    responderTabla('v_egresos_listado', [
+      { ...EGRESOS[0]!, proveedor: 'Old Vendor Inc', proveedor_id: 5, proveedor_codigo: 'PRV-0005', proveedor_activo: false, proveedor_original: 'Old Vendor Inc' },
+    ])
+    await abrirEgresos('/egresos/1', ['analista'])
+    expect(document.querySelector('.app-dhead')?.textContent).toContain('Old Vendor Inc')
+    expect(panel()).toContain('Old Vendor Inc · PRV-0005 (inactivo)')
+    expect(panel()).not.toContain('Texto original')
+  })
+
+  it('un proveedor activo no lleva la etiqueta «inactivo» ni «Texto original» si coincide', async () => {
+    await abrirEgresos('/egresos/1', ['analista'])
+    expect(panel()).toContain('CDW · PRV-0001')
+    expect(panel()).not.toContain('(inactivo)')
+    expect(panel()).not.toContain('Texto original')
+  })
+
+  it('un migrado con texto original distinto del nombre vigente muestra «Texto original»', async () => {
+    responderTabla('v_egresos_listado', [{ ...EGRESOS[0]!, proveedor: 'CDW Corporation', proveedor_original: 'CDW, Inc.' }])
+    await abrirEgresos('/egresos/1', ['analista'])
+    expect(panel()).toContain('CDW Corporation · PRV-0001')
+    expect(panel()).toContain('Texto original')
+    expect(panel()).toContain('CDW, Inc.')
+  })
+
   it('un gasto general muestra "no aplica" en el vínculo', async () => {
     await abrirEgresos('/egresos/3', ['analista'])
     const kpis = Array.from(document.querySelectorAll('.itu-kpi')).map((k) => k.textContent ?? '')

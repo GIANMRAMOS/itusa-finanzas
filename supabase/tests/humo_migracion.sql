@@ -1,7 +1,8 @@
--- Pruebas de humo de la migración 009 (migración del histórico, EP-10): objetos, carga de la muestra sintética,
--- orígenes, códigos, segmento, cierre de los meses migrados, reglas D29 a D34, cuadre, movimientos por origen,
--- RPC que rechazan lo histórico, cierre y reapertura, ensayo, reversión y permisos.
--- Se ejecuta sobre una BASE NUEVA con stub_supabase.sql + 001 a 009 aplicadas, desde la RAÍZ del repositorio
+-- Pruebas de humo de la migración 009 (migración del histórico, EP-10) y de su adaptación a la 010 (proveedores, HU-06.4):
+-- objetos, carga de la muestra sintética, orígenes, códigos, segmento, cierre de los meses migrados, reglas D29 a D34,
+-- proveedores migrados (PM1 a PM4), cuadre, movimientos por origen, RPC que rechazan lo histórico, cierre y reapertura,
+-- ensayo, reversión y permisos.
+-- Se ejecuta sobre una BASE NUEVA con stub_supabase.sql + 001 a 010 aplicadas, desde la RAÍZ del repositorio
 -- (los \i y los \! usan rutas relativas a la raíz):
 --   psql -d <base> -f supabase/tests/humo_migracion.sql
 -- Todos los casos deben dar ✅. Corre de principio a fin en una sola base: el ensayo (caso 18) va antes de la carga
@@ -94,10 +95,11 @@ end $f$;
 -- Identificadores por nombre o número, para no depender de los ids.
 create function pg_temp.fid(num int) returns bigint language sql as $f$ select id from public.facturas where facturas.num = $1 $f$;
 create function pg_temp.eid(prov text) returns bigint language sql as $f$ select id from public.egresos where proveedor = prov order by id limit 1 $f$;
+create function pg_temp.pid(nom text) returns bigint language sql as $f$ select id from public.proveedores where nombre_norm = interno.normalizar($1) $f$;
 create function pg_temp.cid(nom text) returns bigint language sql as $f$ select id from public.clientes where nombre = nom $f$;
 create function pg_temp.lid(num int, n int) returns bigint language sql as $f$
   select fl.id from public.factura_lineas fl join public.facturas f on f.id = fl.factura_id where f.num = $1 and fl.n = $2 $f$;
-grant execute on function pg_temp.fid(int), pg_temp.eid(text), pg_temp.cid(text), pg_temp.lid(int, int) to public;
+grant execute on function pg_temp.fid(int), pg_temp.eid(text), pg_temp.pid(text), pg_temp.cid(text), pg_temp.lid(int, int) to public;
 
 create temp table memo (k text primary key, v numeric);
 grant all on memo to public;
@@ -143,11 +145,12 @@ select pg_temp.afirmar('18a. Ensayo: 0 facturas, líneas, egresos y controles; m
   $$select (select count(*) from public.facturas) = 0 and (select count(*) from public.factura_lineas) = 0
       and (select count(*) from public.egresos) = 0 and (select count(*) from public.migracion_controles) = 0
       and (select migrado_hasta from public.parametros where id = 1) is null$$);
-select pg_temp.afirmar('18b. Ensayo: 0 maestros migrados, 0 alias, 0 periodos y 0 entradas de bitácora de migración', null,
+select pg_temp.afirmar('18b. Ensayo: 0 maestros migrados, 0 proveedores, 0 alias, 0 periodos y 0 entradas de bitácora de migración', null,
   $$select (select count(*) from public.clientes) = 0 and (select count(*) from public.contratos) = 0
       and (select count(*) from public.proyectos) = 0 and (select count(*) from public.tecnicos) = 0
       and (select count(*) from public.servicios where migrado) = 0 and (select count(*) from public.categorias_gasto where migrado) = 0
       and (select count(*) from public.cliente_alias) = 0 and (select count(*) from public.periodos) = 0
+      and (select count(*) from public.proveedores) = 0
       and (select count(*) from public.bitacora where origen = 'migracion') = 0$$);
 
 -- ---------- Datos semilla: usuarios y roles (como el script de migración, sin sesión) ----------
@@ -185,7 +188,8 @@ select pg_temp.afirmar('3a. Todas las facturas y egresos son origen histórico',
 select pg_temp.afirmar('3b. Todos los maestros cargados tienen migrado = true', null,
   $$select (select bool_and(migrado) from public.clientes) and (select bool_and(migrado) from public.contratos)
       and (select bool_and(migrado) from public.proyectos) and (select bool_and(migrado) from public.tecnicos)
-      and (select bool_and(migrado) from public.servicios) and (select bool_and(migrado) from public.categorias_gasto)$$);
+      and (select bool_and(migrado) from public.servicios) and (select bool_and(migrado) from public.categorias_gasto)
+      and (select bool_and(migrado) from public.proveedores)$$);
 select pg_temp.afirmar('3c. Bitácora de migración: 1 «Migrar histórico», 2 «Decidir egreso migrado (D14)» y 21 «Cerrar mes»', null,
   $$select count(*) filter (where accion = 'Migrar histórico') = 1
       and count(*) filter (where accion = 'Decidir egreso migrado (D14)') = 2
@@ -197,9 +201,10 @@ select pg_temp.afirmar('4a. Los contratos y proyectos conservan su id del Excel:
   $$select (select array_agg(codigo order by id) from public.contratos) = array['CTR-001', 'CTR-002']
       and (select array_agg(codigo order by id) from public.proyectos) = array['PRY-1001', 'PRY-1002', 'PRY-1003', 'PRY-1004']$$);
 -- Los maestros escriben en la bitácora, que sin sesión exige la marca de migración.
--- «Cliente del sistema» y «Servicio del sistema» no son migrados: así la reversión (caso 19) no los toca.
+-- «Cliente del sistema», «Servicio del sistema» y «Proveedor del sistema» no son migrados: así la reversión (caso 19) no los toca.
 set sifi.migracion = 'on';
 insert into public.clientes (nombre) values ('Cliente del sistema');
+insert into public.proveedores (nombre) values ('Proveedor del sistema');
 insert into public.servicios (codigo, nombre, unidad) values ('MI:ST:LA', 'Servicio del sistema', 'Hora');
 insert into public.contratos (cliente_id, servicio_codigo, inicio, fee) values (pg_temp.cid('Cliente del sistema'), 'MI:ST:LA', date '2026-11-01', 100);
 insert into public.proyectos (cliente_id, nombre, inicio, estado) values (pg_temp.cid('Cliente del sistema'), 'Proyecto del sistema', date '2026-11-01', 'en_curso');
@@ -270,7 +275,7 @@ select pg_temp.probar('9f. aprobar_egreso de un egreso histórico: EGRESO_HISTOR
 select pg_temp.probar('9g. rechazar_egreso de un egreso histórico: EGRESO_HISTORICO', :C,
   $$select public.rechazar_egreso(pg_temp.eid('Pendiente de revisión A'), 'Motivo de prueba')$$, 'EGRESO_HISTORICO');
 select pg_temp.probar('9h. vincular_egreso de un egreso histórico: EGRESO_HISTORICO', :B,
-  $$select public.vincular_egreso(pg_temp.eid('Licencias octubre'), '{"modo":"ninguno"}'::jsonb)$$, 'EGRESO_HISTORICO');
+  $$select public.vincular_egreso(pg_temp.eid('proveedor  uno'), '{"modo":"ninguno"}'::jsonb)$$, 'EGRESO_HISTORICO');
 
 -- ---------- Caso 10 (Esc. 4): base de HU-04.2 ----------
 select pg_temp.probar('10a. guardar_borrador con un número migrado (1001): FACTURA_DUPLICADA', :B,
@@ -279,8 +284,8 @@ select pg_temp.probar('10a. guardar_borrador con un número migrado (1001): FACT
       jsonb_build_array(jsonb_build_object('servicio_codigo', 'MI:IM:LA', 'descripcion', 'Prueba', 'cantidad', '1', 'precio', '10')))$$,
   'FACTURA_DUPLICADA');
 select pg_temp.probar('10b. Insertar un egreso en 2025-03 (cerrado), como dueño: MES_CERRADO', null,
-  $$insert into public.egresos (fecha, proveedor, monto, subcategoria_id, estado, origen)
-    values (date '2025-03-20', 'Intruso', 10, (select id from public.categorias_gasto where subcategoria = 'Sueldos'), 'pendiente', 'sistema')$$,
+  $$insert into public.egresos (fecha, proveedor, proveedor_id, monto, subcategoria_id, estado, origen)
+    values (date '2025-03-20', 'Intruso', pg_temp.pid('Banco'), 10, (select id from public.categorias_gasto where subcategoria = 'Sueldos'), 'pendiente', 'sistema')$$,
   'MES_CERRADO');
 
 -- ---------- Caso 11: volver a cargar (copia del paso 0 del SQL generado) ----------
@@ -348,6 +353,44 @@ select pg_temp.afirmar('15b. El rechazado conserva su motivo y no suma en v_resu
 select pg_temp.afirmar('15c. Los controles not_approved_n, not_approved_rechazado_n/monto y pendientes históricos cuadran', :G,
   $$select count(*) = 4 and bool_and(estado = 'cuadra') from v_cuadre_migracion
      where clave in ('not_approved_n', 'not_approved_rechazado_n', 'not_approved_rechazado_monto', 'egresos_pendientes_historicos')$$);
+
+-- ---------- Proveedores migrados (HU-06.4, D35 y D36) ----------
+select pg_temp.afirmar('PM1. 11 proveedores migrados (uno por nombre normalizado distinto), con migrado y códigos PRV-#### consecutivos en orden alfabético (el ensayo ya consumió ids)', null,
+  $$select count(*) = 11 and bool_and(migrado)
+      and max(id) - min(id) = 10 and bool_and(codigo = 'PRV-' || lpad(id::text, 4, '0'))
+      and array_agg(nombre_norm order by id) = array_agg(nombre_norm order by nombre_norm)
+      from public.proveedores where migrado$$);
+select pg_temp.afirmar('PM1b. Todos los egresos históricos tienen proveedor_id y su texto original en proveedor; hay 11 proveedores distintos enlazados', null,
+  $$select count(*) = 12 and count(proveedor_id) = 12 and count(distinct proveedor_id) = 11
+      from public.egresos where origen = 'historico'$$);
+select pg_temp.afirmar('PM2. «Sin proveedor» queda migrado y desactivado, y su egreso lo muestra en v_egresos_listado', :A,
+  $$select (select count(*) = 1 and bool_and(migrado and not activo) from public.proveedores where nombre = 'Sin proveedor')
+      and (select count(*) = 1 and bool_and(proveedor_activo is false and proveedor_codigo is not null)
+             from public.v_egresos_listado where proveedor = 'Sin proveedor')
+      and (select count(*) = 10 from public.proveedores where activo and migrado)$$);
+select pg_temp.afirmar('PM3. «Proveedor Uno» y «proveedor  uno» dan un solo proveedor; cada egreso conserva su texto en proveedor_original', :A,
+  $$select (select count(*) from public.proveedores where nombre_norm = 'proveedor uno') = 1
+      and (select nombre from public.proveedores where nombre_norm = 'proveedor uno') = 'Proveedor Uno'
+      and (select count(distinct proveedor_id) = 1 and array_agg(proveedor_original order by fecha) = array['Proveedor Uno', 'proveedor  uno']
+             and bool_and(proveedor = 'Proveedor Uno')
+             from public.v_egresos_listado where proveedor_original in ('Proveedor Uno', 'proveedor  uno'))$$);
+-- Copia de la comprobación 0a del SQL generado, con la tabla renombrada para simular una base sin la 010.
+select pg_temp.probar('PM4. Sin la 010, el paso 0 da FALTA_MIGRACION_010', null,
+  $pm4$alter table public.proveedores rename to proveedores_010;
+do $mig$
+begin
+  if to_regclass('public.proveedores') is null
+     or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'egresos' and column_name = 'proveedor_id') then
+    raise exception 'FALTA_MIGRACION_010' using errcode = 'P0001',
+      detail = 'Aplique la migración 010 (proveedores) antes de cargar el histórico.';
+  end if;
+end
+$mig$$pm4$, 'FALTA_MIGRACION_010');
+select pg_temp.afirmar('PM4b. Con la 010 aplicada el paso 0 pasa (la tabla sigue existiendo tras el intento deshecho)', null,
+  $$select to_regclass('public.proveedores') is not null$$);
+select pg_temp.afirmar('PM5. Las altas de proveedores quedan en la bitácora con origen migración: 11 «Crear proveedor»', null,
+  $$select count(*) = 11 from public.bitacora where accion = 'Crear proveedor' and origen = 'migracion' and usuario_id is null
+      and registro in (select codigo from public.proveedores where migrado)$$);
 
 -- ---------- Caso 21: permisos ----------
 select pg_temp.probar('21a. Anon no lee v_cuadre_migracion', null, $$set local role anon; select 1 from public.v_cuadre_migracion$$, 'permission denied');
@@ -422,8 +465,8 @@ reset sifi.migracion;
 
 -- ---------- Caso 16: cerrar 2026-10 ----------
 -- Un directo histórico sin vínculo en 2026-10 (abierto) para que cuente como observación.
-insert into public.egresos (fecha, proveedor, descripcion, monto, subcategoria_id, estado, origen)
-  select date '2026-10-20', 'Directo sin vínculo', 'Concepto de prueba', 33, id, 'aprobado', 'historico'
+insert into public.egresos (fecha, proveedor, proveedor_id, descripcion, monto, subcategoria_id, estado, origen)
+  select date '2026-10-20', 'Directo sin vínculo', pg_temp.pid('Banco'), 'Concepto de prueba', 33, id, 'aprobado', 'historico'
     from public.categorias_gasto where subcategoria = 'Licencias software';
 select pg_temp.afirmar('16a. Antes de cerrar: 2026-10 sin bloqueos y con 1 directo sin vínculo (33.00) en las observaciones', :K,
   $$select bloqueos = 0 and directos_sin_vinculo_n = 1 and directos_sin_vinculo_monto = 33 and observaciones >= 1 and not anterior_abierto
@@ -435,7 +478,7 @@ select pg_temp.probar('16c. Cerrar 2026-10 con justificación: OK', :K,
 select pg_temp.afirmar('16d. 2026-10 queda cerrado y congeló los _cierre de sus 2 egresos históricos', :K,
   $$select (select estado = 'cerrado' from v_periodos where mes = date '2026-10-01')
       and (select count(*) = 2 and count(*) filter (where naturaleza_cierre is null) = 0 from public.egresos where mes = date '2026-10-01')
-      and (select naturaleza_cierre = 'directo' and grupo_cierre = 'licencias' from public.egresos where proveedor = 'Licencias octubre')$$);
+      and (select naturaleza_cierre = 'directo' and grupo_cierre = 'licencias' from public.egresos where proveedor = 'proveedor  uno')$$);
 select pg_temp.afirmar('16e. La bitácora del cierre cuenta el directo sin vínculo y es de la app (no de migración)', null,
   $$select (datos -> 'observaciones' -> 'directos_sin_vinculo' ->> 'n')::int = 1 and origen = 'app'
       from public.bitacora where accion = 'Cerrar mes' and registro = interno.nombre_mes(date '2026-10-01') and origen = 'app'$$);
@@ -453,8 +496,8 @@ select pg_temp.afirmar('17e. egresos_cierre_nulo sigue en «cuadra» (solo cuent
 
 -- ---------- Caso 20: reversión bloqueada por una dependencia ----------
 -- Un egreso del sistema vinculado a una línea histórica impide borrar las facturas históricas.
-insert into public.egresos (fecha, proveedor, descripcion, monto, subcategoria_id, factura_linea_id, estado, origen, aprobado_en)
-  select date '2026-11-01', 'Egreso del sistema sobre línea histórica', 'Concepto de prueba', 15, id, pg_temp.lid(1006, 1), 'aprobado', 'sistema', now()
+insert into public.egresos (fecha, proveedor, proveedor_id, descripcion, monto, subcategoria_id, factura_linea_id, estado, origen, aprobado_en)
+  select date '2026-11-01', 'Egreso del sistema sobre línea histórica', pg_temp.pid('Banco'), 'Concepto de prueba', 15, id, pg_temp.lid(1006, 1), 'aprobado', 'sistema', now()
     from public.categorias_gasto where subcategoria = 'Licencias software';
 -- Un psql hijo con la misma base: ON_ERROR_STOP del script lo hace salir con código distinto de 0.
 \setenv HUMO_BASE :DBNAME
@@ -476,13 +519,15 @@ delete from public.egresos where proveedor = 'Egreso del sistema sobre línea hi
 insert into memo values ('bitacora_antes', (select count(*) from public.bitacora));
 \i scripts/migracion/revertir.sql
 \set ON_ERROR_STOP off
-select pg_temp.afirmar('19a. Tras revertir: 0 facturas, líneas y egresos históricos; 0 maestros migrados; 0 alias y 0 controles', null,
+select pg_temp.afirmar('19a. Tras revertir: 0 facturas, líneas y egresos históricos; 0 maestros y 0 proveedores migrados (el no migrado queda); 0 alias y 0 controles', null,
   $$select (select count(*) from public.facturas where origen = 'historico') = 0
       and (select count(*) from public.factura_lineas fl join public.facturas f on f.id = fl.factura_id where f.origen = 'historico') = 0
       and (select count(*) from public.egresos where origen = 'historico') = 0
       and (select count(*) from public.clientes where migrado) = 0 and (select count(*) from public.contratos where migrado) = 0
       and (select count(*) from public.proyectos where migrado) = 0 and (select count(*) from public.tecnicos where migrado) = 0
       and (select count(*) from public.servicios where migrado) = 0 and (select count(*) from public.categorias_gasto where migrado) = 0
+      and (select count(*) from public.proveedores where migrado) = 0
+      and (select count(*) from public.proveedores where not migrado and nombre = 'Proveedor del sistema') = 1
       and (select count(*) from public.cliente_alias) = 0 and (select count(*) from public.migracion_controles) = 0$$);
 select pg_temp.afirmar('19b. 0 periodos en el rango de la migración y migrado_hasta nulo', null,
   $$select (select count(*) from public.periodos where mes between date '2025-01-01' and date '2026-09-01') = 0

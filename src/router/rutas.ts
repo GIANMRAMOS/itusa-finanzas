@@ -242,6 +242,28 @@ export const rutas: RouteRecordRaw[] = [
         ],
       },
       {
+        path: 'maestros/proveedores',
+        name: 'proveedores',
+        component: () => import('@/views/maestros/ProveedoresView.vue'),
+        meta: { titulo: 'Proveedores', seccion: 'Maestros' },
+        children: [
+          {
+            path: 'nuevo',
+            name: 'proveedores-nuevo',
+            component: () => import('@/views/maestros/proveedores/ProveedorPanel.vue'),
+            props: true,
+            meta: { titulo: 'Nuevo proveedor', seccion: 'Maestros', panel: true, roles: ['maestros'] },
+          },
+          {
+            path: ':id',
+            name: 'proveedores-detalle',
+            component: () => import('@/views/maestros/proveedores/ProveedorPanel.vue'),
+            props: true,
+            meta: { titulo: 'Proveedor', seccion: 'Maestros', panel: true },
+          },
+        ],
+      },
+      {
         path: 'maestros/parametros',
         name: 'parametros',
         component: () => import('@/views/maestros/ParametrosView.vue'),

@@ -11,10 +11,10 @@ describe('menú', () => {
     expect(SECCIONES_MENU.map((s) => s.titulo)).toEqual(['Operación', 'Maestros', 'Control'])
   })
 
-  it('tiene 17 ítems con las etiquetas exactas y en orden', () => {
+  it('tiene 18 ítems con las etiquetas exactas y en orden', () => {
     expect(SECCIONES_MENU.flatMap((s) => s.items.map((i) => i.etiqueta))).toEqual([
       'Inicio', 'Facturación', 'Egresos', 'Horas y tickets', 'Carga masiva',
-      'Clientes', 'Servicios', 'Contratos', 'Proyectos', 'Personal', 'Categorías de gasto', 'Parámetros',
+      'Clientes', 'Servicios', 'Contratos', 'Proyectos', 'Personal', 'Categorías de gasto', 'Proveedores', 'Parámetros',
       'Cierre de periodo', 'Reportes', 'Bitácora', 'Ayuda', 'Usuarios',
     ])
   })

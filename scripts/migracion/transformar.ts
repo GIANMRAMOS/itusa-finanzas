@@ -25,6 +25,7 @@ import {
   type TipoTecnico,
 } from './mapeos.ts'
 import { aCentavos, normalizarBD } from './normalizar.ts'
+import { agruparProveedores, type ProveedorDestino } from './proveedores.ts'
 
 export interface ServicioDestino {
   codigo: string
@@ -153,6 +154,8 @@ export interface Destino {
   proyectos: ProyectoDestino[]
   facturas: FacturaDestino[]
   egresos: EgresoDestino[]
+  /** Proveedores que se crean (HU-06.4): uno por nombre normalizado, ordenados por él; `EgresoDestino` se enlaza por el nombre en SQL. */
+  proveedores: ProveedorDestino[]
   decisionesD14: DecisionDestino[]
   /** Meses que se cierran, `AAAA-MM-01`, en orden ascendente. */
   mesesACerrar: string[]
@@ -419,6 +422,7 @@ export function transformar(entrada: EntradaTransformar): Destino {
     proyectos,
     facturas,
     egresos,
+    proveedores: agruparProveedores(egresos.map((e) => e.proveedor), PROVEEDOR_POR_DEFECTO),
     decisionesD14,
     mesesACerrar: mesesEntre(opciones.rangoDesde.slice(0, 7), opciones.cerrarHasta),
     controles,

@@ -27,7 +27,7 @@ const constructorDe = (indice = 0) => supabaseFalso.from.mock.results[indice]?.v
 
 const datos: DatosEgresoRpc = {
   fecha: '2026-12-05',
-  proveedor: 'CDW',
+  proveedor_id: 1,
   descripcion: '',
   monto: ' 186,50 ',
   devolucion: false,

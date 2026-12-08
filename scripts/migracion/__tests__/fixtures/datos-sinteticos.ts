@@ -154,8 +154,8 @@ export function datosSinteticos(): DatosSinteticos {
       egreso({ fecha: '2025-09-16', idLinea: '1007-1', cat: 'Gastos de Proyectos', sub: 'Compras hardware', proveedor: 'Proveedor infraestructura', monto: 40 }),
       egreso({ fecha: '2025-09-20', cat: 'Gastos Administrativos', sub: 'Otros', proveedor: null, monto: 12.34, naturaleza: 'General' }), // D32
       egreso({ fecha: '2025-10-25', cat: 'Gastos Administrativos', sub: 'Otros', proveedor: 'Redondeo', monto: 10.005, naturaleza: 'General' }), // más de 2 decimales
-      egreso({ fecha: '2026-09-30', cat: 'Gastos Administrativos', sub: 'Otros', proveedor: 'Servicios', monto: 60, naturaleza: 'General', aprobacion: 'josé' }),
-      egreso({ fecha: '2026-10-05', cliente: 'Beta Comercial', ref: 'CTR-002', cat: 'Gastos de Proyectos', sub: 'Licencias software', proveedor: 'Licencias octubre', monto: 25 }),
+      egreso({ fecha: '2026-09-30', cat: 'Gastos Administrativos', sub: 'Otros', proveedor: 'Proveedor Uno', monto: 60, naturaleza: 'General', aprobacion: 'josé' }),
+      egreso({ fecha: '2026-10-05', cliente: 'Beta Comercial', ref: 'CTR-002', cat: 'Gastos de Proyectos', sub: 'Licencias software', proveedor: 'proveedor  uno', monto: 25 }),
       [null, null, null, null, null, null, null, null, null, null, null, '', '', '', '', '', '', null, null, null, null, null, null], // relleno
     ]),
     Resumen: conEncabezado('Resumen', [

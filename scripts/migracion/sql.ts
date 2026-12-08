@@ -68,6 +68,17 @@ function pasoComprobaciones(d: Destino): string {
   const condicionPeriodos =
     primerMes && ultimoMes ? `exists (select 1 from public.periodos where estado = 'cerrado' and mes between ${literal(primerMes)}::date and ${literal(ultimoMes)}::date)` : 'false'
   return `-- 0. Comprobaciones previas: si algo falla, no se escribe nada.
+-- 0a. La migración 010 (proveedores, HU-06.4) debe estar aplicada: el orden en remoto es 009, 010 y esta carga (D-3).
+do $mig$
+begin
+  if to_regclass('public.proveedores') is null
+     or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'egresos' and column_name = 'proveedor_id') then
+    raise exception 'FALTA_MIGRACION_010' using errcode = 'P0001',
+      detail = 'Aplique la migración 010 (proveedores) antes de cargar el histórico.';
+  end if;
+end
+$mig$;
+-- 0b. Ambiente limpio y sin choques.
 do $mig$
 begin
   if exists (select 1 from public.parametros where migrado_hasta is not null)
@@ -111,6 +122,18 @@ function pasoCategorias(d: Destino): string {
     .map(
       (bloque) => `insert into public.categorias_gasto (categoria, subcategoria, naturaleza, grupo, migrado) values
 ${valores(bloque.map((c) => [literal(c.categoria), literal(c.subcategoria), literal(c.naturaleza), literal(c.grupo), 'true']))};`,
+    )
+    .join(SQL_SEPARADOR)
+}
+
+/** Un proveedor por nombre normalizado. Si ya existe (creado en la app o por el relleno de la 010) se reutiliza: no se marca migrado ni se borra al revertir. */
+function pasoProveedores(d: Destino): string {
+  if (d.proveedores.length === 0) return '-- (sin proveedores)'
+  return listaDe(d.proveedores)
+    .map(
+      (bloque) => `insert into public.proveedores (nombre, activo, migrado) values
+${valores(bloque.map((p) => [literal(p.nombre), logico(p.activo), 'true']))}
+on conflict on constraint proveedores_nombre_unico do nothing;`,
     )
     .join(SQL_SEPARADOR)
 }
@@ -221,10 +244,10 @@ function filaEgreso(e: EgresoDestino): string[] {
 /** Egresos en orden de fecha y fila: los códigos E-00001… salen reproducibles. Incluye los `_cierre` de los meses que se cerrarán. */
 function pasoEgresos(d: Destino): string {
   const insertar = listaDe(d.egresos).map(
-    (bloque) => `insert into public.egresos (fecha, proveedor, descripcion, monto, devolucion, subcategoria_id, factura_linea_id, cliente_id, contrato_id, proyecto_id,
+    (bloque) => `insert into public.egresos (fecha, proveedor, proveedor_id, descripcion, monto, devolucion, subcategoria_id, factura_linea_id, cliente_id, contrato_id, proyecto_id,
                             estado, motivo_rechazo, origen, metodo_pago, qbo_ref, qbo_clase, qbo_aprobacion, cliente_origen, observacion,
                             naturaleza_cierre, grupo_cierre)
-select v.fecha::date, v.proveedor, v.descripcion, v.monto::numeric, v.devolucion::boolean, sc.id, fl.id, c.id, v.contrato::bigint, v.proyecto::bigint,
+select v.fecha::date, v.proveedor, pv.id, v.descripcion, v.monto::numeric, v.devolucion::boolean, sc.id, fl.id, c.id, v.contrato::bigint, v.proyecto::bigint,
        v.estado, v.motivo, 'historico', v.metodo, v.qbo_ref, v.qbo_clase, v.qbo_aprobacion, v.cliente_origen, v.observacion,
        v.naturaleza_cierre, v.grupo_cierre
 from (values
@@ -232,6 +255,7 @@ ${valores(bloque.map(filaEgreso))}
 ) as v(pos, fecha, proveedor, descripcion, monto, devolucion, subcategoria, factura_num, factura_linea, cliente, contrato, proyecto,
        estado, motivo, metodo, qbo_ref, qbo_clase, qbo_aprobacion, cliente_origen, observacion, naturaleza_cierre, grupo_cierre)
 join public.categorias_gasto sc on sc.subcategoria = v.subcategoria
+join public.proveedores pv on pv.nombre_norm = interno.normalizar(v.proveedor)
 left join public.clientes c on c.nombre_norm = interno.normalizar(v.cliente)
 left join (public.factura_lineas fl join public.facturas f on f.id = fl.factura_id)
   on f.num = v.factura_num::integer and fl.n = v.factura_linea::smallint
@@ -252,6 +276,10 @@ begin
      or (select count(*) filter (where contrato_id is not null) from public.egresos where origen = 'historico') <> ${conContrato}
      or (select count(*) filter (where proyecto_id is not null) from public.egresos where origen = 'historico') <> ${conProyecto} then
     raise exception 'VINCULOS_PERDIDOS' using errcode = 'P0001', detail = 'Algún egreso quedó sin su vínculo (línea, cliente, contrato o proyecto).';
+  end if;
+  if (select count(*) from public.egresos where origen = 'historico') <> ${d.egresos.length}
+     or (select count(distinct proveedor_id) from public.egresos where origen = 'historico') <> ${d.proveedores.length} then
+    raise exception 'PROVEEDORES_PERDIDOS' using errcode = 'P0001', detail = 'Algún egreso quedó sin proveedor o los proveedores enlazados no son los esperados.';
   end if;
 end
 $mig$;`
@@ -280,6 +308,7 @@ function pasoBitacora(d: Destino): string {
     proyectos: d.proyectos.length,
     servicios: d.servicios.length,
     categorias: d.categorias.length,
+    proveedores: d.proveedores.length,
     tecnicos: d.tecnicos.length,
     decisiones_d14: d.decisionesD14.length,
     rechazados_d14: rechazados,
@@ -336,6 +365,7 @@ set local sifi.migracion = 'on';`,
     pasoComprobaciones(destino),
     `-- 1. servicios\n${pasoServicios(destino)}`,
     `-- 2. categorias_gasto\n${pasoCategorias(destino)}`,
+    `-- 2b. proveedores (uno por nombre normalizado; «Sin proveedor» desactivado; los existentes se reutilizan)\n${pasoProveedores(destino)}`,
     `-- 3. clientes (y el alias de los nombres unificados, D31)\n${pasoClientes(destino)}`,
     `-- 4. tecnicos\n${pasoTecnicos(destino)}`,
     `-- 5. contratos (con su id del Excel; luego se ajusta la secuencia)\n${pasoContratos(destino)}`,

@@ -8,7 +8,13 @@ export interface FilaEgreso {
   codigo: string
   fecha: string
   mes: string
+  /** Nombre vigente del proveedor en el maestro. */
   proveedor: string
+  proveedor_id: number
+  proveedor_codigo: string
+  proveedor_activo: boolean
+  /** Texto con el que se registró el egreso (en lo migrado, el de QuickBooks). */
+  proveedor_original: string
   descripcion: string | null
   monto: number
   devolucion: boolean
@@ -62,7 +68,7 @@ export interface FilaEgreso {
 /** Datos base que recibe la RPC. El monto viaja como texto: la BD decide si es válido. */
 export interface DatosEgresoRpc {
   fecha: string
-  proveedor: string
+  proveedor_id: number | null
   descripcion: string | null
   monto: string
   devolucion: boolean

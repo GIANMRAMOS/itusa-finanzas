@@ -5,6 +5,7 @@
  */
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import App from '@/App.vue'
+import { PROVEEDORES } from './montarProveedores'
 import { crearRouterDePrueba } from './enrutadorFalso'
 import { configurarUsuario, responderRpc, responderTabla, sesionGuardada } from './supabaseFalso'
 import AppShell from '@/components/layout/AppShell.vue'
@@ -13,6 +14,7 @@ import ClientesView from '@/views/maestros/ClientesView.vue'
 import ContratosView from '@/views/maestros/ContratosView.vue'
 import ParametrosView from '@/views/maestros/ParametrosView.vue'
 import PersonalView from '@/views/maestros/PersonalView.vue'
+import ProveedoresView from '@/views/maestros/ProveedoresView.vue'
 import ProyectosView from '@/views/maestros/ProyectosView.vue'
 import ServiciosView from '@/views/maestros/ServiciosView.vue'
 import SubcategoriaPanel from '@/views/maestros/categorias/SubcategoriaPanel.vue'
@@ -20,6 +22,7 @@ import ClienteDetallePanel from '@/views/maestros/clientes/ClienteDetallePanel.v
 import ClienteFormPanel from '@/views/maestros/clientes/ClienteFormPanel.vue'
 import ContratoPanel from '@/views/maestros/contratos/ContratoPanel.vue'
 import TecnicoPanel from '@/views/maestros/personal/TecnicoPanel.vue'
+import ProveedorPanel from '@/views/maestros/proveedores/ProveedorPanel.vue'
 import ProyectoDetallePanel from '@/views/maestros/proyectos/ProyectoDetallePanel.vue'
 import ProyectoFormPanel from '@/views/maestros/proyectos/ProyectoFormPanel.vue'
 import ServicioPanel from '@/views/maestros/servicios/ServicioPanel.vue'
@@ -63,6 +66,8 @@ export function datosDeMaestros(): void {
   responderTabla('v_costo_hora', TECNICOS)
   responderTabla('v_categorias', CATEGORIAS)
   responderTabla('parametros', PARAMETROS)
+  responderTabla('v_proveedores', PROVEEDORES)
+  responderTabla('proveedores', null)
   responderTabla('v_facturas', [])
   responderTabla('contratos', [])
   // Escrituras directas: sin datos de vuelta (la lista se recarga desde su vista).
@@ -100,6 +105,9 @@ export async function abrirMaestro(ruta: string, roles: string[]): Promise<{ w: 
     categorias: CategoriasView,
     'categorias-nueva': SubcategoriaPanel,
     'categorias-detalle': SubcategoriaPanel,
+    proveedores: ProveedoresView,
+    'proveedores-nuevo': ProveedorPanel,
+    'proveedores-detalle': ProveedorPanel,
     parametros: ParametrosView,
   })
   await router.push(ruta)

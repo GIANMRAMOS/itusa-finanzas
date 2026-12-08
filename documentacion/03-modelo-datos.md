@@ -1,4 +1,4 @@
-# Modelo de datos — ITUSA Sistema Financiero — 2026-12-06
+# Modelo de datos — ITUSA Sistema Financiero — 2026-12-07
 
 > Autor: Data/DBA · Modo: **diseño nuevo**, sobre la propuesta inicial de [02-arquitectura.md](02-arquitectura.md#modelo-de-datos-inicial).
 > Insumos: [OnePage](00-onepage.md) (D1 a D9), [historias](historias/) y los datos del prototipo.
@@ -12,7 +12,8 @@
 > - Migración 007 de inicio y bitácora [`supabase/migrations/20261206180000_inicio.sql`](../supabase/migrations/20261206180000_inicio.sql) y su rollback en `supabase/rollback/`.
 > - Migración 008 de reportes [`supabase/migrations/20261206190000_reportes.sql`](../supabase/migrations/20261206190000_reportes.sql) y su rollback en `supabase/rollback/`.
 > - Migración 009 de migración del histórico [`supabase/migrations/20261206200000_migracion.sql`](../supabase/migrations/20261206200000_migracion.sql) y su rollback en `supabase/rollback/`.
-> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17 (esquema inicial), **51 de 51** en `humo_maestros.sql`, **126 de 126** en `humo_facturacion.sql`, **151 de 151** en `humo_egresos.sql`, **141 de 141** en `humo_horas.sql` **117 de 117** en `humo_cierre.sql`, **80 de 80** en `humo_inicio.sql` y **52 de 52** en `humo_reportes.sql`.
+> - Migración 010 de proveedores (HU-06.4) [`supabase/migrations/20261207120000_proveedores.sql`](../supabase/migrations/20261207120000_proveedores.sql) y su rollback en `supabase/rollback/`.
+> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17 (esquema inicial), **51 de 51** en `humo_maestros.sql`, **126 de 126** en `humo_facturacion.sql`, **151 de 151** en `humo_egresos.sql`, **141 de 141** en `humo_horas.sql` **117 de 117** en `humo_cierre.sql`, **80 de 80** en `humo_inicio.sql` **52 de 52** en `humo_reportes.sql`, **73 de 73** en `humo_proveedores.sql` y **11 de 11** en `humo_proveedores_relleno.sql`.
 
 ## Contexto del dominio
 
@@ -96,7 +97,7 @@ Postgres **no indexa las FK** por sí solo. Con este volumen, solo se agregan í
 |---|---|
 | `mes` en facturas, egresos y tickets | Reportes por periodo, lista de cierre e Inicio |
 | `facturas (cliente_id, fecha)` | Detalle del cliente y duplicados probables (±7 días) |
-| `egresos (normalizar(proveedor), monto, fecha)` | Duplicados probables (±3 días) |
+| `egresos (proveedor_id, fecha)` (`egresos_proveedor_idx`, migración 010; reemplaza a `egresos (normalizar(proveedor), monto, fecha)`) | Sirve a la FK, al conteo de `v_proveedores` y a un futuro aviso de duplicados por proveedor (±3 días). El índice anterior (`egresos_dup_idx`) no lo usaba ninguna consulta: el aviso vive en el front |
 | FK de referencia (contrato, proyecto, línea, lote), **parciales** `where … is not null` | Costo vinculado, bolsas, revertir un lote. Son parciales porque la mayoría de las filas no tiene esa referencia |
 | `facturas (mes) where estado = 'borrador'` y `egresos (mes) where estado = 'pendiente'` | Bloqueos del cierre y tarjetas de Inicio |
 | `tickets (cliente_id) where sin factura y sin contrato` | "Horas a demanda sin facturar" |
@@ -139,7 +140,7 @@ Postgres **no indexa las FK** por sí solo. Con este volumen, solo se agregan í
 | `v_clientes` | Clientes con su `cliente_efectivo_id` (H1) |
 | `v_costo_hora` | Costo hora de cada técnico = (pago × (1 + cargas) + otros) / horas productivas. Nulo para subcontratados o si faltan horas productivas |
 | `v_tickets` | Horas a cobrar, tarifa, valor, costo y estado de facturación (`facturado`, `bolsa` o `sin_facturar`). Toma los valores congelados si existen y, si no, los calcula en vivo |
-| `v_egresos` | Naturaleza y grupo efectivos (congelados o en vivo), categoría y la marca `directo_sin_vinculo` (observación del cierre) |
+| `v_egresos` | Naturaleza y grupo efectivos (congelados o en vivo), categoría y la marca `directo_sin_vinculo` (observación del cierre). **No incluye `proveedor_id`** (H-P3): la 010 no la toca |
 | `v_facturas` | Total, costo directo aprobado, mano de obra y margen, más el cliente efectivo |
 
 **Vistas de la migración 002 (maestros, EP-05 y EP-06).** Todas con `security_invoker = true`; `anon` no las lee.
@@ -396,15 +397,53 @@ Hallazgos para Data/DBA:
 - **H-M2 · La reversión no limpia la bitácora (D18).** Revertir la migración deja las entradas «Crear …», «Cerrar mes» y «Decidir egreso migrado» con origen Migración, más las de «Eliminar …». Para una bitácora limpia, la vía es restaurar el respaldo.
 - **H-M3 · `migrado` editable por el rol Maestros.** Con el grant de tabla de `insert`/`update`, el rol Maestros puede cambiar `migrado` por la API en servicios, contratos, proyectos, técnicos y categorías (como en H3). No afecta los movimientos, pero sí el cuadre de maestros. Sugerencia: un trigger que impida cambiar `migrado` fuera de `sifi.migracion = 'on'` (migración aparte).
 
+### Migración 010 · Maestro de proveedores (HU-06.4)
+
+| | |
+|---|---|
+| **SQL** | [`20261207120000_proveedores.sql`](../supabase/migrations/20261207120000_proveedores.sql): tabla `proveedores`; columna `egresos.proveedor_id` (`not null`, con relleno de los egresos existentes); `registrar_egreso` (misma firma) con `proveedor_id`; `v_egresos_listado` ampliada; vista `v_proveedores`; índice `egresos_proveedor_idx` en lugar de `egresos_dup_idx` |
+| **Reversible** | **SÍ**, con [`20261207120000_proveedores.down.sql`](../supabase/rollback/20261207120000_proveedores.down.sql). Probado: restaura `registrar_egreso` y `v_egresos_listado` idénticas a las de la 004 (misma definición), conserva los egresos y su texto `proveedor`, y la 010 se reaplica sin errores (con relleno) |
+| **Destructiva** | **NO** la migración (crea una tabla, agrega una columna con relleno y reemplaza un índice sin uso). El rollback **SÍ** pierde el maestro, su estado, los renombres y el enlace `proveedor_id`; los egresos conservan el texto del proveedor |
+| **Dependencias** | Las migraciones 001 a 009. Orden de despliegue: **009 → 010 → front → carga del histórico**. La 010 y el front salen juntos |
+| **GATE 1** | **D35, D36 y D37** (aprobados 2026-12-07) y las desviaciones **D-1** (esta migración), **D-2** (`egresos.proveedor` queda como texto original congelado) y **D-3** (el generador de EP-10 crea los proveedores del histórico) |
+
+**Tabla `proveedores`:**
+- `id` identity; `codigo` generado y almacenado `PRV-0001` (con id ≥ 10000 sigue con el número completo: `lpad` truncaría, H-P2), con `proveedores_codigo_unico`.
+- `nombre` (2 a 100 caracteres tras `btrim`, salvo `migrado`, como en D34; `proveedores_nombre_largo`) y `nombre_norm = interno.normalizar(nombre)` con `proveedores_nombre_unico`.
+- `activo` (por defecto `true`), `migrado` (por defecto `false`) y `creado_en`.
+- **RLS:** `proveedores_leer` (usuarios activos), `proveedores_crear` y `proveedores_modificar` (rol `maestros`). Sin política ni grant de `delete`.
+- **Grants por columna:** `authenticated` tiene `select`, `insert (nombre)` y `update (nombre, activo)`. El código, `migrado` y `creado_en` quedan fuera de la API. Un `insert` o `update` que nombre `codigo` falla con el error de columna generada (antes de llegar al permiso).
+- **Bitácora:** trigger `interno.bitacora_maestro('proveedor', 'codigo')` → «Crear proveedor» y «Modificar proveedor»; desactivar es un «Modificar» con `activo: true → false` en `datos`.
+
+**`egresos.proveedor_id` y la nueva semántica de `egresos.proveedor` (D-2):**
+- `proveedor_id bigint not null references proveedores`. El relleno crea un proveedor por cada nombre normalizado distinto de los egresos existentes (gana la grafía del egreso más antiguo; `migrado = false`) y enlaza todos los egresos, **incluidos los de meses cerrados**: para eso deshabilita `egresos_mes_abierto` **solo dentro de la transacción** (H-P4) y lo rehabilita antes de `commit`. Con `set local sifi.migracion = 'on'` (H-P5), las altas quedan en la bitácora con origen «Migración».
+- Si algún `btrim(proveedor)` de los egresos existentes tiene menos de 2 o más de 100 caracteres, la 010 aborta con `PROVEEDOR_TEXTO_INVALIDO` (con los textos en `detail`) y no deja nada a medias; hay que corregirlos a mano antes.
+- `egresos.proveedor` (texto) **se conserva congelado como «texto original»**: en la app guarda el nombre del maestro al registrar; en lo migrado, el texto de QuickBooks. Lo que se **muestra** es el nombre vigente del maestro.
+
+**Cambios en las vistas y la RPC:**
+- `registrar_egreso(p_datos jsonb, p_vinculo jsonb, p_advertencias text[])`: lee `p_datos ->> 'proveedor_id'` (ya no `proveedor`). Errores nuevos (`P0001`): `PROVEEDOR_REQUERIDO` (falta o no es un id válido), `PROVEEDOR_NO_EXISTE` y `PROVEEDOR_INACTIVO`. Deja de lanzar `PROVEEDOR_INVALIDO`. La bitácora «Registrar egreso» suma `proveedor_codigo` en `datos`. `aprobar_egreso`, `rechazar_egreso` y `vincular_egreso` no cambian (usan el texto congelado en su bitácora).
+- `v_egresos_listado`: la columna `proveedor` pasa a ser el **nombre vigente** del maestro (`pv.nombre`, misma posición y tipo); **columnas nuevas al final:** `proveedor_id`, `proveedor_codigo`, `proveedor_activo` y `proveedor_original` (el texto congelado). Obtiene el proveedor con un `join` por PK a `egresos` y a `proveedores`.
+- `v_proveedores` (`security_invoker`, solo usuarios activos): `id`, `codigo`, `nombre`, `nombre_norm`, `activo`, `migrado`, `creado_en`, `egresos_n` (entero) y `ultimo_egreso` (fecha o nulo).
+- Otras RPC que escriben egresos: **ninguna** (no hay edición de egresos; la carga masiva EP-04 aún no existe y deberá resolver el proveedor por código o por nombre exacto de un proveedor activo).
+
+**Hallazgos de la 010:**
+- **H-P1 · Hay dos normalizaciones distintas.** `interno.normalizar` (BD) pasa a minúsculas, quita tildes, colapsa espacios y **conserva los signos**; `normalizar` de `src/dominio/texto.ts` los quita. El front necesita una función igual a la de la BD (`normalizarComoBd`); en el script ya existe `normalizarBD`. «CDW, Inc» y «CDW Inc» son proveedores distintos.
+- **H-P2 · `lpad` trunca.** `lpad('12345', 4, '0') = '1234'`; por eso el código de proveedor usa el número completo desde el id 10,000. El mismo defecto latente existe en `tecnicos.codigo` (`lpad(…, 2)`, desde el id 100) y en `lotes.codigo` (desde el 1,000): conviene corregirlo en una migración aparte.
+- **H-P3 · Cambiar `v_egresos` sale caro al revertir.** Usa `e.*` y de ella dependen `v_proyectos`, las vistas de cierre, inicio y reportes. Por eso no se toca y `v_egresos_listado` toma el proveedor con su propio `join`.
+- **H-P4 · El trigger de mes cerrado bloquea el relleno.** Se deshabilita solo dentro de la transacción de la 010 (probado: tras aplicar, `tgenabled = 'O'`).
+- **H-P5 · La bitácora sin sesión exige `sifi.migracion = 'on'`.** El relleno lo fija con `set local`.
+- **H-P6 · El aviso de duplicado vive en el front** (`posibleDuplicado`, sobre el listado cargado). En la BD solo queda el índice `egresos_proveedor_idx`.
+- **H-P7 · `migrado` no es editable en proveedores.** A diferencia de H-M3, los grants por columna lo dejan fuera de la API.
+
 ### Orden de carga para la migración del histórico (EP-10)
 0. **Comprobaciones previas** (el SQL generado aborta sin escribir nada): `YA_MIGRADO` si `parametros.migrado_hasta` no es nulo o existe algún registro `historico`; `PERIODO_CERRADO_EN_RANGO` si hay un periodo cerrado entre 2025-01 y el cierre pedido; `CHOQUE_DE_IDS` si ya existe un contrato, proyecto o número de factura de la fuente.
 1. Aplicar con `psql` (D23), en **una sola transacción**, con `set local sifi.migracion = 'on'`: las entradas de la bitácora quedan con `origen = 'migracion'`.
-2. Cargar maestros, después facturas y líneas, después egresos y tickets, **con todos los meses abiertos**.
+2. Cargar maestros (**incluidos los proveedores, después de las categorías**, D36), después facturas y líneas, después egresos y tickets, **con todos los meses abiertos**. Requiere la migración 010 aplicada (después de la 009 y antes de la carga): el paso 0 aborta con `FALTA_MIGRACION_010` si no existe `public.proveedores`. Si ya hay un proveedor con ese nombre normalizado (creado en la app o por el relleno de la 010), se reutiliza.
 3. **Crear los contratos antes que las facturas.** Las facturas "Recurring" de QuickBooks que no tengan contrato quedarían como `a_demanda`, porque el segmento sale de la referencia.
 4. Cargar los valores `_cierre` y los valores de la fuente en `migracion_controles`.
 5. **Al final** insertar los periodos de enero 2025 a septiembre 2026 como `cerrado` y fijar `parametros.migrado_hasta`. Así el trigger no necesita ninguna excepción para la migración.
 6. **Verificar el cuadre** con `interno.verificar_cuadre()` antes del `commit`: si algún control bloqueante no cuadra, `CUADRE_FALLIDO` deshace toda la carga. El resultado de `interno.cuadre_migracion()` queda en la salida de `psql`.
-7. **Reversión de datos** (`scripts/migracion/revertir.sql`): borra periodos del rango, `migrado_hasta`, egresos y facturas `historico` y los maestros `migrado = true`, y vacía `migracion_controles`. La bitácora no se borra (H-M2); si algo de la app ya depende de lo migrado, la FK aborta todo. En producción la reversión preferida es restaurar el respaldo.
+7. **Reversión de datos** (`scripts/migracion/revertir.sql`): borra periodos del rango, `migrado_hasta`, egresos y facturas `historico` y los maestros `migrado = true` (incluidos los proveedores), y vacía `migracion_controles`. La bitácora no se borra (H-M2); si algo de la app ya depende de lo migrado, la FK aborta todo. En producción la reversión preferida es restaurar el respaldo.
 
 ### Pruebas
 - **Archivos:** [`supabase/tests/stub_supabase.sql`](../supabase/tests/stub_supabase.sql) simula lo mínimo de Supabase (`auth.users`, `auth.uid()`, roles y permisos por defecto). Con eso se prueba en un Postgres local, sin Docker.
@@ -416,6 +455,10 @@ Hallazgos para Data/DBA:
 - **Cierre:** [`supabase/tests/humo_cierre.sql`](../supabase/tests/humo_cierre.sql) prueba la migración 006 (serie de meses, estado de resultados, lista de cierre, errores de `cerrar_mes` y `reabrir_mes` en orden, congelamiento D7 y D6, inmutabilidad con el mes cerrado, D10, D11 y D15 con mes cerrado, reapertura D12, cierre en cadena, permisos, `search_path` y bloqueo de tablas). Usa meses relativos al mes en curso, así que no depende de la fecha. Se ejecuta sobre stub + 001 a 006 en una base limpia. Los cinco humos anteriores también deben pasar sobre una base con la 006. El rollback se prueba aparte.
 - **Inicio y bitácora:** [`supabase/tests/humo_inicio.sql`](../supabase/tests/humo_inicio.sql) prueba la migración 007 (conteos de `v_pendientes_inicio` contra sus listados destino, meses abiertos, `v_bitacora` con las acciones de facturas, egresos, horas, clientes, cierre y maestros, orden por `ts desc, id desc`, bitácora inmutable incluso para el dueño, permisos y `search_path`). Usa fechas relativas a hoy (meses y contratos), así que no depende de la fecha. Se ejecuta sobre stub + 001 a 007 en una base limpia. Los seis humos anteriores también deben pasar sobre una base con la 007. El rollback se prueba aparte.
 - **Reportes:** [`supabase/tests/humo_reportes.sql`](../supabase/tests/humo_reportes.sql) prueba la migración 008 (valores de cada vista, cuadre de las 6 contra `v_resultado_mes` en tres meses, estados que no cuentan, contratos con y sin bolsa, cliente unificado, D10 y el congelado al cerrar: D7, D6, D17, D11 y la reapertura D12, permisos y `security_invoker`). Usa fechas relativas a hoy, así que no depende de la fecha. Se ejecuta sobre stub + 001 a 008 en una base limpia. Los siete humos anteriores también deben pasar sobre una base con la 008. El rollback se prueba aparte.
+- **Proveedores:** [`supabase/tests/humo_proveedores.sql`](../supabase/tests/humo_proveedores.sql) prueba la migración 010 (objetos, alta con código `PRV-0001` y bitácora, largo y unicidad del nombre, grants por columna, roles y RLS, errores `PROVEEDOR_*` de `registrar_egreso`, camino feliz con `proveedor_codigo` en la bitácora, proveedor desactivado, renombrar sin tocar el texto original (D-2), mes cerrado, aprobar y rechazar con el proveedor desactivado, `v_proveedores`, `search_path`, permisos y el código sin truncar desde el id 10,000). Se ejecuta sobre stub + 001 a 010 en una base limpia, desde la raíz del repositorio.
+- **Relleno de la 010:** [`supabase/tests/humo_proveedores_relleno.sql`](../supabase/tests/humo_proveedores_relleno.sql) se ejecuta sobre stub + 001 a **009** (la 010 se aplica dentro del propio humo con `\i`, desde la raíz): siembra egresos de texto, incluido uno en un mes cerrado, prueba que un texto inválido aborta la 010 sin dejar nada a medias y comprueba el relleno, el trigger de mes cerrado habilitado y la bitácora con origen «Migración».
+- **Los humos 001 a 009 no se corren sobre la 010:** sus semillas insertan egresos sin `proveedor_id` y fallarían por el `not null`. Cada uno sigue corriendo sobre su propia base (stub + migraciones hasta la suya). Los flujos de egresos que toca la 010 se vuelven a probar en `humo_proveedores.sql`. Una corrida de regresión de todos los humos sobre la última migración exigiría agregar `proveedor_id` a esas semillas (sugerencia).
+- **Rollback de la 010:** se prueba aparte: aplicar el `.down.sql` sobre una base con datos, comprobar que no existen `proveedores` ni `proveedor_id`, que `egresos` conserva sus filas y su texto, que `registrar_egreso` y `v_egresos_listado` coinciden con los de la 004 (`pg_get_functiondef` y `pg_get_viewdef`) y reaplicar la 010.
 - **Más adelante:** cuando exista la CLI de Supabase, pasar estos casos a pgTAP (A18).
 
 ---
@@ -471,9 +514,12 @@ Decisión posterior, al construir EP-01 (GATE 1, Gianmarco):
 | D29 | Servicios `IN:NSu:LA` e `IN:NSu:LI` de QuickBooks (GATE 1 de EP-10) | **No se fusionan** con `IN:NS`. Se migran como servicios propios con código válido **`IN:NU:LA`** e **`IN:NU:LI`** (el check exige `^[A-Z]{2}:[A-Z]{2}:(LA|LI|HW)$`), con el nombre del Excel y en `notas` «Código en QuickBooks: IN:NSu:LA» (o LI) | **Ninguno** en el esquema: son filas de `servicios` (con `migrado = true`) |
 | D30 | Líneas con precio negativo (descuentos de QuickBooks; GATE 1 de EP-10) | Se **aceptan** (29 líneas, −8,502.48), **solo en facturas con `origen = 'historico'`**. La app sigue exigiendo precio ≥ 0 (la RPC ya lo valida y un trigger lo respalda) | **Sí:** el check `factura_lineas_precio_check` se reemplaza por el trigger `factura_lineas_validar_precio` (`interno.validar_precio_linea()`, error `PRECIO_NEGATIVO` si la factura no es histórica) |
 | D31 | Clientes que solo difieren en la puntuación (GATE 1 de EP-10) | Los dos clientes se **unifican en el que tiene facturas**; el otro nombre queda como **alias** | **Ninguno:** la carga usa `cliente_alias` |
-| D32 | Egresos sin proveedor (14; $13,891.77; GATE 1 de EP-10) | Se cargan con proveedor = **«Sin proveedor»** | **Ninguno:** la carga crea el proveedor «Sin proveedor» |
+| D32 | Egresos sin proveedor (14; $13,891.77; GATE 1 de EP-10) | Se cargan con proveedor = **«Sin proveedor»** | **Ninguno:** la carga crea el proveedor «Sin proveedor» (desactivado, según D36) |
 | D33 | Facturas con líneas de contrato y de proyecto mezcladas (72; GATE 1 de EP-10) | La referencia de la factura es la de la **línea de mayor subtotal** (empate: la primera línea). Los controles `facturado_<segmento>` son **informativos** | **Ninguno:** la regla vive en el script de transformación |
 | D34 | Proyectos con fin anterior al inicio (30; GATE 1 de EP-10) | Se migran **con las fechas tal cual**. La base lo permite solo para proyectos `migrado = true` | **Sí:** el check `proyectos_check` se reemplaza por `proyectos_fin_check` = `check (fin is null or fin >= inicio or migrado)` |
+| D35 | Código interno del proveedor (GATE 1 de HU-06.4) | Lo **genera el sistema** (`PRV-0001`, sin truncar más allá de `PRV-9999`), no editable | **Sí:** columna generada `codigo` con `proveedores_codigo_unico` y grants por columna (`insert (nombre)`, `update (nombre, activo)`) |
+| D36 | Proveedores del histórico de QuickBooks (GATE 1 de HU-06.4) | Un proveedor por cada nombre normalizado distinto, con `migrado = true`; «Sin proveedor» se crea **desactivado** | **Sí:** `proveedores.migrado` y `proveedor_id not null`; el generador de EP-10 inserta los proveedores y `revertir.sql` los borra por `migrado` (D-3) |
+| D37 | Quién crea proveedores (GATE 1 de HU-06.4) | Solo el administrador de maestros; el enlace «Crear proveedor» del egreso abre el alta en otra pestaña con el nombre prellenado; el analista ve «Pide al administrador de maestros que lo cree.» | **Sí:** políticas `proveedores_crear` y `proveedores_modificar` con el rol `maestros`; sin alta desde el analista |
 
 ## Hallazgos abiertos para Data/DBA
 

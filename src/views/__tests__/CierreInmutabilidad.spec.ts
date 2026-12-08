@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { avisoActual, boton, clic, el, escribir, llamadas, panel, textoValidacion } from '@/__tests__/apoyo/interaccion'
+import { avisoActual, boton, clic, el, elegirProveedor, escribir, llamadas, panel, textoValidacion } from '@/__tests__/apoyo/interaccion'
 import { abrirFacturacion, datosDeFacturacion, desmontar as desmontarFacturacion } from '@/__tests__/apoyo/montarFacturacion'
 import { abrirEgresos, datosDeEgresos, desmontar as desmontarEgresos, esperarBusqueda } from '@/__tests__/apoyo/montarEgresos'
 import { abrirHoras, datosDeHoras, desmontar as desmontarHoras } from '@/__tests__/apoyo/montarHoras'
@@ -103,7 +103,7 @@ describe('Egreso en un mes cerrado (CP-07.2.7)', () => {
 
   async function llenar(fecha: string): Promise<void> {
     await escribir('#egr-fecha', fecha)
-    await escribir('#egr-proveedor', 'CDW')
+    await elegirProveedor('cdw')
     await escribir('#egr-monto', '50')
     await escribir('#egr-categoria', 'Gastos de Proyectos')
     await escribir('#egr-subcategoria', '1')

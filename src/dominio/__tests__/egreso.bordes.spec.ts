@@ -42,6 +42,11 @@ const contexto = (extra: Partial<ContextoEgreso> = {}): ContextoEgreso => ({
   categorias,
   egresos: [],
   umbral: 1000,
+  proveedores: [
+    { id: 1, activo: true },
+    { id: 2, activo: true },
+    { id: 3, activo: false },
+  ],
   contratos: [],
   proyectos: [],
   factura: { buscada: '3884', fila: factura, lineas },
@@ -49,7 +54,8 @@ const contexto = (extra: Partial<ContextoEgreso> = {}): ContextoEgreso => ({
 })
 const form = (extra: Partial<FormEgreso> = {}): FormEgreso => ({
   ...formEgresoVacio('2026-12-05'),
-  proveedor: 'Dell',
+  proveedorId: '2',
+  proveedorTexto: 'Dell · PRV-0002',
   monto: '100',
   categoria: 'Gastos de Proyectos',
   subcategoriaId: '1',
@@ -118,9 +124,9 @@ describe('devoluciones (HU-02.1 Esc. 4)', () => {
   })
 
   it('un duplicado compara con signo: una devolución no duplica el gasto original', () => {
-    const egresos = [{ codigo: 'E-00001', fecha: '2026-12-04', proveedor: 'CDW', monto: 100, estado: 'aprobado' }]
-    expect(textos(form({ proveedor: 'CDW', monto: '100', devolucion: true }), contexto({ egresos })).some((t) => t.startsWith('Posible duplicado'))).toBe(false)
-    expect(textos(form({ proveedor: 'CDW', monto: '100' }), contexto({ egresos })).some((t) => t.startsWith('Posible duplicado'))).toBe(true)
+    const egresos = [{ codigo: 'E-00001', fecha: '2026-12-04', proveedor: 'CDW', proveedor_id: 1, monto: 100, estado: 'aprobado' }]
+    expect(textos(form({ proveedorId: '1', monto: '100', devolucion: true }), contexto({ egresos })).some((t) => t.startsWith('Posible duplicado'))).toBe(false)
+    expect(textos(form({ proveedorId: '1', monto: '100' }), contexto({ egresos })).some((t) => t.startsWith('Posible duplicado'))).toBe(true)
   })
 })
 
@@ -146,10 +152,10 @@ describe('fechas límite (HU-02.1 Esc. 3)', () => {
     expect(r.filter((t) => t.includes('cerrado') || t.includes('futura'))).toEqual(['Sep 2026 está cerrado: no admite registros.'])
   })
 
-  it('un proveedor de solo espacios cuenta como vacío y uno de 2 letras es válido', () => {
-    expect(textos(form({ proveedor: '   ' }))).toContain('El proveedor debe tener al menos 2 caracteres.')
-    expect(textos(form({ proveedor: ' A ' }))).toContain('El proveedor debe tener al menos 2 caracteres.')
-    expect(textos(form({ proveedor: 'HP' })).some((t) => t.startsWith('El proveedor'))).toBe(false)
+  it('el texto escrito no cuenta: solo el proveedor elegido (id) y activo es válido', () => {
+    expect(textos(form({ proveedorId: '', proveedorTexto: '   ' }))).toContain('Elige un proveedor de la lista.')
+    expect(textos(form({ proveedorId: '', proveedorTexto: 'Dell' }))).toContain('Elige un proveedor de la lista.')
+    expect(textos(form({ proveedorId: '1' })).some((t) => t.startsWith('Elige un proveedor') || t.startsWith('El proveedor'))).toBe(false)
   })
 })
 
@@ -244,15 +250,15 @@ describe('subcategoría (HU-02.1 Esc. 3)', () => {
   })
 
   it('con varios errores el resumen "Listo" no aparece y el conteo es el real', () => {
-    const r = validarEgreso(form({ proveedor: '', monto: '0', fecha: '' }), contexto())
+    const r = validarEgreso(form({ proveedorId: '', monto: '0', fecha: '' }), contexto())
     expect(r.errores).toBe(3)
     expect(r.hallazgos.every((h) => h.tipo !== 'ok')).toBe(true)
   })
 })
 
 describe('posibleDuplicado: bordes', () => {
-  const base = { codigo: 'E-1', proveedor: 'CDW', monto: 186.5, estado: 'aprobado', fecha: '2026-12-05' }
-  const consulta = { proveedor: 'CDW', monto: 186.5, fecha: '2026-12-05' }
+  const base = { codigo: 'E-1', proveedor: 'CDW', proveedor_id: 1, monto: 186.5, estado: 'aprobado', fecha: '2026-12-05' }
+  const consulta = { proveedorId: 1, monto: 186.5, fecha: '2026-12-05' }
 
   it('detecta un duplicado pendiente y uno posterior a la fecha consultada (±3 días)', () => {
     expect(posibleDuplicado([{ ...base, estado: 'pendiente' }], consulta)).toBeDefined()
@@ -260,8 +266,9 @@ describe('posibleDuplicado: bordes', () => {
     expect(posibleDuplicado([{ ...base, fecha: '2026-12-09' }], consulta)).toBeUndefined()
   })
 
-  it('ignora tildes y mayúsculas del proveedor pero no un monto distinto por un centavo', () => {
-    expect(posibleDuplicado([{ ...base, proveedor: 'Café Ñandú' }], { ...consulta, proveedor: 'CAFE NANDU' })).toBeDefined()
+  it('compara por proveedor del maestro (id), no por texto, y no por un monto distinto de un centavo', () => {
+    expect(posibleDuplicado([{ ...base, proveedor: 'Otro texto' }], consulta)).toBeDefined()
+    expect(posibleDuplicado([base], { ...consulta, proveedorId: 7 })).toBeUndefined()
     expect(posibleDuplicado([base], { ...consulta, monto: 186.51 })).toBeUndefined()
   })
 })
@@ -357,5 +364,51 @@ describe('textoValidacion: variantes', () => {
 
   it('un aprobado sin quien lo registró ni aprobó no inventa nombres', () => {
     expect(textoValidacion(fila({ registrado_por_nombre: null }))).toBe('Aprobado automáticamente (bajo el umbral)')
+  })
+})
+
+describe('proveedor del egreso: desactivado entre la carga y el guardado, y duplicado por id', () => {
+  const ayer = { codigo: 'E-00001', fecha: '2026-12-04', proveedor: 'Dell', proveedor_id: 2, monto: 100, estado: 'aprobado' }
+  const hay = (t: string[]) => t.some((x) => x.startsWith('Posible duplicado'))
+
+  it('el mismo proveedor que se desactiva al recargar el maestro bloquea el guardado', () => {
+    const activo = validarEgreso(form({ proveedorId: '2' }), contexto())
+    expect(activo.hallazgos.map((h) => h.texto)).not.toContain('El proveedor está desactivado: elige otro.')
+    const desactivado = validarEgreso(
+      form({ proveedorId: '2' }),
+      contexto({ proveedores: [{ id: 1, activo: true }, { id: 2, activo: false }] }),
+    )
+    expect(desactivado.hallazgos.map((h) => h.texto)).toContain('El proveedor está desactivado: elige otro.')
+    expect(desactivado.errores).toBeGreaterThan(0)
+  })
+
+  it('un proveedor que desapareció del maestro también se rechaza', () => {
+    const r = validarEgreso(form({ proveedorId: '2' }), contexto({ proveedores: [] }))
+    expect(r.hallazgos.map((h) => h.texto)).toContain('El proveedor está desactivado: elige otro.')
+  })
+
+  it('un proveedorId no numérico no rompe la validación ni se toma por un proveedor', () => {
+    const r = validarEgreso(form({ proveedorId: 'abc' }), contexto())
+    expect(r.errores).toBeGreaterThan(0)
+  })
+
+  it('sin proveedor elegido no se evalúa el duplicado aunque haya egresos con el mismo monto', () => {
+    const t = validarEgreso(form({ proveedorId: '', monto: '100' }), contexto({ egresos: [ayer] })).hallazgos.map((h) => h.texto)
+    expect(hay(t)).toBe(false)
+    expect(t).toContain('Elige un proveedor de la lista.')
+  })
+
+  it('mismo texto de proveedor pero otro proveedor_id: sin aviso; mismo id con texto distinto (renombrado): con aviso', () => {
+    const otro = { ...ayer, proveedor: 'Dell', proveedor_id: 1 }
+    const t1 = validarEgreso(form({ proveedorId: '2', monto: '100' }), contexto({ egresos: [otro] })).hallazgos.map((h) => h.texto)
+    expect(hay(t1)).toBe(false)
+    const renombrado = { ...ayer, proveedor: 'Dell Technologies (antes Dell)' }
+    const t2 = validarEgreso(form({ proveedorId: '2', monto: '100' }), contexto({ egresos: [renombrado] })).hallazgos.map((h) => h.texto)
+    expect(hay(t2)).toBe(true)
+  })
+
+  it('un egreso rechazado del mismo proveedor y monto se ignora', () => {
+    const t = validarEgreso(form({ proveedorId: '2', monto: '100' }), contexto({ egresos: [{ ...ayer, estado: 'rechazado' }] })).hallazgos.map((h) => h.texto)
+    expect(hay(t)).toBe(false)
   })
 })

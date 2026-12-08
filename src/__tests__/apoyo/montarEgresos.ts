@@ -15,6 +15,7 @@ import EgresoDetallePanel from '@/views/egresos/EgresoDetallePanel.vue'
 import EgresoFormPanel from '@/views/egresos/EgresoFormPanel.vue'
 import EgresosView from '@/views/egresos/EgresosView.vue'
 import { crearRouterDePrueba } from './enrutadorFalso'
+import { PROVEEDORES } from './montarProveedores'
 import { CLIENTES, CONTRATOS, FACTURAS, PERIODOS, PROYECTOS } from './montarFacturacion'
 import { configurarUsuario, responderRpc, responderTabla, sesionGuardada } from './supabaseFalso'
 
@@ -42,7 +43,8 @@ export const LINEAS_3884: FilaLinea[] = [
 ]
 
 const egresoBase: FilaEgreso = {
-  id: 0, codigo: '', fecha: '2026-11-15', mes: '2026-11-01', proveedor: '', descripcion: null, monto: 0, devolucion: false,
+  id: 0, codigo: '', fecha: '2026-11-15', mes: '2026-11-01', proveedor: '', proveedor_id: 1, proveedor_codigo: 'PRV-0001', proveedor_activo: true, proveedor_original: '',
+  descripcion: null, monto: 0, devolucion: false,
   subcategoria_id: 1, categoria: 'Gastos de Proyectos', subcategoria: 'Hardware', naturaleza: 'directo', grupo: 'hardware_materiales',
   estado: 'aprobado', motivo_rechazo: null, origen: 'sistema', lote_id: null, registrado_por: 'u-1', aprobado_por: null, aprobado_en: null,
   creado_en: '2026-11-15T00:00:00Z', metodo_pago: null, qbo_ref: null, qbo_clase: null, qbo_aprobacion: null, cliente_origen: null,
@@ -59,7 +61,7 @@ const vinculoA3884 = {
   cliente_efectivo_nombre: 'Brickell Dental Group', segmento: 'recurrente', referencia: 'CTR-007',
 }
 
-export const EGRESOS: FilaEgreso[] = [
+export const EGRESOS: FilaEgreso[] = ([
   { ...egresoBase, id: 1, codigo: 'E-00001', fecha: '2026-12-03', mes: '2026-12-01', proveedor: 'CDW', monto: 186.5, ...vinculoA3884 },
   {
     ...egresoBase, id: 2, codigo: 'E-00002', fecha: '2026-12-04', mes: '2026-12-01', proveedor: 'Pax8', monto: 2310, estado: 'pendiente',
@@ -90,12 +92,13 @@ export const EGRESOS: FilaEgreso[] = [
     ...egresoBase, id: 8, codigo: 'E-00008', fecha: '2026-11-28', proveedor: 'Lenovo', monto: 1800, registrado_por_nombre: 'Ana Pérez',
     aprobado_por_nombre: 'Ana Pérez', aprobado_por: 'u-1', aprobado_en: '2026-11-28T12:00:00Z', ...vinculoA3884,
   },
-]
+]).map((e) => ({ ...e, proveedor_original: e.proveedor_original || e.proveedor }))
 
 /** Deja el Supabase falso con datos de ejemplo en todas las tablas y vistas que usa Egresos. */
 export function datosDeEgresos(): void {
   responderTabla('v_egresos_listado', EGRESOS)
   responderTabla('v_categorias', CATEGORIAS)
+  responderTabla('v_proveedores', PROVEEDORES)
   responderTabla('v_clientes_listado', CLIENTES)
   responderTabla('v_contratos', CONTRATOS)
   responderTabla('v_proyectos', PROYECTOS)

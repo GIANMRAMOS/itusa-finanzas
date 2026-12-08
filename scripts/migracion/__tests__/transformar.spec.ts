@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { mesesEntre, transformar } from '../transformar.ts'
 import { OPCIONES_POR_DEFECTO, validarFuente } from '../validar.ts'
 import { decidirEnBloque } from '../decisiones.ts'
+import { normalizarBD } from '../normalizar.ts'
 import { datosSinteticos, serial } from './fixtures/datos-sinteticos.ts'
 import { destinoDe, filaDe, fuenteDe } from './apoyo/ayudas.ts'
 
@@ -95,6 +96,29 @@ describe('transformar · facturas', () => {
   })
 })
 
+describe('transformar · proveedores (HU-06.4)', () => {
+  it('«Proveedor Uno» y «proveedor  uno» dan un solo proveedor, con la grafía del primero en el orden de carga', () => {
+    const { proveedores, egresos } = destinoDe(datosSinteticos())
+    const uno = proveedores.filter((p) => p.nombre.toLowerCase().replace(/\s+/g, ' ') === 'proveedor uno')
+    expect(uno).toEqual([{ nombre: 'Proveedor Uno', activo: true }])
+    expect(egresos.filter((e) => e.proveedor.toLowerCase().replace(/\s+/g, ' ') === 'proveedor uno').map((e) => e.proveedor)).toEqual(['Proveedor Uno', 'proveedor  uno'])
+  })
+
+  it('«Sin proveedor» (D32) se crea desactivado y los demás activos', () => {
+    const { proveedores } = destinoDe(datosSinteticos())
+    expect(proveedores.find((p) => p.nombre === 'Sin proveedor')).toEqual({ nombre: 'Sin proveedor', activo: false })
+    expect(proveedores.filter((p) => !p.activo)).toHaveLength(1)
+  })
+
+  it('crea uno por cada nombre normalizado distinto de los egresos migrados y los ordena por nombre normalizado', () => {
+    const { proveedores, egresos } = destinoDe(datosSinteticos())
+    expect(proveedores).toHaveLength(new Set(egresos.map((e) => normalizarBD(e.proveedor))).size)
+    const normas = proveedores.map((p) => normalizarBD(p.nombre))
+    expect(normas).toEqual([...normas].sort())
+    expect(destinoDe(datosSinteticos()).proveedores).toEqual(proveedores)
+  })
+})
+
 describe('transformar · egresos', () => {
   it('ordena por fecha y fila, y marca devolución, sin proveedor y redondeo por fila', () => {
     const { egresos } = destinoDe(datosSinteticos())
@@ -114,7 +138,7 @@ describe('transformar · egresos', () => {
     const { egresos } = destinoDe(datosSinteticos())
     expect(egresos.find((e) => e.proveedor === 'Proveedor infraestructura')).toMatchObject({ facturaNum: 1007, facturaLinea: 1, cliente: null, contratoId: null, proyectoId: null })
     expect(egresos.find((e) => e.proveedor === 'Proveedor licencias')).toMatchObject({ cliente: 'Gamma Logística', proyectoId: 1, facturaNum: null })
-    expect(egresos.find((e) => e.proveedor === 'Licencias octubre')).toMatchObject({ cliente: 'Beta Comercial', contratoId: 2 })
+    expect(egresos.find((e) => e.proveedor === 'proveedor  uno')).toMatchObject({ cliente: 'Beta Comercial', contratoId: 2 })
   })
 
   it('un egreso con referencia y sin cliente toma el cliente de la referencia', () => {

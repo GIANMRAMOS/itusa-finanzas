@@ -14,6 +14,19 @@ export function normalizar(texto: string | null | undefined): string {
     .trim()
 }
 
+/**
+ * Igual que `interno.normalizar` de la base: minúsculas, sin tildes y con espacios colapsados,
+ * pero conservando los signos («lt-» sigue siendo «lt-»). Sirve para comparar con la unicidad de la BD.
+ */
+export function normalizarComoBd(texto: string | null | undefined): string {
+  return String(texto ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 const DISTANCIA_MAXIMA = 2
 const DISTANCIA_FUERA_DE_RANGO = 9
 

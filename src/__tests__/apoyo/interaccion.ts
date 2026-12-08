@@ -28,3 +28,13 @@ export const textoValidacion = (): string => document.body.querySelector('.app-v
 export const avisoActual = (): string => document.body.querySelector('.app-toast')?.textContent?.trim() ?? ''
 export const panel = (): string => document.querySelector('.app-drawer')?.textContent ?? ''
 export const llamadas = (rpc: string): unknown[][] => supabaseFalso.rpc.mock.calls.filter((c) => c[0] === rpc)
+
+/** Escribe en el selector de proveedor del egreso y elige la opción `indice` de la lista (la primera por defecto). */
+export const elegirProveedor = async (busqueda: string, indice = 0): Promise<void> => {
+  await escribir('#egr-proveedor', busqueda)
+  await flushPromises()
+  const opcion = document.body.querySelectorAll('[role="option"]')[indice]
+  if (!opcion) throw new Error(`No hay opción ${indice} para "${busqueda}"`)
+  await new DOMWrapper(opcion).trigger('click')
+  await flushPromises()
+}

@@ -19,6 +19,7 @@ import { useCategoriasStore } from './maestros/categorias'
 import { useClientesStore } from './maestros/clientes'
 import { useContratosStore } from './maestros/contratos'
 import { useParametrosStore } from './maestros/parametros'
+import { useProveedoresStore } from './maestros/proveedores'
 import { useProyectosStore } from './maestros/proyectos'
 import { useFacturacionStore } from './facturacion'
 import { usePeriodosStore } from './periodos'
@@ -39,6 +40,7 @@ export const useEgresosStore = defineStore('egresos', () => {
   const contratos = useContratosStore()
   const proyectos = useProyectosStore()
   const parametros = useParametrosStore()
+  const proveedores = useProveedoresStore()
   const periodos = usePeriodosStore()
   const facturacion = useFacturacionStore()
 
@@ -60,10 +62,11 @@ export const useEgresosStore = defineStore('egresos', () => {
     }
   }
 
-  /** Carga lo que el formulario necesita: categorías, clientes, contratos, proyectos, "hoy", umbral y periodos. */
+  /** Carga lo que el formulario necesita: categorías, proveedores, clientes, contratos, proyectos, "hoy", umbral y periodos. */
   async function cargarApoyo(): Promise<void> {
     await Promise.all([
       categorias.cargar(),
+      proveedores.cargar(),
       clientes.cargar(),
       contratos.cargar(),
       proyectos.cargar(),
@@ -86,6 +89,7 @@ export const useEgresosStore = defineStore('egresos', () => {
       categorias: categorias.filas,
       egresos: filas.value,
       umbral,
+      proveedores: proveedores.filas,
       contratos: contratos.filas,
       proyectos: proyectos.filas,
       factura,

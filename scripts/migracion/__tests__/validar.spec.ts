@@ -332,6 +332,36 @@ describe('validarFuente · vínculos de egresos', () => {
   })
 })
 
+describe('validarFuente · proveedores (HU-06.4)', () => {
+  const COLUMNA_PROVEEDOR = 9
+
+  it('informa cuántos proveedores se crearán, contando «Sin proveedor» y fusionando las grafías del mismo nombre', () => {
+    const { resultado } = validarDatos(datosSinteticos())
+    const resumen = resultado.hallazgos.find((h) => h.codigo === 'W-PRV-RESUMEN')!
+    expect(resumen.severidad).toBe('advertencia')
+    expect(resultado.proveedores).toHaveLength(11)
+    expect(resultado.conteos.proveedores).toBe(11)
+    expect(resumen.mensaje).toContain('11 proveedor(es)')
+  })
+
+  it('un nombre de más de 100 caracteres es advertencia, no error', () => {
+    const datos = datosSinteticos()
+    filaDe(datos, 'Costos', serial('2025-07-01'))[COLUMNA_PROVEEDOR] = 'P'.repeat(101)
+    const { resultado } = validarDatos(datos)
+    expect(codigos(resultado, 'advertencia')).toContain('W-PRV-LARGO')
+    expect(codigos(resultado, 'error')).toEqual([])
+  })
+
+  it('«CDW, Inc» y «CDW Inc» no se fusionan pero se informan como parecidos', () => {
+    const datos = datosSinteticos()
+    filaDe(datos, 'Costos', serial('2025-07-01'))[COLUMNA_PROVEEDOR] = 'CDW, Inc'
+    filaDe(datos, 'Costos', serial('2025-06-11'))[COLUMNA_PROVEEDOR] = 'CDW Inc'
+    const { resultado } = validarDatos(datos)
+    expect(codigos(resultado, 'advertencia')).toContain('W-PRV-PARECIDOS')
+    expect(resultado.proveedoresParecidos.some(([a, b]) => [a, b].sort().join('|') === 'CDW Inc|CDW, Inc')).toBe(true)
+  })
+})
+
 describe('validarFuente · muestreo', () => {
   it('es reproducible (semilla fija) y no repite elementos', () => {
     const a = validarDatos(datosSinteticos()).resultado.muestreo

@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Migración del histórico (EP-10) · CARGA
 -- Archivo de origen: muestra-sintetica.xlsx
--- sha256: 5003bc8f4dbe90f9c2cb7964f76e6a5a530c4e79d8965ea5b152e569c7623c74
+-- sha256: 72926ddcbf9db226b89ac05aaf87348cf8b93e1a54188a1a78cc61d40a334f27
 -- Rango: desde 2025-01-01; cierre hasta 2026-09
 -- Contenido: 8 facturas, 12 egresos, 5 clientes.
 -- Se aplica con psql, conexión directa o session pooler (nunca el transaction pooler):
@@ -15,6 +15,17 @@ set local statement_timeout = 0;
 set local sifi.migracion = 'on';
 
 -- 0. Comprobaciones previas: si algo falla, no se escribe nada.
+-- 0a. La migración 010 (proveedores, HU-06.4) debe estar aplicada: el orden en remoto es 009, 010 y esta carga (D-3).
+do $mig$
+begin
+  if to_regclass('public.proveedores') is null
+     or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'egresos' and column_name = 'proveedor_id') then
+    raise exception 'FALTA_MIGRACION_010' using errcode = 'P0001',
+      detail = 'Aplique la migración 010 (proveedores) antes de cargar el histórico.';
+  end if;
+end
+$mig$;
+-- 0b. Ambiente limpio y sin choques.
 do $mig$
 begin
   if exists (select 1 from public.parametros where migrado_hasta is not null)
@@ -60,6 +71,21 @@ insert into public.categorias_gasto (categoria, subcategoria, naturaleza, grupo,
   ('Gastos Administrativos', 'Otros (Gastos Administrativos)', 'general', null, true),
   ('Gastos Financieros', 'Otros (Gastos Financieros)', 'no_operativo', null, true),
   ('Gastos de Planilla', 'Sueldos', 'general', null, true);
+
+-- 2b. proveedores (uno por nombre normalizado; «Sin proveedor» desactivado; los existentes se reutilizan)
+insert into public.proveedores (nombre, activo, migrado) values
+  ('Banco', true, true),
+  ('Papelería', true, true),
+  ('Pendiente de revisión A', true, true),
+  ('Pendiente de revisión B', true, true),
+  ('Planilla enero', true, true),
+  ('Proveedor hardware', true, true),
+  ('Proveedor infraestructura', true, true),
+  ('Proveedor licencias', true, true),
+  ('Proveedor Uno', true, true),
+  ('Redondeo', true, true),
+  ('Sin proveedor', false, true)
+on conflict on constraint proveedores_nombre_unico do nothing;
 
 -- 3. clientes (y el alias de los nombres unificados, D31)
 insert into public.clientes (nombre, tipo, industria, contacto, notas, migrado) values
@@ -141,10 +167,10 @@ from (values
 join public.facturas f on f.num = v.num::integer;
 
 -- 8. egresos (con los _cierre de los meses que se cerrarán)
-insert into public.egresos (fecha, proveedor, descripcion, monto, devolucion, subcategoria_id, factura_linea_id, cliente_id, contrato_id, proyecto_id,
+insert into public.egresos (fecha, proveedor, proveedor_id, descripcion, monto, devolucion, subcategoria_id, factura_linea_id, cliente_id, contrato_id, proyecto_id,
                             estado, motivo_rechazo, origen, metodo_pago, qbo_ref, qbo_clase, qbo_aprobacion, cliente_origen, observacion,
                             naturaleza_cierre, grupo_cierre)
-select v.fecha::date, v.proveedor, v.descripcion, v.monto::numeric, v.devolucion::boolean, sc.id, fl.id, c.id, v.contrato::bigint, v.proyecto::bigint,
+select v.fecha::date, v.proveedor, pv.id, v.descripcion, v.monto::numeric, v.devolucion::boolean, sc.id, fl.id, c.id, v.contrato::bigint, v.proyecto::bigint,
        v.estado, v.motivo, 'historico', v.metodo, v.qbo_ref, v.qbo_clase, v.qbo_aprobacion, v.cliente_origen, v.observacion,
        v.naturaleza_cierre, v.grupo_cierre
 from (values
@@ -158,11 +184,12 @@ from (values
   (8, '2025-09-16', 'Proveedor infraestructura', 'Concepto de prueba', 40.00, false, 'Compras hardware', 1007, 1, null, null, null, 'aprobado', null, null, null, null, 'approved', null, null, 'directo', 'hardware_materiales'),
   (9, '2025-09-20', 'Sin proveedor', 'Concepto de prueba', 12.34, false, 'Otros (Gastos Administrativos)', null, null, null, null, null, 'aprobado', null, null, null, null, 'approved', null, null, 'general', null),
   (10, '2025-10-25', 'Redondeo', 'Concepto de prueba', 10.01, false, 'Otros (Gastos Administrativos)', null, null, null, null, null, 'aprobado', null, null, null, null, 'approved', null, null, 'general', null),
-  (11, '2026-09-30', 'Servicios', 'Concepto de prueba', 60.00, false, 'Otros (Gastos Administrativos)', null, null, null, null, null, 'aprobado', null, null, null, null, 'josé', null, null, 'general', null),
-  (12, '2026-10-05', 'Licencias octubre', 'Concepto de prueba', 25.00, false, 'Licencias software', null, null, 'Beta Comercial', 2, null, 'aprobado', null, null, null, null, 'approved', null, null, null, null)
+  (11, '2026-09-30', 'Proveedor Uno', 'Concepto de prueba', 60.00, false, 'Otros (Gastos Administrativos)', null, null, null, null, null, 'aprobado', null, null, null, null, 'josé', null, null, 'general', null),
+  (12, '2026-10-05', 'proveedor  uno', 'Concepto de prueba', 25.00, false, 'Licencias software', null, null, 'Beta Comercial', 2, null, 'aprobado', null, null, null, null, 'approved', null, null, null, null)
 ) as v(pos, fecha, proveedor, descripcion, monto, devolucion, subcategoria, factura_num, factura_linea, cliente, contrato, proyecto,
        estado, motivo, metodo, qbo_ref, qbo_clase, qbo_aprobacion, cliente_origen, observacion, naturaleza_cierre, grupo_cierre)
 join public.categorias_gasto sc on sc.subcategoria = v.subcategoria
+join public.proveedores pv on pv.nombre_norm = interno.normalizar(v.proveedor)
 left join public.clientes c on c.nombre_norm = interno.normalizar(v.cliente)
 left join (public.factura_lineas fl join public.facturas f on f.id = fl.factura_id)
   on f.num = v.factura_num::integer and fl.n = v.factura_linea::smallint
@@ -179,12 +206,16 @@ begin
      or (select count(*) filter (where proyecto_id is not null) from public.egresos where origen = 'historico') <> 1 then
     raise exception 'VINCULOS_PERDIDOS' using errcode = 'P0001', detail = 'Algún egreso quedó sin su vínculo (línea, cliente, contrato o proyecto).';
   end if;
+  if (select count(*) from public.egresos where origen = 'historico') <> 12
+     or (select count(distinct proveedor_id) from public.egresos where origen = 'historico') <> 11 then
+    raise exception 'PROVEEDORES_PERDIDOS' using errcode = 'P0001', detail = 'Algún egreso quedó sin proveedor o los proveedores enlazados no son los esperados.';
+  end if;
 end
 $mig$;
 
 -- 9. valores de control de la fuente
 insert into public.migracion_controles (clave, orden, grupo, descripcion, tipo, valor_fuente, bloqueante, nota) values
-  ('facturas_n', 1, 'facturas', 'Facturas migradas', 'conteo', 8.00, true, 'sha256 del archivo: 5003bc8f4dbe90f9c2cb7964f76e6a5a530c4e79d8965ea5b152e569c7623c74'),
+  ('facturas_n', 1, 'facturas', 'Facturas migradas', 'conteo', 8.00, true, 'sha256 del archivo: 72926ddcbf9db226b89ac05aaf87348cf8b93e1a54188a1a78cc61d40a334f27'),
   ('lineas_n', 2, 'facturas', 'Líneas de factura migradas', 'conteo', 14.00, true, null),
   ('facturado_total', 3, 'facturas', 'Facturado total (Σ subtotal)', 'monto', 2240.00, true, null),
   ('facturado_2025', 4, 'facturas', 'Facturado 2025', 'monto', 1840.00, true, null),
@@ -222,7 +253,7 @@ insert into public.migracion_controles (clave, orden, grupo, descripcion, tipo, 
   ('fecha_corte', 36, 'fuente', 'Fecha de corte de los datos (AAAAMMDD)', 'conteo', 20261030.00, false, null);
 
 -- 10. bitácora de la migración
-select interno.registrar('Migrar histórico', 'migracion', 'EP-10', 'Archivo muestra-sintetica.xlsx (sha256 5003bc8f4dbe90f9c2cb7964f76e6a5a530c4e79d8965ea5b152e569c7623c74): 8 facturas, 12 egresos, 21 meses cerrados', '{"archivo":"muestra-sintetica.xlsx","sha256":"5003bc8f4dbe90f9c2cb7964f76e6a5a530c4e79d8965ea5b152e569c7623c74","facturas":8,"lineas":14,"egresos":12,"clientes":5,"contratos":2,"proyectos":4,"servicios":6,"categorias":6,"tecnicos":2,"decisiones_d14":2,"rechazados_d14":1,"meses_cerrados":21}'::jsonb);
+select interno.registrar('Migrar histórico', 'migracion', 'EP-10', 'Archivo muestra-sintetica.xlsx (sha256 72926ddcbf9db226b89ac05aaf87348cf8b93e1a54188a1a78cc61d40a334f27): 8 facturas, 12 egresos, 21 meses cerrados', '{"archivo":"muestra-sintetica.xlsx","sha256":"72926ddcbf9db226b89ac05aaf87348cf8b93e1a54188a1a78cc61d40a334f27","facturas":8,"lineas":14,"egresos":12,"clientes":5,"contratos":2,"proyectos":4,"servicios":6,"categorias":6,"proveedores":11,"tecnicos":2,"decisiones_d14":2,"rechazados_d14":1,"meses_cerrados":21}'::jsonb);
 select interno.registrar('Decidir egreso migrado (D14)', 'egresos', e.codigo,
          case when v.decision = 'rechazado' then 'Rechazado: ' || v.motivo else 'Aprobado' end,
          jsonb_build_object('decision', v.decision, 'motivo', v.motivo, 'decidido_por', v.decidido_por, 'fila_excel', v.fila))

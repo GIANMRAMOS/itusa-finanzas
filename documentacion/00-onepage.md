@@ -1,6 +1,6 @@
 # OnePage — ITUSA Sistema Financiero
 
-> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D15) y del 2026-12-07 (D16 a D34).
+> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D15) y del 2026-12-07 (D16 a D37).
 > Fuente: exploración funcional del prototipo `prototipo/itusa-sistema-financiero.html` (31 pantallas y paneles, 41 escenarios).
 
 ## Objetivo
@@ -69,7 +69,7 @@ El prototipo funciona con **un solo usuario** ("Tú") y no tiene inicio de sesi�
 | EP-03 | Horas y tickets | Must | Costear las horas técnicas y cobrar las horas a demanda y los excedentes |
 | EP-04 | Carga masiva | Should | Importar facturas, egresos y tickets de NinjaOne en lote con las mismas reglas que los formularios |
 | EP-05 | Maestros comerciales | Must | Clientes, servicios, contratos y proyectos limpios y completos |
-| EP-06 | Maestros de costos y parámetros | Must | Costo hora, naturaleza de los gastos y reglas de cálculo configurables |
+| EP-06 | Maestros de costos y parámetros | Must | Costo hora, naturaleza de los gastos, proveedores y reglas de cálculo configurables |
 | EP-07 | Cierre de periodo | Must | Cerrar meses sin descuadres y dejarlos inmutables |
 | EP-08 | Reportes de rentabilidad | Should | Ver resultados y márgenes desde lo registrado |
 | EP-09 | Inicio y bitácora | Should | Saber qué resolver hoy y quién hizo qué |
@@ -165,6 +165,9 @@ El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario d
 | D32 | Egresos sin proveedor (14; $13,891.77; GATE 1 de EP-10) | Se cargan con proveedor = **«Sin proveedor»** | HU-10.1 |
 | D33 | Facturas con líneas de contrato y de proyecto mezcladas (72; GATE 1 de EP-10) | La referencia de la factura es la de la **línea de mayor subtotal** (empate: la primera línea). Los controles `facturado_<segmento>` son **informativos** | HU-10.1 |
 | D34 | Proyectos con fin anterior al inicio (30; GATE 1 de EP-10) | Se migran **con las fechas tal cual**. La base lo permite solo para proyectos `migrado = true` | HU-10.1 |
+| D35 | Código interno del proveedor (GATE 1 de HU-06.4) | Lo **genera el sistema** (`PRV-0001`, sin truncar más allá de `PRV-9999`); no se escribe ni se edita | HU-06.4 |
+| D36 | Proveedores del histórico de QuickBooks (GATE 1 de HU-06.4) | Se crea **un proveedor por cada nombre normalizado distinto** de los egresos migrados, con `migrado = true`; «Sin proveedor» (D32) se crea **desactivado**. Sobre D32: el egreso sigue mostrando «Sin proveedor» | HU-06.4, HU-10.1 |
+| D37 | Quién crea proveedores (GATE 1 de HU-06.4) | **Solo el administrador de maestros** crea, edita y desactiva. Desde el egreso, el enlace «Crear proveedor» abre el alta **en otra pestaña** con el nombre prellenado; el analista ve «Pide al administrador de maestros que lo cree.» | HU-06.4, HU-02.1, EP-11 |
 
 ## Preguntas abiertas
 

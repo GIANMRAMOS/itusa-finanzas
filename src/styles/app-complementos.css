@@ -20,3 +20,13 @@
   .app-ingreso .itu-field__value { font-size: 16px; }
   .app-ingreso .itu-btn { min-height: 44px; font-size: 16px; }
 }
+
+/* Combobox de búsqueda (CampoBusqueda): la lista va dentro del flujo del campo, con scroll propio. */
+.app-combo { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.app-combo .itu-field__value { font-size: 16px; }
+.app-combo__lista { list-style: none; margin: 0; padding: var(--space-4) 0; max-height: 280px; overflow-y: auto; border: var(--border-width) solid var(--color-border-default); border-radius: var(--radius-button); background: var(--color-bg-surface); }
+.app-combo__opcion { display: flex; align-items: center; gap: var(--space-8); min-height: 44px; padding: 0 var(--space-12); cursor: pointer; color: var(--color-text-strong); }
+.app-combo__opcion--activa, .app-combo__opcion:hover { background: var(--color-bg-subtle); }
+.app-combo__codigo { color: var(--color-text-secondary); font-size: 13px; }
+.app-combo__estado:empty { display: none; }
+.app-combo__vacio { font-size: 14px; }

@@ -103,6 +103,9 @@ describe('traducirError: códigos de negocio (P0001)', () => {
     ['EXCEDENTE_OTRO_CONTRATO', 'La factura del excedente debe ir a su contrato.'],
     ['EXCEDENTE_SIN_HORAS', 'Ese mes no tiene horas excedentes.'],
     ['EXCEDENTE_YA_FACTURADO', 'El excedente ya está facturado.'],
+    ['PROVEEDOR_REQUERIDO', 'Elige un proveedor de la lista.'],
+    ['PROVEEDOR_NO_EXISTE', 'El proveedor ya no existe. Recarga la lista.'],
+    ['PROVEEDOR_INACTIVO', 'El proveedor está desactivado: elige otro.'],
   ]
 
   it.each(casos)('%s se traduce a su texto en español', (codigo, texto) => {
@@ -223,6 +226,56 @@ describe('traducirError: códigos de Postgres y PostgREST', () => {
 
   it('un código desconocido da el mensaje genérico', () => {
     expect(traducirError({ code: 'XX999', message: 'boom' })).toBe(GENERICO)
+  })
+
+  it('un 23505 de proveedores_nombre_unico (en message o en details) da el texto del nombre repetido', () => {
+    const texto = 'Ya existe un proveedor con ese nombre.'
+    expect(
+      traducirError({ code: '23505', message: 'duplicate key value violates unique constraint "proveedores_nombre_unico"' }),
+    ).toBe(texto)
+    expect(
+      traducirError({ code: '23505', message: 'duplicate key', details: 'Key violates "proveedores_nombre_unico".' }),
+    ).toBe(texto)
+  })
+
+  it('un 23505 de otra restricción conserva el mensaje genérico de siempre', () => {
+    expect(traducirError({ code: '23505', message: 'violates unique constraint "clientes_nombre_unico"' })).toBe(
+      'Ya existe un registro con ese dato.',
+    )
+  })
+})
+
+describe('traducirError: restricción de proveedores', () => {
+  const NOMBRE_REPETIDO = 'Ya existe un proveedor con ese nombre.'
+
+  it('un 23505 sin message ni details conserva el genérico de siempre', () => {
+    expect(traducirError({ code: '23505' })).toBe('Ya existe un registro con ese dato.')
+    expect(traducirError({ code: '23505', message: null, details: null })).toBe('Ya existe un registro con ese dato.')
+  })
+
+  it('el nombre de la restricción solo cuenta con el código 23505', () => {
+    expect(traducirError({ code: 'XX999', message: 'proveedores_nombre_unico' })).toBe(GENERICO)
+    expect(traducirError({ message: 'proveedores_nombre_unico' })).toBe(GENERICO)
+  })
+
+  it('una restricción parecida pero distinta no se confunde', () => {
+    expect(traducirError({ code: '23505', message: 'unique constraint "proveedores_codigo_key"' })).toBe('Ya existe un registro con ese dato.')
+  })
+
+  it('el texto de PostgREST con el detalle completo se traduce igual', () => {
+    expect(
+      traducirError({
+        code: '23505',
+        message: 'duplicate key value violates unique constraint "proveedores_nombre_unico"',
+        details: 'Key (nombre_norm)=(cdw corporation) already exists.',
+      }),
+    ).toBe(NOMBRE_REPETIDO)
+  })
+
+  it.each(['PROVEEDOR_REQUERIDO', 'PROVEEDOR_NO_EXISTE', 'PROVEEDOR_INACTIVO'])('%s dentro de un P0001 con detalle se traduce', (codigo) => {
+    const texto = traducirError({ code: 'P0001', message: codigo, details: 'x' })
+    expect(texto).not.toBe(GENERICO)
+    expect(texto).toBe(MENSAJES_NEGOCIO[codigo as keyof typeof MENSAJES_NEGOCIO])
   })
 })
 

@@ -72,12 +72,12 @@ describe('barra superior (CP-11.1.1, Esc. 1)', () => {
 describe('menú lateral', () => {
   const etiquetas = (w: VueWrapper): string[] => w.findAll('.itu-navitem').map((b) => b.text())
 
-  it('para un usuario sin admin: 3 secciones y 16 ítems, sin Usuarios', async () => {
+  it('para un usuario sin admin: 3 secciones y 17 ítems, sin Usuarios', async () => {
     const w = await montar('/', ['analista'])
     expect(w.findAll('.itu-sidenav__section').map((s) => s.text())).toEqual(['Operación', 'Maestros', 'Control'])
     expect(etiquetas(w)).toEqual([
       'Inicio', 'Facturación', 'Egresos', 'Horas y tickets', 'Carga masiva',
-      'Clientes', 'Servicios', 'Contratos', 'Proyectos', 'Personal', 'Categorías de gasto', 'Parámetros',
+      'Clientes', 'Servicios', 'Contratos', 'Proyectos', 'Personal', 'Categorías de gasto', 'Proveedores', 'Parámetros',
       'Cierre de periodo', 'Reportes', 'Bitácora', 'Ayuda',
     ])
     expect(etiquetas(w)).not.toContain('Usuarios')
@@ -85,13 +85,13 @@ describe('menú lateral', () => {
 
   it.each(['analista', 'aprobador', 'cierre', 'maestros', 'gerencia'])('el rol %s no ve Usuarios', async (rol) => {
     const w = await montar('/', [rol])
-    expect(etiquetas(w)).toHaveLength(16)
+    expect(etiquetas(w)).toHaveLength(17)
     expect(etiquetas(w)).not.toContain('Usuarios')
   })
 
-  it('con admin: 17 ítems y Usuarios al final de Control', async () => {
+  it('con admin: 18 ítems y Usuarios al final de Control', async () => {
     const w = await montar('/', ['admin'])
-    expect(etiquetas(w)).toHaveLength(17)
+    expect(etiquetas(w)).toHaveLength(18)
     expect(etiquetas(w).at(-1)).toBe('Usuarios')
   })
 

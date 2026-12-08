@@ -119,6 +119,20 @@ describe('migrar · D14 e informe', () => {
     expect(existsSync(join(salida, 'carga.sql'))).toBe(false)
   })
 
+  it('validar informa la sección de proveedores en markdown y en JSON', () => {
+    const salida = nuevaSalida()
+    const r = correr('validar', '--excel', excel, '--d14-todos', 'aprobado', '--salida', salida)
+    expect(r.status).toBe(0)
+    const md = readFileSync(join(salida, 'informe-validacion.md'), 'utf8')
+    expect(md).toContain('## Proveedores que se crearán (HU-06.4)')
+    expect(md).toMatch(/Proveedores distintos al normalizar: 11 \(los desactivados al crear: 1\)/)
+    expect(md).toContain('W-PRV-RESUMEN')
+    const json = JSON.parse(readFileSync(join(salida, 'informe-validacion.json'), 'utf8')) as { proveedores: { total: number; largos: number; parecidos: unknown[] } }
+    expect(json.proveedores.total).toBe(11)
+    expect(json.proveedores.largos).toBe(0)
+    expect(Array.isArray(json.proveedores.parecidos)).toBe(true)
+  })
+
   it('validar sin D14 termina con error y el informe lo declara', () => {
     const salida = nuevaSalida()
     const r = correr('validar', '--excel', excel, '--salida', salida)
