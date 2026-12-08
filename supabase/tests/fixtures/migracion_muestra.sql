@@ -25,7 +25,7 @@ begin
   end if;
 end
 $mig$;
--- 0b. Ambiente limpio y sin choques.
+-- 0b. Ambiente limpio y sin choques. Los clientes y subcategorías que ya cargó «generar-maestros» (migrado) se reutilizan.
 do $mig$
 begin
   if exists (select 1 from public.parametros where migrado_hasta is not null)
@@ -45,14 +45,161 @@ begin
     raise exception 'CHOQUE_DE_IDS' using errcode = 'P0001',
       detail = 'Ya existen contratos, proyectos o facturas con los mismos identificadores.';
   end if;
-  if exists (select 1 from public.servicios where codigo = any (array['MI:IM:LA', 'BI:AL:LI', 'NC:NC:HW', 'AD:DH:LA', 'IN:NU:LA', 'IN:NU:LI']::text[]))
-     or exists (select 1 from public.categorias_gasto where subcategoria = any (array['Compras hardware', 'Licencias software', 'Otros (Gastos de Proyectos)', 'Otros (Gastos Administrativos)', 'Otros (Gastos Financieros)', 'Sueldos']::text[]))
-     or exists (select 1 from public.clientes where nombre_norm = any (array(select interno.normalizar(n) from unnest(array['Alfa Servicios SA', 'Beta Comercial', 'Gamma Logística', 'Delta Tech', 'EPSILON INDUSTRIAL']::text[]) as n))) then
+end
+$mig$;
+do $mig$
+declare
+  choques text;
+begin
+  select string_agg(t.n, ', ' order by t.n) into choques from (
+    select 'servicio ' || codigo as n from public.servicios where codigo = any (array['MI:IM:LA', 'BI:AL:LI', 'NC:NC:HW', 'AD:DH:LA', 'IN:NU:LA', 'IN:NU:LI']::text[])
+    union all
+    select 'subcategoría ' || subcategoria from public.categorias_gasto where not migrado and subcategoria = any (array['Compras hardware', 'Licencias software', 'Otros (Gastos de Proyectos)', 'Otros (Gastos Administrativos)', 'Otros (Gastos Financieros)', 'Sueldos']::text[])
+    union all
+    select 'cliente ' || nombre from public.clientes where not migrado and nombre_norm = any (array(select interno.normalizar(n) from unnest(array['Alfa Servicios SA', 'Beta Comercial', 'Gamma Logística', 'Delta Tech', 'EPSILON INDUSTRIAL']::text[]) as n))
+    order by 1 limit 20
+  ) t;
+  if choques is not null then
     raise exception 'CHOQUE_DE_MAESTROS' using errcode = 'P0001',
-      detail = 'Ya existen servicios, subcategorías o clientes con los mismos nombres: el ambiente no está limpio.';
+      detail = 'Ya existen servicios con los mismos códigos, o clientes/subcategorías creados en la app con los mismos nombres: ' || choques;
   end if;
 end
 $mig$;
+-- 0c. Los clientes y subcategorías migrados antes (generar-maestros) deben seguir en el Excel: si no, el cuadre fallaría al final.
+do $mig$
+declare
+  fuera text;
+begin
+  select string_agg(t.n, ', ' order by t.n) into fuera from (
+    select 'cliente ' || nombre as n from public.clientes where migrado and nombre_norm <> all (array(select interno.normalizar(n) from unnest(array['Alfa Servicios SA', 'Beta Comercial', 'Gamma Logística', 'Delta Tech', 'EPSILON INDUSTRIAL']::text[]) as n))
+    union all
+    select 'subcategoría ' || subcategoria from public.categorias_gasto where migrado and subcategoria <> all (array['Compras hardware', 'Licencias software', 'Otros (Gastos de Proyectos)', 'Otros (Gastos Administrativos)', 'Otros (Gastos Financieros)', 'Sueldos']::text[])
+    order by 1 limit 20
+  ) t;
+  if fuera is not null then
+    raise exception 'MAESTROS_MIGRADOS_FUERA_DEL_EXCEL' using errcode = 'P0001',
+      detail = 'Hay clientes o subcategorías migrados que ya no coinciden con el Excel (renombrados en la app o quitados del Excel): ' || fuera;
+  end if;
+end
+$mig$;
+
+-- 0d. Maestros existentes (los que ya cargó «generar-maestros» o la app se reutilizan sin tocarlos)
+create temp table mig_maestros_claves (tabla text not null, clave text not null, clave2 text) on commit drop;
+create temp table mig_maestros_conteo (orden integer not null, tabla text primary key, esperado integer not null, existian integer not null, existian_no_migrados integer not null) on commit drop;
+create temp table mig_maestros_diferencias (tabla text not null, clave text not null, campo text not null, existente text, excel text) on commit drop;
+insert into pg_temp.mig_maestros_claves (tabla, clave, clave2)
+select v.tabla, case when v.tabla = 'categorias_gasto' then v.clave else interno.normalizar(v.clave) end,
+       case when v.clave2 is null then null else interno.normalizar(v.clave2) end
+from (values
+  ('categorias_gasto', 'Compras hardware', null),
+  ('categorias_gasto', 'Licencias software', null),
+  ('categorias_gasto', 'Otros (Gastos de Proyectos)', null),
+  ('categorias_gasto', 'Otros (Gastos Administrativos)', null),
+  ('categorias_gasto', 'Otros (Gastos Financieros)', null),
+  ('categorias_gasto', 'Sueldos', null),
+  ('proveedores', 'Banco', null),
+  ('proveedores', 'Papelería', null),
+  ('proveedores', 'Pendiente de revisión A', null),
+  ('proveedores', 'Pendiente de revisión B', null),
+  ('proveedores', 'Planilla enero', null),
+  ('proveedores', 'Proveedor hardware', null),
+  ('proveedores', 'Proveedor infraestructura', null),
+  ('proveedores', 'Proveedor licencias', null),
+  ('proveedores', 'Proveedor Uno', null),
+  ('proveedores', 'Redondeo', null),
+  ('proveedores', 'Sin proveedor', null),
+  ('clientes', 'Alfa Servicios SA', null),
+  ('clientes', 'Beta Comercial', null),
+  ('clientes', 'Gamma Logística', null),
+  ('clientes', 'Delta Tech', null),
+  ('clientes', 'EPSILON INDUSTRIAL', null),
+  ('cliente_alias', 'EPSILON INDUSTRIAL', 'Épsilon Industrial')
+) as v(tabla, clave, clave2);
+insert into pg_temp.mig_maestros_conteo (orden, tabla, esperado, existian, existian_no_migrados)
+select v.orden, v.tabla, v.esperado, p.presentes, p.no_migrados
+from (values
+  (1, 'categorias_gasto', 6),
+  (2, 'proveedores', 11),
+  (3, 'clientes', 5),
+  (4, 'cliente_alias', 1)
+) as v(orden, tabla, esperado)
+join (
+  select 'categorias_gasto'::text as tabla, count(*) as presentes, count(*) filter (where not g.migrado) as no_migrados
+    from public.categorias_gasto g
+    where g.subcategoria in (select k.clave from pg_temp.mig_maestros_claves k where k.tabla = 'categorias_gasto')
+  union all
+  select 'proveedores', count(*), count(*) filter (where not p.migrado)
+    from public.proveedores p
+    where p.nombre_norm in (select k.clave from pg_temp.mig_maestros_claves k where k.tabla = 'proveedores')
+  union all
+  select 'clientes', count(*), count(*) filter (where not c.migrado)
+    from public.clientes c
+    where c.nombre_norm in (select k.clave from pg_temp.mig_maestros_claves k where k.tabla = 'clientes')
+  union all
+  select 'cliente_alias', count(*), 0::bigint
+    from public.cliente_alias a
+    join public.clientes c on c.id = a.cliente_id
+    join pg_temp.mig_maestros_claves k on k.tabla = 'cliente_alias' and k.clave = c.nombre_norm and k.clave2 = a.alias_norm
+) p on p.tabla = v.tabla;
+insert into pg_temp.mig_maestros_diferencias (tabla, clave, campo, existente, excel)
+select 'categorias_gasto', v.subcategoria, d.campo, d.existente, d.excel
+from (values
+  ('Compras hardware', 'Gastos de Proyectos', 'directo', 'hardware_materiales'),
+  ('Licencias software', 'Gastos de Proyectos', 'directo', 'licencias'),
+  ('Otros (Gastos de Proyectos)', 'Gastos de Proyectos', 'directo', 'otros_directos'),
+  ('Otros (Gastos Administrativos)', 'Gastos Administrativos', 'general', null),
+  ('Otros (Gastos Financieros)', 'Gastos Financieros', 'no_operativo', null),
+  ('Sueldos', 'Gastos de Planilla', 'general', null)
+) as v(subcategoria, categoria, naturaleza, grupo)
+join public.categorias_gasto g on g.subcategoria = v.subcategoria
+cross join lateral (values
+  ('categoria', g.categoria, v.categoria),
+  ('naturaleza', g.naturaleza, v.naturaleza),
+  ('grupo', g.grupo, v.grupo),
+  ('migrado', g.migrado::text, 'true')
+) as d(campo, existente, excel)
+where d.existente is distinct from d.excel;
+insert into pg_temp.mig_maestros_diferencias (tabla, clave, campo, existente, excel)
+select 'proveedores', v.nombre, d.campo, d.existente, d.excel
+from (values
+  ('Banco', 'true'),
+  ('Papelería', 'true'),
+  ('Pendiente de revisión A', 'true'),
+  ('Pendiente de revisión B', 'true'),
+  ('Planilla enero', 'true'),
+  ('Proveedor hardware', 'true'),
+  ('Proveedor infraestructura', 'true'),
+  ('Proveedor licencias', 'true'),
+  ('Proveedor Uno', 'true'),
+  ('Redondeo', 'true'),
+  ('Sin proveedor', 'false')
+) as v(nombre, activo)
+join public.proveedores p on p.nombre_norm = interno.normalizar(v.nombre)
+cross join lateral (values
+  ('nombre', p.nombre, v.nombre),
+  ('activo', p.activo::text, v.activo),
+  ('migrado', p.migrado::text, 'true')
+) as d(campo, existente, excel)
+where d.existente is distinct from d.excel;
+insert into pg_temp.mig_maestros_diferencias (tabla, clave, campo, existente, excel)
+select 'clientes', v.nombre, d.campo, d.existente, d.excel
+from (values
+  ('Alfa Servicios SA', 'recurrente', null, null, null),
+  ('Beta Comercial', 'nuevo', null, null, null),
+  ('Gamma Logística', 'golondrino', null, null, null),
+  ('Delta Tech', null, null, null, null),
+  ('EPSILON INDUSTRIAL', null, 'Industria de prueba', null, null)
+) as v(nombre, tipo, industria, contacto, notas)
+join public.clientes c on c.nombre_norm = interno.normalizar(v.nombre)
+cross join lateral (values
+  ('nombre', c.nombre, v.nombre),
+  ('tipo', c.tipo, v.tipo),
+  ('industria', c.industria, v.industria),
+  ('contacto', c.contacto, v.contacto),
+  ('notas', c.notas, v.notas),
+  ('migrado', c.migrado::text, 'true')
+) as d(campo, existente, excel)
+where d.existente is distinct from d.excel;
 
 -- 1. servicios
 insert into public.servicios (codigo, nombre, unidad, precio_ref, notas, migrado) values
@@ -70,7 +217,8 @@ insert into public.categorias_gasto (categoria, subcategoria, naturaleza, grupo,
   ('Gastos de Proyectos', 'Otros (Gastos de Proyectos)', 'directo', 'otros_directos', true),
   ('Gastos Administrativos', 'Otros (Gastos Administrativos)', 'general', null, true),
   ('Gastos Financieros', 'Otros (Gastos Financieros)', 'no_operativo', null, true),
-  ('Gastos de Planilla', 'Sueldos', 'general', null, true);
+  ('Gastos de Planilla', 'Sueldos', 'general', null, true)
+on conflict (subcategoria) do nothing;
 
 -- 2b. proveedores (uno por nombre normalizado; «Sin proveedor» desactivado; los existentes se reutilizan)
 insert into public.proveedores (nombre, activo, migrado) values
@@ -93,13 +241,15 @@ insert into public.clientes (nombre, tipo, industria, contacto, notas, migrado) 
   ('Beta Comercial', 'nuevo', null, null, null, true),
   ('Gamma Logística', 'golondrino', null, null, null, true),
   ('Delta Tech', null, null, null, null, true),
-  ('EPSILON INDUSTRIAL', null, 'Industria de prueba', null, null, true);
+  ('EPSILON INDUSTRIAL', null, 'Industria de prueba', null, null, true)
+on conflict on constraint clientes_nombre_unico do nothing;
 insert into public.cliente_alias (cliente_id, alias)
 select c.id, v.alias
 from (values
   ('EPSILON INDUSTRIAL', 'Épsilon Industrial')
 ) as v(nombre, alias)
-join public.clientes c on c.nombre_norm = interno.normalizar(v.nombre);
+join public.clientes c on c.nombre_norm = interno.normalizar(v.nombre)
+on conflict on constraint cliente_alias_unico do nothing;
 
 -- 4. tecnicos
 insert into public.tecnicos (nombre, puesto, tipo, pago, cargas_pct, otros, horas_productivas, notas, migrado) values
@@ -253,7 +403,10 @@ insert into public.migracion_controles (clave, orden, grupo, descripcion, tipo, 
   ('fecha_corte', 36, 'fuente', 'Fecha de corte de los datos (AAAAMMDD)', 'conteo', 20261030.00, false, null);
 
 -- 10. bitácora de la migración
-select interno.registrar('Migrar histórico', 'migracion', 'EP-10', 'Archivo muestra-sintetica.xlsx (sha256 72926ddcbf9db226b89ac05aaf87348cf8b93e1a54188a1a78cc61d40a334f27): 8 facturas, 12 egresos, 21 meses cerrados', '{"archivo":"muestra-sintetica.xlsx","sha256":"72926ddcbf9db226b89ac05aaf87348cf8b93e1a54188a1a78cc61d40a334f27","facturas":8,"lineas":14,"egresos":12,"clientes":5,"contratos":2,"proyectos":4,"servicios":6,"categorias":6,"proveedores":11,"tecnicos":2,"decisiones_d14":2,"rechazados_d14":1,"meses_cerrados":21}'::jsonb);
+select interno.registrar('Migrar histórico', 'migracion', 'EP-10', 'Archivo muestra-sintetica.xlsx (sha256 72926ddcbf9db226b89ac05aaf87348cf8b93e1a54188a1a78cc61d40a334f27): 8 facturas, 12 egresos, 21 meses cerrados', '{"archivo":"muestra-sintetica.xlsx","sha256":"72926ddcbf9db226b89ac05aaf87348cf8b93e1a54188a1a78cc61d40a334f27","facturas":8,"lineas":14,"egresos":12,"clientes":5,"contratos":2,"proyectos":4,"servicios":6,"categorias":6,"proveedores":11,"tecnicos":2,"decisiones_d14":2,"rechazados_d14":1,"meses_cerrados":21}'::jsonb
+  || jsonb_build_object(
+       'maestros_existentes', (select coalesce(jsonb_object_agg(tabla, jsonb_build_object('esperado', esperado, 'existian', existian, 'existian_no_migrados', existian_no_migrados)), '{}'::jsonb) from pg_temp.mig_maestros_conteo),
+       'conservados_con_diferencias', (select coalesce(jsonb_agg(to_jsonb(d)), '[]'::jsonb) from pg_temp.mig_maestros_diferencias d)));
 select interno.registrar('Decidir egreso migrado (D14)', 'egresos', e.codigo,
          case when v.decision = 'rechazado' then 'Rechazado: ' || v.motivo else 'Aprobado' end,
          jsonb_build_object('decision', v.decision, 'motivo', v.motivo, 'decidido_por', v.decidido_por, 'fila_excel', v.fila))
@@ -314,5 +467,34 @@ select interno.verificar_cuadre();
 
 -- 14. cuadre completo (queda en la salida de psql)
 select clave, descripcion, valor_fuente, valor_sistema, diferencia, estado, bloqueante from interno.cuadre_migracion() order by orden;
+
+-- 15. maestros reutilizados (informativo; el cuadre ya los verifica)
+select r.tabla, r.esperado, r.existian, r.insertados, r.presentes, r.existian_no_migrados, r.estado
+from (
+  select c.orden, c.tabla, c.esperado, c.existian, p.presentes - c.existian as insertados, p.presentes, c.existian_no_migrados,
+         case when p.presentes = c.esperado then 'completo' else 'FALTAN' end as estado
+  from pg_temp.mig_maestros_conteo c
+  join (
+  select 'categorias_gasto'::text as tabla, count(*) as presentes, count(*) filter (where not g.migrado) as no_migrados
+    from public.categorias_gasto g
+    where g.subcategoria in (select k.clave from pg_temp.mig_maestros_claves k where k.tabla = 'categorias_gasto')
+  union all
+  select 'proveedores', count(*), count(*) filter (where not p.migrado)
+    from public.proveedores p
+    where p.nombre_norm in (select k.clave from pg_temp.mig_maestros_claves k where k.tabla = 'proveedores')
+  union all
+  select 'clientes', count(*), count(*) filter (where not c.migrado)
+    from public.clientes c
+    where c.nombre_norm in (select k.clave from pg_temp.mig_maestros_claves k where k.tabla = 'clientes')
+  union all
+  select 'cliente_alias', count(*), 0::bigint
+    from public.cliente_alias a
+    join public.clientes c on c.id = a.cliente_id
+    join pg_temp.mig_maestros_claves k on k.tabla = 'cliente_alias' and k.clave = c.nombre_norm and k.clave2 = a.alias_norm
+  ) p on p.tabla = c.tabla
+) r
+order by r.orden;
+-- Conservados con datos distintos del Excel (se conserva lo existente):
+select tabla, clave, campo, existente, excel from pg_temp.mig_maestros_diferencias order by tabla, clave, campo;
 
 commit;

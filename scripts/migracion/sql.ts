@@ -4,7 +4,10 @@
  * La variante «ensayo» es idéntica a la de carga pero termina en rollback.
  */
 import type { Control } from './controles.ts'
-import type { Destino, EgresoDestino } from './transformar.ts'
+import type { Destino, DestinoMaestros, EgresoDestino } from './transformar.ts'
+
+/** Lo que necesitan los pasos de maestros: lo comparten la carga completa y la de solo maestros. */
+type Maestros = Pick<Destino, 'clientes' | 'categorias' | 'proveedores'>
 
 export type VarianteSql = 'carga' | 'ensayo'
 
@@ -61,14 +64,9 @@ function arregloEnteros(numeros: number[], tipo: 'bigint' | 'integer'): string {
 // Pasos del script
 // ---------------------------------------------------------------------------
 
-/** Paso 0: comprobaciones previas. Aborta sin escribir nada si ya hay histórico o si algo choca. */
-function pasoComprobaciones(d: Destino): string {
-  const primerMes = d.mesesACerrar[0]
-  const ultimoMes = d.mesesACerrar[d.mesesACerrar.length - 1]
-  const condicionPeriodos =
-    primerMes && ultimoMes ? `exists (select 1 from public.periodos where estado = 'cerrado' and mes between ${literal(primerMes)}::date and ${literal(ultimoMes)}::date)` : 'false'
-  return `-- 0. Comprobaciones previas: si algo falla, no se escribe nada.
--- 0a. La migración 010 (proveedores, HU-06.4) debe estar aplicada: el orden en remoto es 009, 010 y esta carga (D-3).
+/** Paso 0a: la migración 010 (proveedores) debe estar aplicada. Es común a la carga completa y a la de solo maestros. */
+function pasoComprobacionMigracion010(): string {
+  return `-- 0a. La migración 010 (proveedores, HU-06.4) debe estar aplicada: el orden en remoto es 009, 010 y esta carga (D-3).
 do $mig$
 begin
   if to_regclass('public.proveedores') is null
@@ -77,8 +75,21 @@ begin
       detail = 'Aplique la migración 010 (proveedores) antes de cargar el histórico.';
   end if;
 end
-$mig$;
--- 0b. Ambiente limpio y sin choques.
+$mig$;`
+}
+
+/** Paso 0: comprobaciones previas de la carga completa. Aborta sin escribir nada si ya hay histórico o si algo choca. */
+function pasoComprobaciones(d: Destino): string {
+  const primerMes = d.mesesACerrar[0]
+  const ultimoMes = d.mesesACerrar[d.mesesACerrar.length - 1]
+  const condicionPeriodos =
+    primerMes && ultimoMes ? `exists (select 1 from public.periodos where estado = 'cerrado' and mes between ${literal(primerMes)}::date and ${literal(ultimoMes)}::date)` : 'false'
+  const codigosServicio = arregloTexto(d.servicios.map((s) => s.codigo))
+  const subcategorias = arregloTexto(d.categorias.map((c) => c.subcategoria))
+  const normasClientes = `array(select interno.normalizar(n) from unnest(${arregloTexto(d.clientes.map((c) => c.nombre))}) as n)`
+  return `-- 0. Comprobaciones previas: si algo falla, no se escribe nada.
+${pasoComprobacionMigracion010()}
+-- 0b. Ambiente limpio y sin choques. Los clientes y subcategorías que ya cargó «generar-maestros» (migrado) se reutilizan.
 do $mig$
 begin
   if exists (select 1 from public.parametros where migrado_hasta is not null)
@@ -98,11 +109,40 @@ begin
     raise exception 'CHOQUE_DE_IDS' using errcode = 'P0001',
       detail = 'Ya existen contratos, proyectos o facturas con los mismos identificadores.';
   end if;
-  if exists (select 1 from public.servicios where codigo = any (${arregloTexto(d.servicios.map((s) => s.codigo))}))
-     or exists (select 1 from public.categorias_gasto where subcategoria = any (${arregloTexto(d.categorias.map((c) => c.subcategoria))}))
-     or exists (select 1 from public.clientes where nombre_norm = any (array(select interno.normalizar(n) from unnest(${arregloTexto(d.clientes.map((c) => c.nombre))}) as n))) then
+end
+$mig$;
+do $mig$
+declare
+  choques text;
+begin
+  select string_agg(t.n, ', ' order by t.n) into choques from (
+    select 'servicio ' || codigo as n from public.servicios where codigo = any (${codigosServicio})
+    union all
+    select 'subcategoría ' || subcategoria from public.categorias_gasto where not migrado and subcategoria = any (${subcategorias})
+    union all
+    select 'cliente ' || nombre from public.clientes where not migrado and nombre_norm = any (${normasClientes})
+    order by 1 limit 20
+  ) t;
+  if choques is not null then
     raise exception 'CHOQUE_DE_MAESTROS' using errcode = 'P0001',
-      detail = 'Ya existen servicios, subcategorías o clientes con los mismos nombres: el ambiente no está limpio.';
+      detail = 'Ya existen servicios con los mismos códigos, o clientes/subcategorías creados en la app con los mismos nombres: ' || choques;
+  end if;
+end
+$mig$;
+-- 0c. Los clientes y subcategorías migrados antes (generar-maestros) deben seguir en el Excel: si no, el cuadre fallaría al final.
+do $mig$
+declare
+  fuera text;
+begin
+  select string_agg(t.n, ', ' order by t.n) into fuera from (
+    select 'cliente ' || nombre as n from public.clientes where migrado and nombre_norm <> all (${normasClientes})
+    union all
+    select 'subcategoría ' || subcategoria from public.categorias_gasto where migrado and subcategoria <> all (${subcategorias})
+    order by 1 limit 20
+  ) t;
+  if fuera is not null then
+    raise exception 'MAESTROS_MIGRADOS_FUERA_DEL_EXCEL' using errcode = 'P0001',
+      detail = 'Hay clientes o subcategorías migrados que ya no coinciden con el Excel (renombrados en la app o quitados del Excel): ' || fuera;
   end if;
 end
 $mig$;`
@@ -117,19 +157,21 @@ ${valores(bloque.map((s) => [literal(s.codigo), literal(s.nombre), literal(s.uni
     .join(SQL_SEPARADOR)
 }
 
-function pasoCategorias(d: Destino): string {
-  return listaDe(d.categorias)
+/** Si la subcategoría ya existe se conserva tal cual (idempotente). */
+function pasoCategorias(m: Maestros): string {
+  return listaDe(m.categorias)
     .map(
       (bloque) => `insert into public.categorias_gasto (categoria, subcategoria, naturaleza, grupo, migrado) values
-${valores(bloque.map((c) => [literal(c.categoria), literal(c.subcategoria), literal(c.naturaleza), literal(c.grupo), 'true']))};`,
+${valores(bloque.map((c) => [literal(c.categoria), literal(c.subcategoria), literal(c.naturaleza), literal(c.grupo), 'true']))}
+on conflict (subcategoria) do nothing;`,
     )
     .join(SQL_SEPARADOR)
 }
 
-/** Un proveedor por nombre normalizado. Si ya existe (creado en la app o por el relleno de la 010) se reutiliza: no se marca migrado ni se borra al revertir. */
-function pasoProveedores(d: Destino): string {
-  if (d.proveedores.length === 0) return '-- (sin proveedores)'
-  return listaDe(d.proveedores)
+/** Un proveedor por nombre normalizado. Los que ya existen (app, relleno de la 010 o una carga previa) se reutilizan y no se tocan; los que se crean aquí llevan `migrado`. */
+function pasoProveedores(m: Maestros): string {
+  if (m.proveedores.length === 0) return '-- (sin proveedores)'
+  return listaDe(m.proveedores)
     .map(
       (bloque) => `insert into public.proveedores (nombre, activo, migrado) values
 ${valores(bloque.map((p) => [literal(p.nombre), logico(p.activo), 'true']))}
@@ -138,21 +180,200 @@ on conflict on constraint proveedores_nombre_unico do nothing;`,
     .join(SQL_SEPARADOR)
 }
 
-function pasoClientes(d: Destino): string {
-  const insertar = listaDe(d.clientes).map(
+/** Clientes y alias (D31). Si el cliente o el alias ya existen se conservan tal cual (idempotente). */
+function pasoClientes(m: Maestros): string {
+  const insertar = listaDe(m.clientes).map(
     (bloque) => `insert into public.clientes (nombre, tipo, industria, contacto, notas, migrado) values
-${valores(bloque.map((c) => [literal(c.nombre), literal(c.tipo), literal(c.industria), literal(c.contacto), literal(c.notas), 'true']))};`,
+${valores(bloque.map((c) => [literal(c.nombre), literal(c.tipo), literal(c.industria), literal(c.contacto), literal(c.notas), 'true']))}
+on conflict on constraint clientes_nombre_unico do nothing;`,
   )
-  const conAlias = d.clientes.filter((c) => c.alias !== null)
+  const conAlias = m.clientes.filter((c) => c.alias !== null)
   const alias = listaDe(conAlias).map(
     (bloque) => `insert into public.cliente_alias (cliente_id, alias)
 select c.id, v.alias
 from (values
 ${valores(bloque.map((c) => [literal(c.nombre), literal(c.alias)]))}
 ) as v(nombre, alias)
-join public.clientes c on c.nombre_norm = interno.normalizar(v.nombre);`,
+join public.clientes c on c.nombre_norm = interno.normalizar(v.nombre)
+on conflict on constraint cliente_alias_unico do nothing;`,
   )
   return [...insertar, ...alias].join(SQL_SEPARADOR)
+}
+
+// ---------------------------------------------------------------------------
+// Maestros existentes, conteo y bitácora (comunes a la carga completa y a la de solo maestros)
+// ---------------------------------------------------------------------------
+
+/** Conteo de las claves del Excel que ya están en la base (se usa antes y después de insertar los maestros). */
+function consultaPresencia(): string {
+  return `select 'categorias_gasto'::text as tabla, count(*) as presentes, count(*) filter (where not g.migrado) as no_migrados
+    from public.categorias_gasto g
+    where g.subcategoria in (select k.clave from pg_temp.mig_maestros_claves k where k.tabla = 'categorias_gasto')
+  union all
+  select 'proveedores', count(*), count(*) filter (where not p.migrado)
+    from public.proveedores p
+    where p.nombre_norm in (select k.clave from pg_temp.mig_maestros_claves k where k.tabla = 'proveedores')
+  union all
+  select 'clientes', count(*), count(*) filter (where not c.migrado)
+    from public.clientes c
+    where c.nombre_norm in (select k.clave from pg_temp.mig_maestros_claves k where k.tabla = 'clientes')
+  union all
+  select 'cliente_alias', count(*), 0::bigint
+    from public.cliente_alias a
+    join public.clientes c on c.id = a.cliente_id
+    join pg_temp.mig_maestros_claves k on k.tabla = 'cliente_alias' and k.clave = c.nombre_norm and k.clave2 = a.alias_norm`
+}
+
+/** Consulta del conteo final: esperado, existentes antes, insertados y presentes por tabla. */
+function consultaResumen(): string {
+  return `select c.orden, c.tabla, c.esperado, c.existian, p.presentes - c.existian as insertados, p.presentes, c.existian_no_migrados,
+         case when p.presentes = c.esperado then 'completo' else 'FALTAN' end as estado
+  from pg_temp.mig_maestros_conteo c
+  join (
+  ${consultaPresencia()}
+  ) p on p.tabla = c.tabla`
+}
+
+/**
+ * Registra qué maestros del Excel ya existían antes de insertar y en qué campos difieren del Excel.
+ * Va después de las comprobaciones y antes de cualquier insert. Las tablas temporales se borran al terminar la transacción.
+ */
+function pasoMaestrosExistentes(m: Maestros): string {
+  const claves: string[][] = [
+    ...m.categorias.map((c) => [literal('categorias_gasto'), literal(c.subcategoria), 'null']),
+    ...m.proveedores.map((p) => [literal('proveedores'), literal(p.nombre), 'null']),
+    ...m.clientes.map((c) => [literal('clientes'), literal(c.nombre), 'null']),
+    ...m.clientes.filter((c) => c.alias !== null).map((c) => [literal('cliente_alias'), literal(c.nombre), literal(c.alias)]),
+  ]
+  const insertarClaves = listaDe(claves).map(
+    (bloque) => `insert into pg_temp.mig_maestros_claves (tabla, clave, clave2)
+select v.tabla, case when v.tabla = 'categorias_gasto' then v.clave else interno.normalizar(v.clave) end,
+       case when v.clave2 is null then null else interno.normalizar(v.clave2) end
+from (values
+${valores(bloque)}
+) as v(tabla, clave, clave2);`,
+  )
+  const conAlias = m.clientes.filter((c) => c.alias !== null).length
+
+  const diferenciasCategorias = listaDe(m.categorias).map(
+    (bloque) => `insert into pg_temp.mig_maestros_diferencias (tabla, clave, campo, existente, excel)
+select 'categorias_gasto', v.subcategoria, d.campo, d.existente, d.excel
+from (values
+${valores(bloque.map((c) => [literal(c.subcategoria), literal(c.categoria), literal(c.naturaleza), literal(c.grupo)]))}
+) as v(subcategoria, categoria, naturaleza, grupo)
+join public.categorias_gasto g on g.subcategoria = v.subcategoria
+cross join lateral (values
+  ('categoria', g.categoria, v.categoria),
+  ('naturaleza', g.naturaleza, v.naturaleza),
+  ('grupo', g.grupo, v.grupo),
+  ('migrado', g.migrado::text, 'true')
+) as d(campo, existente, excel)
+where d.existente is distinct from d.excel;`,
+  )
+  const diferenciasProveedores = listaDe(m.proveedores).map(
+    (bloque) => `insert into pg_temp.mig_maestros_diferencias (tabla, clave, campo, existente, excel)
+select 'proveedores', v.nombre, d.campo, d.existente, d.excel
+from (values
+${valores(bloque.map((p) => [literal(p.nombre), literal(p.activo ? 'true' : 'false')]))}
+) as v(nombre, activo)
+join public.proveedores p on p.nombre_norm = interno.normalizar(v.nombre)
+cross join lateral (values
+  ('nombre', p.nombre, v.nombre),
+  ('activo', p.activo::text, v.activo),
+  ('migrado', p.migrado::text, 'true')
+) as d(campo, existente, excel)
+where d.existente is distinct from d.excel;`,
+  )
+  const diferenciasClientes = listaDe(m.clientes).map(
+    (bloque) => `insert into pg_temp.mig_maestros_diferencias (tabla, clave, campo, existente, excel)
+select 'clientes', v.nombre, d.campo, d.existente, d.excel
+from (values
+${valores(bloque.map((c) => [literal(c.nombre), literal(c.tipo), literal(c.industria), literal(c.contacto), literal(c.notas)]))}
+) as v(nombre, tipo, industria, contacto, notas)
+join public.clientes c on c.nombre_norm = interno.normalizar(v.nombre)
+cross join lateral (values
+  ('nombre', c.nombre, v.nombre),
+  ('tipo', c.tipo, v.tipo),
+  ('industria', c.industria, v.industria),
+  ('contacto', c.contacto, v.contacto),
+  ('notas', c.notas, v.notas),
+  ('migrado', c.migrado::text, 'true')
+) as d(campo, existente, excel)
+where d.existente is distinct from d.excel;`,
+  )
+
+  return [
+    `create temp table mig_maestros_claves (tabla text not null, clave text not null, clave2 text) on commit drop;
+create temp table mig_maestros_conteo (orden integer not null, tabla text primary key, esperado integer not null, existian integer not null, existian_no_migrados integer not null) on commit drop;
+create temp table mig_maestros_diferencias (tabla text not null, clave text not null, campo text not null, existente text, excel text) on commit drop;`,
+    ...insertarClaves,
+    `insert into pg_temp.mig_maestros_conteo (orden, tabla, esperado, existian, existian_no_migrados)
+select v.orden, v.tabla, v.esperado, p.presentes, p.no_migrados
+from (values
+  (1, 'categorias_gasto', ${entero(m.categorias.length)}),
+  (2, 'proveedores', ${entero(m.proveedores.length)}),
+  (3, 'clientes', ${entero(m.clientes.length)}),
+  (4, 'cliente_alias', ${entero(conAlias)})
+) as v(orden, tabla, esperado)
+join (
+  ${consultaPresencia()}
+) p on p.tabla = v.tabla;`,
+    ...diferenciasCategorias,
+    ...diferenciasProveedores,
+    ...diferenciasClientes,
+  ].join(SQL_SEPARADOR)
+}
+
+/** Conteo visible en psql: esperado, existentes, insertados y diferencias conservadas. Con `conVerificacion` aborta si falta algún maestro. */
+function pasoResumenMaestros(conVerificacion: boolean): string {
+  const partes = [
+    `select r.tabla, r.esperado, r.existian, r.insertados, r.presentes, r.existian_no_migrados, r.estado
+from (
+  ${consultaResumen()}
+) r
+order by r.orden;`,
+    `-- Conservados con datos distintos del Excel (se conserva lo existente):
+select tabla, clave, campo, existente, excel from pg_temp.mig_maestros_diferencias order by tabla, clave, campo;`,
+  ]
+  if (conVerificacion) {
+    partes.push(`do $mig$
+declare
+  faltan text;
+begin
+  select string_agg(r.tabla, ', ' order by r.orden) into faltan from (
+    ${consultaResumen()}
+  ) r
+  where r.estado = 'FALTAN';
+  if faltan is not null then
+    raise exception 'MAESTROS_INCOMPLETOS' using errcode = 'P0001',
+      detail = 'Faltan maestros por cargar en: ' || faltan;
+  end if;
+end
+$mig$;`)
+  }
+  return partes.join(SQL_SEPARADOR)
+}
+
+/** Subconsulta con el conteo por tabla para guardar en la bitácora (`with r as (...)`). */
+function consultaResumenParaBitacora(): string {
+  return `with r as (
+  ${consultaResumen()}
+)`
+}
+
+/** Una entrada «Migrar maestros» por corrida, con el conteo y lo conservado con diferencias. */
+function pasoBitacoraMaestros(m: DestinoMaestros): string {
+  const datos = { archivo: m.meta.nombreArchivo, sha256: m.meta.sha256, modo: 'maestros' }
+  const base = `Archivo ${m.meta.nombreArchivo} (sha256 ${m.meta.sha256}): solo maestros, `
+  return `${consultaResumenParaBitacora()}
+select interno.registrar('Migrar maestros', 'migracion', 'EP-10',
+  ${literal(base)} || format('%s clientes, %s subcategorías, %s proveedores y %s alias nuevos',
+    (select insertados from r where tabla = 'clientes'), (select insertados from r where tabla = 'categorias_gasto'),
+    (select insertados from r where tabla = 'proveedores'), (select insertados from r where tabla = 'cliente_alias')),
+  ${literal(JSON.stringify(datos))}::jsonb
+    || jsonb_build_object(
+         'conteo', (select jsonb_object_agg(tabla, jsonb_build_object('esperado', esperado, 'existian', existian, 'insertados', insertados)) from r),
+         'conservados_con_diferencias', (select coalesce(jsonb_agg(to_jsonb(d)), '[]'::jsonb) from pg_temp.mig_maestros_diferencias d)));`
 }
 
 function pasoTecnicos(d: Destino): string {
@@ -315,7 +536,10 @@ function pasoBitacora(d: Destino): string {
     meses_cerrados: d.mesesACerrar.length,
   }
   const resumenTexto = `${d.facturas.length} facturas, ${d.egresos.length} egresos, ${d.mesesACerrar.length} meses cerrados`
-  const cabecera = `select interno.registrar('Migrar histórico', 'migracion', 'EP-10', ${literal(`Archivo ${d.meta.nombreArchivo} (sha256 ${d.meta.sha256}): ${resumenTexto}`)}, ${literal(JSON.stringify(resumen))}::jsonb);`
+  const cabecera = `select interno.registrar('Migrar histórico', 'migracion', 'EP-10', ${literal(`Archivo ${d.meta.nombreArchivo} (sha256 ${d.meta.sha256}): ${resumenTexto}`)}, ${literal(JSON.stringify(resumen))}::jsonb
+  || jsonb_build_object(
+       'maestros_existentes', (select coalesce(jsonb_object_agg(tabla, jsonb_build_object('esperado', esperado, 'existian', existian, 'existian_no_migrados', existian_no_migrados)), '{}'::jsonb) from pg_temp.mig_maestros_conteo),
+       'conservados_con_diferencias', (select coalesce(jsonb_agg(to_jsonb(d)), '[]'::jsonb) from pg_temp.mig_maestros_diferencias d)));`
   const decisiones = listaDe(d.decisionesD14).map(
     (bloque) => `select interno.registrar('Decidir egreso migrado (D14)', 'egresos', e.codigo,
          case when v.decision = 'rechazado' then 'Rechazado: ' || v.motivo else 'Aprobado' end,
@@ -363,6 +587,7 @@ begin;
 set local statement_timeout = 0;
 set local sifi.migracion = 'on';`,
     pasoComprobaciones(destino),
+    `-- 0d. Maestros existentes (los que ya cargó «generar-maestros» o la app se reutilizan sin tocarlos)\n${pasoMaestrosExistentes(destino)}`,
     `-- 1. servicios\n${pasoServicios(destino)}`,
     `-- 2. categorias_gasto\n${pasoCategorias(destino)}`,
     `-- 2b. proveedores (uno por nombre normalizado; «Sin proveedor» desactivado; los existentes se reutilizan)\n${pasoProveedores(destino)}`,
@@ -377,6 +602,39 @@ set local sifi.migracion = 'on';`,
     `-- 11 y 12. migrado_hasta y cierre de los meses migrados (al final, para que el trigger de mes cerrado no estorbe)\n${pasoCierre(destino)}`,
     `-- 13. verificación del cuadre: CUADRE_FALLIDO deshace todo\nselect interno.verificar_cuadre();`,
     `-- 14. cuadre completo (queda en la salida de psql)\nselect clave, descripcion, valor_fuente, valor_sistema, diferencia, estado, bloqueante from interno.cuadre_migracion() order by orden;`,
+    `-- 15. maestros reutilizados (informativo; el cuadre ya los verifica)\n${pasoResumenMaestros(false)}`,
+    variante === 'carga' ? 'commit;' : 'rollback;',
+  ]
+  return `${secciones.join('\n\n')}\n`
+}
+
+/** Genera el SQL de «solo maestros»: clientes (y alias), subcategorías y proveedores. Idempotente y sin decisiones D14. */
+export function generarSqlMaestros(maestros: DestinoMaestros, variante: VarianteSql): string {
+  const titulo = variante === 'carga' ? 'CARGA' : 'ENSAYO (termina en rollback)'
+  const conAlias = maestros.clientes.filter((c) => c.alias !== null).length
+  const secciones = [
+    `-- =============================================================================
+-- Migración de maestros (EP-10, solo maestros) · ${titulo}
+-- Archivo de origen: ${maestros.meta.nombreArchivo.replace(/[\r\n]/g, ' ')}
+-- sha256: ${maestros.meta.sha256}
+-- Contenido: ${maestros.clientes.length} clientes, ${conAlias} alias, ${maestros.categorias.length} subcategorías, ${maestros.proveedores.length} proveedores.
+-- Se aplica con psql, conexión directa o session pooler (nunca el transaction pooler):
+--   psql "$SIFI_DB_URL" -v ON_ERROR_STOP=1 -f <este archivo>
+-- Idempotente: se puede aplicar más de una vez; lo que ya existe se conserva y se anota.
+-- Una sola transacción: si algo falla, no queda nada cargado.
+-- =============================================================================
+\\set ON_ERROR_STOP on
+set standard_conforming_strings = on;
+begin;
+set local statement_timeout = 0;
+set local sifi.migracion = 'on';`,
+    `-- 0. Comprobaciones previas: si algo falla, no se escribe nada.\n${pasoComprobacionMigracion010()}`,
+    `-- 0b. Maestros existentes\n${pasoMaestrosExistentes(maestros)}`,
+    `-- 1. categorias_gasto\n${pasoCategorias(maestros)}`,
+    `-- 2. proveedores (uno por nombre normalizado; «Sin proveedor» desactivado; los existentes se reutilizan)\n${pasoProveedores(maestros)}`,
+    `-- 3. clientes (y el alias de los nombres unificados, D31)\n${pasoClientes(maestros)}`,
+    `-- 4. bitácora de la migración de maestros\n${pasoBitacoraMaestros(maestros)}`,
+    `-- 5. conteo: MAESTROS_INCOMPLETOS deshace todo si falta alguno\n${pasoResumenMaestros(true)}`,
     variante === 'carga' ? 'commit;' : 'rollback;',
   ]
   return `${secciones.join('\n\n')}\n`

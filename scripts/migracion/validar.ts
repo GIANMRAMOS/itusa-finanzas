@@ -36,6 +36,9 @@ export interface OpcionesValidacion {
   decisionesD14: ResultadoD14 | null
 }
 
+/** Código del único error que no impide cargar solo los maestros: faltan las decisiones D14 de los «NOT approved». */
+export const CODIGO_D14_PENDIENTE = 'E-D14-PENDIENTE'
+
 export const OPCIONES_POR_DEFECTO = { rangoDesde: '2025-01-01', cerrarHasta: '2026-09' } as const
 
 export type ClaseEgreso = 'excluido_rango' | 'no_movimiento' | 'migrable'
@@ -641,7 +644,7 @@ export function validarFuente(fuente: Fuente, opciones: OpcionesValidacion): Res
   // D14: decisiones sobre los «NOT approved» del rango.
   if (notApprovedEnRango.length > 0) {
     if (opciones.decisionesD14 === null) {
-      agregar(error('E-D14-PENDIENTE', 'Costos', null, `${notApprovedEnRango.length} egreso(s) «NOT approved» del rango esperan decisión D14: genere la plantilla con plantilla-d14 y complete decision/motivo.`))
+      agregar(error(CODIGO_D14_PENDIENTE, 'Costos', null, `${notApprovedEnRango.length} egreso(s) «NOT approved» del rango esperan decisión D14: genere la plantilla con plantilla-d14 y complete decision/motivo.`))
     } else {
       for (const h of opciones.decisionesD14.hallazgos) agregar(h)
     }

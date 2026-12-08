@@ -20,6 +20,12 @@
 -- Si algo del sistema ya depende de lo migrado (un egreso vinculado a una línea histórica, una factura de un cliente
 -- migrado, un egreso del sistema con un proveedor migrado…) la clave foránea lo impide y se deshace todo sin perder nada.
 -- Si octubre de 2026 ya se cerró desde la app, falla con MES_CERRADO: primero hay que reabrirlo.
+--
+-- También revierte una carga «solo maestros» (generar-maestros): quita los clientes con sus alias, las subcategorías y los
+-- proveedores con migrado = true. Como en ese caso migrado_hasta es nulo, el paso 1 no borra periodos (mes <= null es falso).
+-- Es todo o nada: no hay modo de revertir solo el histórico y conservar los maestros. Si la app ya usa algún maestro migrado
+-- (un egreso del sistema con una subcategoría o proveedor migrado, una factura de un cliente migrado) la reversión aborta
+-- entera por clave foránea, sin borrar nada.
 -- =============================================================================
 \set ON_ERROR_STOP on
 begin;

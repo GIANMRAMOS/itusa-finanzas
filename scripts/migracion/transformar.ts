@@ -5,7 +5,7 @@
 import { calcularControles, type Control } from './controles.ts'
 import type { FilaD14, ResultadoD14 } from './decisiones.ts'
 import type { Fuente, LineaFactura } from './fuente.ts'
-import { separarHallazgos, clavePar, inicioDeRespaldoPorProyecto, PROVEEDOR_POR_DEFECTO, type ResultadoValidacion } from './validar.ts'
+import { CODIGO_D14_PENDIENTE, separarHallazgos, clavePar, inicioDeRespaldoPorProyecto, PROVEEDOR_POR_DEFECTO, type ResultadoValidacion } from './validar.ts'
 import {
   interpretarReferencia,
   mapearAprobacion,
@@ -192,13 +192,8 @@ function dinero(valor: number | null): number | null {
   return valor === null ? null : aCentavos(valor) / 100
 }
 
-/** Arma los registros de destino. Falla si la validación tiene errores: el generador no carga a medias. */
-export function transformar(entrada: EntradaTransformar): Destino {
-  const { fuente, validacion, decisiones, opciones } = entrada
-  const { errores } = separarHallazgos([...validacion.hallazgos, ...decisiones.hallazgos])
-  if (errores.length > 0) throw new Error(`No se puede transformar: la validación tiene ${errores.length} error(es).`)
-
-  // ----- Clientes (D31): un registro por nombre normalizado; toda referencia apunta al que queda -----
+/** Clientes de destino (D31): un registro por nombre normalizado; `nombrePorNorma` resuelve toda referencia al que queda. */
+function construirClientes(validacion: ResultadoValidacion): { clientes: ClienteDestino[]; nombrePorNorma: Map<string, string> } {
   const nombrePorNorma = new Map<string, string>()
   const clientes: ClienteDestino[] = validacion.clientesResueltos.map(({ cliente, unificados }) => {
     nombrePorNorma.set(normalizarBD(cliente.nombre), cliente.nombre!)
@@ -211,21 +206,11 @@ export function transformar(entrada: EntradaTransformar): Destino {
       alias: unificados[0]?.nombre ?? null,
     }
   })
-  const nombreCliente = (texto: string | null): string | null => (texto === null ? null : (nombrePorNorma.get(normalizarBD(texto)) ?? null))
+  return { clientes, nombrePorNorma }
+}
 
-  // ----- Servicios (D29) -----
-  const servicios: ServicioDestino[] = fuente.servicios.map((s) => {
-    const codigo = remapearCodigoServicio(s.codigo!)
-    return {
-      codigo,
-      nombre: s.nombre!,
-      unidad: s.unidad!,
-      precioRef: dinero(s.precioRef),
-      notas: codigo === s.codigo ? s.notas : notaServicioRemapeado(s.codigo!),
-    }
-  })
-
-  // ----- Categorías de gasto: se renombran solo las subcategorías repetidas en otra categoría -----
+/** Categorías de destino: se renombran solo las subcategorías repetidas en otra categoría («Subcategoría (Categoría)»). */
+function construirCategorias(fuente: Fuente): { categorias: CategoriaDestino[]; categoriaPorPar: Map<string, CategoriaDestino> } {
   const categoriasPorSubcategoria = new Map<string, Set<string>>()
   for (const c of fuente.categorias) {
     const clave = normalizarBD(c.subcategoria)
@@ -246,6 +231,55 @@ export function transformar(entrada: EntradaTransformar): Destino {
     categoriaPorPar.set(clavePar(c.categoria, c.subcategoria), destino)
     categorias.push(destino)
   }
+  return { categorias, categoriaPorPar }
+}
+
+/** Maestros que carga el modo «solo maestros»: no depende de las decisiones D14. */
+export interface DestinoMaestros {
+  clientes: ClienteDestino[]
+  categorias: CategoriaDestino[]
+  proveedores: ProveedorDestino[]
+  meta: { nombreArchivo: string; sha256: string }
+}
+
+/** Arma solo los maestros. Falla si la validación tiene errores distintos del pendiente D14 (no se carga a medias). */
+export function transformarMaestros(entrada: { fuente: Fuente; validacion: ResultadoValidacion; nombreArchivo: string; sha256: string }): DestinoMaestros {
+  const { fuente, validacion } = entrada
+  const { errores } = separarHallazgos(validacion.hallazgos)
+  const bloqueantes = errores.filter((h) => h.codigo !== CODIGO_D14_PENDIENTE)
+  if (bloqueantes.length > 0) throw new Error(`No se puede transformar: la validación tiene ${bloqueantes.length} error(es).`)
+  return {
+    clientes: construirClientes(validacion).clientes,
+    categorias: construirCategorias(fuente).categorias,
+    proveedores: validacion.proveedores,
+    meta: { nombreArchivo: entrada.nombreArchivo, sha256: entrada.sha256 },
+  }
+}
+
+/** Arma los registros de destino. Falla si la validación tiene errores: el generador no carga a medias. */
+export function transformar(entrada: EntradaTransformar): Destino {
+  const { fuente, validacion, decisiones, opciones } = entrada
+  const { errores } = separarHallazgos([...validacion.hallazgos, ...decisiones.hallazgos])
+  if (errores.length > 0) throw new Error(`No se puede transformar: la validación tiene ${errores.length} error(es).`)
+
+  // ----- Clientes (D31): un registro por nombre normalizado; toda referencia apunta al que queda -----
+  const { clientes, nombrePorNorma } = construirClientes(validacion)
+  const nombreCliente = (texto: string | null): string | null => (texto === null ? null : (nombrePorNorma.get(normalizarBD(texto)) ?? null))
+
+  // ----- Servicios (D29) -----
+  const servicios: ServicioDestino[] = fuente.servicios.map((s) => {
+    const codigo = remapearCodigoServicio(s.codigo!)
+    return {
+      codigo,
+      nombre: s.nombre!,
+      unidad: s.unidad!,
+      precioRef: dinero(s.precioRef),
+      notas: codigo === s.codigo ? s.notas : notaServicioRemapeado(s.codigo!),
+    }
+  })
+
+  // ----- Categorías de gasto: se renombran solo las subcategorías repetidas en otra categoría -----
+  const { categorias, categoriaPorPar } = construirCategorias(fuente)
 
   // ----- Técnicos -----
   const tecnicos: TecnicoDestino[] = fuente.tecnicos.map((t) => ({

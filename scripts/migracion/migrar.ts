@@ -4,6 +4,7 @@
  *   node scripts/migracion/migrar.ts validar       --excel <ruta> [--salida <dir>] [--d14 <csv>] [--d14-todos aprobado|rechazado] [--correcciones <csv>] [--cerrar-hasta 2026-09]
  *   node scripts/migracion/migrar.ts plantilla-d14 --excel <ruta> [--salida <dir>] [--correcciones <csv>]
  *   node scripts/migracion/migrar.ts generar       --excel <ruta> [--salida <dir>] [--d14 <csv>] [--d14-todos aprobado|rechazado] [--correcciones <csv>] [--cerrar-hasta 2026-09]
+ *   node scripts/migracion/migrar.ts generar-maestros --excel <ruta> [--salida <dir>] [--correcciones <csv>]
  *   node scripts/migracion/migrar.ts generar-muestra
  *
  * La ruta del Excel también puede venir de la variable de entorno SIFI_MIGRACION_EXCEL.
@@ -28,17 +29,17 @@ import {
 } from './decisiones.ts'
 import { leerFuente, type Fuente } from './fuente.ts'
 import type { Hallazgo } from './hallazgos.ts'
-import { generarSqlMuestra, RUTA_MUESTRA_EN_REPO } from './muestra.ts'
+import { generarSqlMuestra, generarSqlMuestraMaestros, RUTA_MUESTRA_EN_REPO, RUTA_MUESTRA_MAESTROS_EN_REPO } from './muestra.ts'
 import { informeJson, informeMarkdown } from './reporte.ts'
-import { generarSql } from './sql.ts'
-import { transformar } from './transformar.ts'
-import { OPCIONES_POR_DEFECTO, separarHallazgos, validarFuente, type ResultadoValidacion } from './validar.ts'
+import { generarSql, generarSqlMaestros } from './sql.ts'
+import { transformar, transformarMaestros } from './transformar.ts'
+import { CODIGO_D14_PENDIENTE, OPCIONES_POR_DEFECTO, separarHallazgos, validarFuente, type ResultadoValidacion } from './validar.ts'
 import type { Control } from './controles.ts'
 
 const RAIZ_REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const CARPETA_SALIDA_POR_DEFECTO = 'salida-migracion'
 const NODE_MINIMO = [22, 18] as const
-const COMANDOS = 'validar, plantilla-d14, generar o generar-muestra'
+const COMANDOS = 'validar, plantilla-d14, generar, generar-maestros o generar-muestra'
 
 interface Argumentos {
   comando: string
@@ -94,6 +95,9 @@ function leerArgumentos(argv: string[]): Argumentos {
   const d14Todos = values['d14-todos']
   if (d14Todos !== undefined && d14Todos !== 'aprobado' && d14Todos !== 'rechazado') {
     throw new ErrorDeUso('--d14-todos acepta solo «aprobado» o «rechazado».')
+  }
+  if (comando === 'generar-maestros' && (values.d14 !== undefined || d14Todos !== undefined || values['cerrar-hasta'] !== undefined)) {
+    throw new ErrorDeUso('generar-maestros no usa decisiones D14 ni --cerrar-hasta: quite --d14, --d14-todos y --cerrar-hasta.')
   }
   const cerrarHasta = values['cerrar-hasta'] ?? OPCIONES_POR_DEFECTO.cerrarHasta
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(cerrarHasta)) throw new ErrorDeUso('--cerrar-hasta debe tener el formato AAAA-MM.')
@@ -235,12 +239,55 @@ function ejecutarGenerar(args: Argumentos): number {
   return 0
 }
 
-/** Escribe el SQL de muestra en el repositorio. Es el único comando que escribe dentro de él y solo usa datos sintéticos. */
+/** Máximo de errores que se listan en consola al bloquear `generar-maestros`. */
+const MAXIMO_ERRORES_EN_CONSOLA = 20
+
+/** Genera solo los maestros (clientes y alias, subcategorías, proveedores): no pide decisiones D14 y se puede aplicar más de una vez. */
+function ejecutarGenerarMaestros(args: Argumentos): number {
+  const lista = cargarFuente(args)
+  const { fuente, sha256, hallazgosPrevios } = lista
+  const validacion = validarFuente(fuente, { rangoDesde: OPCIONES_POR_DEFECTO.rangoDesde, cerrarHasta: OPCIONES_POR_DEFECTO.cerrarHasta, decisionesD14: null })
+  validacion.hallazgos.unshift(...hallazgosPrevios)
+  const bloqueantes = separarHallazgos(validacion.hallazgos).errores.filter((h) => h.codigo !== CODIGO_D14_PENDIENTE)
+  if (bloqueantes.length > 0) {
+    for (const h of bloqueantes.slice(0, MAXIMO_ERRORES_EN_CONSOLA)) {
+      console.error(`${h.codigo} · ${h.hoja}${h.fila === null ? '' : ` · fila ${h.fila}`} · ${h.mensaje}`)
+    }
+    if (bloqueantes.length > MAXIMO_ERRORES_EN_CONSOLA) console.error(`… y ${bloqueantes.length - MAXIMO_ERRORES_EN_CONSOLA} error(es) más.`)
+    console.error(`Errores: ${bloqueantes.length}. No se generó ningún SQL: corra «validar» para ver el informe completo.`)
+    return 1
+  }
+  const maestros = transformarMaestros({ fuente, validacion, nombreArchivo: basename(args.excel), sha256 })
+  const marca = marcaDeTiempo()
+  mkdirSync(args.salida, { recursive: true })
+  const archivoCarga = join(args.salida, `carga-maestros-${marca}.sql`)
+  const archivoEnsayo = join(args.salida, `ensayo-maestros-${marca}.sql`)
+  writeFileSync(archivoCarga, generarSqlMaestros(maestros, 'carga'))
+  writeFileSync(archivoEnsayo, generarSqlMaestros(maestros, 'ensayo'))
+  writeFileSync(join(args.salida, `sha256-maestros-${marca}.txt`), `${sha256}  ${basename(args.excel)}\n`)
+  const conAlias = maestros.clientes.filter((c) => c.alias !== null).length
+  console.log(`Maestros: ${maestros.clientes.length} clientes (${conAlias} alias), ${maestros.categorias.length} subcategorías, ${maestros.proveedores.length} proveedores.`)
+  console.log(`SQL de ensayo (termina en rollback): ${archivoEnsayo}`)
+  console.log(`SQL de carga (termina en commit):    ${archivoCarga}`)
+  console.log('Aplíquelos con psql, en ese orden (ver scripts/migracion/README.md); se pueden volver a aplicar sin duplicar. Contienen datos de clientes: no los suba al repositorio.')
+  if (validacion.notApprovedEnRango.length > 0) {
+    console.log(`Quedan ${validacion.notApprovedEnRango.length} decisiones D14 pendientes: no afectan a esta carga.`)
+  }
+  return 0
+}
+
+/** Escribe los SQL de muestra en el repositorio. Es el único comando que escribe dentro de él y solo usa datos sintéticos. */
 function ejecutarGenerarMuestra(): number {
-  const destino = join(RAIZ_REPO, RUTA_MUESTRA_EN_REPO)
-  mkdirSync(dirname(destino), { recursive: true })
-  writeFileSync(destino, generarSqlMuestra())
-  console.log(`SQL de muestra (datos sintéticos) escrito en ${destino}`)
+  const muestras = [
+    { ruta: RUTA_MUESTRA_EN_REPO, sql: generarSqlMuestra() },
+    { ruta: RUTA_MUESTRA_MAESTROS_EN_REPO, sql: generarSqlMuestraMaestros() },
+  ]
+  for (const { ruta, sql } of muestras) {
+    const destino = join(RAIZ_REPO, ruta)
+    mkdirSync(dirname(destino), { recursive: true })
+    writeFileSync(destino, sql)
+    console.log(`SQL de muestra (datos sintéticos) escrito en ${destino}`)
+  }
   return 0
 }
 
@@ -261,6 +308,7 @@ function principal(argv: string[]): number {
   if (args.comando === 'validar') return ejecutarValidar(args)
   if (args.comando === 'plantilla-d14') return ejecutarPlantillaD14(args)
   if (args.comando === 'generar') return ejecutarGenerar(args)
+  if (args.comando === 'generar-maestros') return ejecutarGenerarMaestros(args)
   if (args.comando === 'generar-muestra') return ejecutarGenerarMuestra()
   throw new ErrorDeUso(`Comando desconocido: «${args.comando}». Use ${COMANDOS}.`)
 }

@@ -3,7 +3,7 @@
  */
 import { decidirEnBloque } from '../../decisiones.ts'
 import { leerFuente, type Fuente } from '../../fuente.ts'
-import { transformar, type Destino } from '../../transformar.ts'
+import { transformar, transformarMaestros, type Destino, type DestinoMaestros } from '../../transformar.ts'
 import { OPCIONES_POR_DEFECTO, validarFuente, type ResultadoValidacion } from '../../validar.ts'
 import { construirLibro, type Celda, type DatosSinteticos } from '../fixtures/datos-sinteticos.ts'
 
@@ -42,4 +42,10 @@ export function destinoDe(datos: DatosSinteticos, decision: 'aprobado' | 'rechaz
     nombreArchivo: 'prueba.xlsx',
     sha256: 'abc123',
   })
+}
+
+/** Maestros armados desde datos sintéticos sin decisiones D14 (la validación conserva el pendiente D14). */
+export function destinoMaestrosDe(datos: DatosSinteticos): DestinoMaestros {
+  const { fuente, resultado } = validarDatos(datos, null)
+  return transformarMaestros({ fuente, validacion: resultado, nombreArchivo: 'prueba.xlsx', sha256: 'abc123' })
 }

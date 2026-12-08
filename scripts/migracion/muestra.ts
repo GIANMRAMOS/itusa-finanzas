@@ -5,13 +5,14 @@
 import { createHash } from 'node:crypto'
 import type { FilaD14, ResultadoD14 } from './decisiones.ts'
 import { leerFuente } from './fuente.ts'
-import { generarSql } from './sql.ts'
-import { transformar } from './transformar.ts'
+import { generarSql, generarSqlMaestros } from './sql.ts'
+import { transformar, transformarMaestros } from './transformar.ts'
 import { OPCIONES_POR_DEFECTO, validarFuente } from './validar.ts'
 import { construirLibro, datosSinteticos } from './__tests__/fixtures/datos-sinteticos.ts'
 
 export const NOMBRE_ARCHIVO_MUESTRA = 'muestra-sintetica.xlsx'
 export const RUTA_MUESTRA_EN_REPO = 'supabase/tests/fixtures/migracion_muestra.sql'
+export const RUTA_MUESTRA_MAESTROS_EN_REPO = 'supabase/tests/fixtures/migracion_maestros_muestra.sql'
 export const DECISOR_MUESTRA = 'Revisor de prueba'
 export const MOTIVO_RECHAZO_MUESTRA = 'Rechazo de prueba (dato sintético)'
 
@@ -47,4 +48,18 @@ export function generarSqlMuestra(): string {
     sha256: createHash('sha256').update(contenido).digest('hex'),
   })
   return generarSql(destino, 'carga')
+}
+
+/** SQL de «solo maestros» de la muestra: se valida sin decisiones D14 y aun así se genera (no las necesita). */
+export function generarSqlMuestraMaestros(): string {
+  const contenido = construirLibro(datosSinteticos(), { metodo: 0 })
+  const fuente = leerFuente(contenido)
+  const validacion = validarFuente(fuente, { rangoDesde: OPCIONES_POR_DEFECTO.rangoDesde, cerrarHasta: OPCIONES_POR_DEFECTO.cerrarHasta, decisionesD14: null })
+  const maestros = transformarMaestros({
+    fuente,
+    validacion,
+    nombreArchivo: NOMBRE_ARCHIVO_MUESTRA,
+    sha256: createHash('sha256').update(contenido).digest('hex'),
+  })
+  return generarSqlMaestros(maestros, 'carga')
 }

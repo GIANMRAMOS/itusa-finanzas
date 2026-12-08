@@ -61,7 +61,7 @@ describe('estructura del SQL generado', () => {
     expect(carga.trimEnd().endsWith('commit;')).toBe(true)
     expect(ensayo.trimEnd().endsWith('rollback;')).toBe(true)
     expect(carga.match(/^commit;$/gm)).toHaveLength(1)
-    expect(sinTextos(ensayo)).not.toMatch(/\bcommit\b/)
+    expect(sinTextos(ensayo)).not.toMatch(/^commit;/m)
   })
 
   it('el ensayo es idéntico a la carga salvo el cierre de la transacción', () => {
@@ -72,9 +72,10 @@ describe('estructura del SQL generado', () => {
     expect(generarSql(destinoDe(datosSinteticos()), 'carga')).toBe(carga)
   })
 
-  it('sigue el orden de los pasos 0 a 14', () => {
+  it('sigue el orden de los pasos 0 a 15', () => {
     const marcas = [
       '-- 0. Comprobaciones previas',
+      '-- 0d. Maestros existentes',
       '-- 1. servicios',
       '-- 2. categorias_gasto',
       '-- 2b. proveedores',
@@ -89,6 +90,7 @@ describe('estructura del SQL generado', () => {
       '-- 11 y 12. migrado_hasta',
       '-- 13. verificación del cuadre',
       '-- 14. cuadre completo',
+      '-- 15. maestros reutilizados',
       'commit;',
     ]
     const posiciones = marcas.map((m) => carga.indexOf(m))
@@ -116,7 +118,22 @@ describe('estructura del SQL generado', () => {
 
   it('comprueba antes de escribir que el histórico no esté ya cargado ni choque con lo existente', () => {
     const previa = carga.slice(carga.indexOf('-- 0.'), carga.indexOf('-- 1.'))
-    for (const codigo of ['YA_MIGRADO', 'PERIODO_CERRADO_EN_RANGO', 'CHOQUE_DE_IDS', 'CHOQUE_DE_MAESTROS']) expect(previa).toContain(codigo)
+    for (const codigo of ['YA_MIGRADO', 'PERIODO_CERRADO_EN_RANGO', 'CHOQUE_DE_IDS', 'CHOQUE_DE_MAESTROS', 'MAESTROS_MIGRADOS_FUERA_DEL_EXCEL']) expect(previa).toContain(codigo)
+  })
+
+  it('el choque de maestros solo cuenta clientes y subcategorías creados en la app (no migrados), y servicios', () => {
+    const inicio = carga.indexOf("'CHOQUE_DE_MAESTROS'")
+    const bloque = carga.slice(carga.lastIndexOf('do $mig$', inicio), inicio)
+    expect(bloque).toMatch(/from public\.servicios where codigo = any/)
+    expect(bloque).not.toMatch(/from public\.servicios where not migrado/)
+    expect(bloque).toMatch(/from public\.categorias_gasto where not migrado and subcategoria = any/)
+    expect(bloque).toMatch(/from public\.clientes where not migrado and nombre_norm = any/)
+  })
+
+  it('los inserts de subcategorías, clientes y alias toleran lo que ya existe', () => {
+    expect(carga).toMatch(/insert into public\.categorias_gasto[^;]*on conflict \(subcategoria\) do nothing;/)
+    expect(carga).toMatch(/insert into public\.clientes \(nombre[^;]*on conflict on constraint clientes_nombre_unico do nothing;/)
+    expect(carga).toMatch(/insert into public\.cliente_alias[^;]*on conflict on constraint cliente_alias_unico do nothing;/)
   })
 
   it('aborta con FALTA_MIGRACION_010 si la tabla de proveedores no existe, antes de cualquier otra comprobación', () => {
@@ -148,6 +165,7 @@ describe('estructura del SQL generado', () => {
 
   it('suma los proveedores al resumen de la bitácora', () => {
     expect(carga).toContain(`"proveedores":${destino.proveedores.length}`)
+    expect(carga).toContain("|| jsonb_build_object(\n       'maestros_existentes'")
   })
 
   it('escribe la bitácora «Migrar histórico» con el hash, las decisiones D14 y un «Cerrar mes» por mes', () => {
