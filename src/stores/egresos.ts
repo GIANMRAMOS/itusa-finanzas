@@ -3,8 +3,10 @@ import { defineStore } from 'pinia'
 import { filtrarEgresos, pendientes, totalAprobado, type ContextoEgreso, type FacturaBuscada } from '@/dominio/egreso'
 import { traducirError } from '@/dominio/errores'
 import {
+  anularEgreso,
   aprobarEgreso,
   buscarFacturaParaVinculo,
+  eliminarEgreso,
   listarEgresos,
   quitarVinculoEgreso,
   rechazarEgreso,
@@ -128,6 +130,16 @@ export const useEgresosStore = defineStore('egresos', () => {
     await recargarTrasCambio()
   }
 
+  async function eliminar(id: number): Promise<void> {
+    await eliminarEgreso(id)
+    await recargarTrasCambio()
+  }
+
+  async function anular(id: number, motivo: string): Promise<void> {
+    await anularEgreso(id, motivo)
+    await recargarTrasCambio()
+  }
+
   async function vincular(id: number, vinculo: VinculoEgresoRpc): Promise<void> {
     await vincularEgreso(id, vinculo)
     await recargarTrasCambio()
@@ -163,6 +175,8 @@ export const useEgresosStore = defineStore('egresos', () => {
     registrar,
     aprobar,
     rechazar,
+    eliminar,
+    anular,
     vincular,
     quitarVinculo,
     buscarFactura,

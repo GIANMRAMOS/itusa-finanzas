@@ -108,12 +108,13 @@ export interface ResultadoValidacionEgreso {
   pendiente: boolean
 }
 
-export const CHIPS_EGRESO = ['Todos', 'Por aprobar', 'Rechazados', 'Directos sin vínculo en meses abiertos'] as const
+export const CHIPS_EGRESO = ['Todos', 'Por aprobar', 'Rechazados', 'Anulados', 'Directos sin vínculo en meses abiertos'] as const
 
 export const NATURALEZAS_FILTRO = ['Todas', 'Directo', 'General', 'No operativo'] as const
 
 const CHIP_POR_APROBAR = 'Por aprobar'
 const CHIP_RECHAZADOS = 'Rechazados'
+const CHIP_ANULADOS = 'Anulados'
 const CHIP_SIN_VINCULO = 'Directos sin vínculo en meses abiertos'
 
 /** Margen de días en que dos egresos iguales se consideran un posible duplicado. */
@@ -163,7 +164,7 @@ export function lineaPropuesta<T extends LineaVinculable>(lineas: readonly T[], 
   return mejor ?? lineas[0] ?? null
 }
 
-/** Mismo proveedor del maestro (por id) y monto con signo, a ±3 días; ignora los rechazados. */
+/** Mismo proveedor del maestro (por id) y monto con signo, a ±3 días; ignora los rechazados y los anulados. */
 export function posibleDuplicado<T extends EgresoResumen>(
   egresos: readonly T[],
   consulta: { proveedorId: number; monto: number; fecha: string },
@@ -171,6 +172,7 @@ export function posibleDuplicado<T extends EgresoResumen>(
   return egresos.find(
     (e) =>
       e.estado !== 'rechazado' &&
+      e.estado !== 'anulado' &&
       e.proveedor_id === consulta.proveedorId &&
       Math.abs(e.monto - consulta.monto) < 0.005 &&
       Math.abs(diasEntre(e.fecha, consulta.fecha)) <= DIAS_DUPLICADO,
@@ -342,19 +344,25 @@ export interface EgresoListado {
   naturaleza: string
   estado: string
   motivo_rechazo: string | null
+  /** Motivo con el que se anuló un egreso aprobado (null si no está anulado). */
+  motivo_anulacion?: string | null
   origen: string
+  /** Id de la carga masiva de la que viene (null si se registró a mano). */
+  lote_id?: number | null
   mes_cerrado: boolean
   /** '3884-2', 'CTR-001', 'PRY-1001' o null si no tiene vínculo. */
   vinculo: string | null
   registrado_por_nombre: string | null
   aprobado_por_nombre: string | null
+  /** Quién anuló el egreso (null si no está anulado). */
+  anulado_por_nombre?: string | null
   /** Texto original de «Aprobación» en QuickBooks (solo los migrados lo traen). */
   qbo_aprobacion?: string | null
 }
 
-/** Directo, no rechazado, de un mes abierto y sin vínculo: lo que el cierre del mes marca como observación. */
+/** Directo, ni rechazado ni anulado, de un mes abierto y sin vínculo: lo que el cierre del mes marca como observación. */
 export const esDirectoSinVinculoAbierto = (fila: Pick<EgresoListado, 'estado' | 'mes_cerrado' | 'naturaleza' | 'vinculo'>): boolean =>
-  fila.estado !== 'rechazado' && !fila.mes_cerrado && fila.naturaleza === 'directo' && fila.vinculo === null
+  fila.estado !== 'rechazado' && fila.estado !== 'anulado' && !fila.mes_cerrado && fila.naturaleza === 'directo' && fila.vinculo === null
 
 /** Filtra por chip, naturaleza y búsqueda (proveedor y su código, descripción, subcategoría o código); fecha descendente. */
 export function filtrarEgresos<T extends EgresoListado>(
@@ -369,6 +377,7 @@ export function filtrarEgresos<T extends EgresoListado>(
     .filter((f) => {
       if (chip === CHIP_POR_APROBAR) return f.estado === 'pendiente'
       if (chip === CHIP_RECHAZADOS) return f.estado === 'rechazado'
+      if (chip === CHIP_ANULADOS) return f.estado === 'anulado'
       if (chip === CHIP_SIN_VINCULO) return esDirectoSinVinculoAbierto(f)
       return true
     })
@@ -414,7 +423,17 @@ function esAprobadoD14(fila: Pick<EgresoListado, 'origen' | 'estado' | 'qbo_apro
 
 /** Fila «Validación» del detalle: estado, motivo y quién registró y aprobó. */
 export function textoValidacion(
-  fila: Pick<EgresoListado, 'estado' | 'motivo_rechazo' | 'origen' | 'registrado_por_nombre' | 'aprobado_por_nombre' | 'qbo_aprobacion'>,
+  fila: Pick<
+    EgresoListado,
+    | 'estado'
+    | 'motivo_rechazo'
+    | 'motivo_anulacion'
+    | 'origen'
+    | 'registrado_por_nombre'
+    | 'aprobado_por_nombre'
+    | 'anulado_por_nombre'
+    | 'qbo_aprobacion'
+  >,
 ): string {
   const partes: string[] = []
   const registro = fila.origen !== 'historico' && fila.registrado_por_nombre ? `registrado por ${fila.registrado_por_nombre}` : null
@@ -430,6 +449,12 @@ export function textoValidacion(
   } else if (fila.estado === 'rechazado') {
     partes.push('Rechazado')
     if (fila.motivo_rechazo) partes.push(fila.motivo_rechazo)
+  } else if (fila.estado === 'anulado') {
+    partes.push('Anulado')
+    if (fila.motivo_anulacion) partes.push(fila.motivo_anulacion)
+    if (registro) partes.push(registro)
+    if (fila.anulado_por_nombre) partes.push(`anulado por ${fila.anulado_por_nombre}`)
+    return partes.join(' · ')
   } else {
     partes.push('Pendiente')
   }
@@ -437,7 +462,7 @@ export function textoValidacion(
   return partes.join(' · ')
 }
 
-export type AccionEgreso = 'aprobar' | 'rechazar' | 'vincular' | 'quitar_vinculo'
+export type AccionEgreso = 'aprobar' | 'rechazar' | 'eliminar' | 'anular' | 'vincular' | 'quitar_vinculo'
 
 export interface SituacionEgreso {
   alerta: { tipo: 'info' | 'err'; texto: string; detalle: string | null } | null
@@ -448,12 +473,14 @@ export interface SituacionEgreso {
 
 /**
  * Qué se puede hacer con el egreso abierto, en el orden del prototipo. En un mes cerrado nunca se
- * aprueba ni se rechaza, pero sí se corrige el vínculo (D11). Un egreso histórico es solo lectura.
+ * aprueba, rechaza, elimina ni anula, pero sí se corrige el vínculo (D11). Un egreso histórico es solo
+ * lectura; uno de carga masiva no se elimina ni se anula (se corrige revirtiendo el lote) y uno anulado
+ * ya no tiene acciones.
  */
 export function situacionEgreso(
-  fila: Pick<EgresoListado, 'fecha' | 'estado' | 'origen' | 'mes_cerrado' | 'naturaleza' | 'vinculo'>,
+  fila: Pick<EgresoListado, 'fecha' | 'estado' | 'origen' | 'mes_cerrado' | 'naturaleza' | 'vinculo'> & { lote_id?: number | null },
 ): SituacionEgreso {
-  const puedeVincular = fila.origen !== 'historico' && fila.naturaleza === 'directo' && fila.estado !== 'rechazado'
+  const puedeVincular = fila.origen !== 'historico' && fila.naturaleza === 'directo' && fila.estado !== 'rechazado' && fila.estado !== 'anulado'
   const accionesVinculo: AccionEgreso[] = puedeVincular ? (fila.vinculo ? ['vincular', 'quitar_vinculo'] : ['vincular']) : []
   const textoVincular = puedeVincular ? (fila.vinculo ? 'Cambiar vínculo' : 'Vincular a factura') : null
 
@@ -474,7 +501,7 @@ export function situacionEgreso(
     return {
       alerta: {
         tipo: 'err',
-        texto: `${mes} está cerrado: este egreso no se puede aprobar ni rechazar.`,
+        texto: `${mes} está cerrado: este egreso no se puede aprobar, rechazar, eliminar ni anular.`,
         detalle:
           'Solo se puede corregir su vínculo (D11); el cambio queda en la bitácora. Reabrir el mes queda en la bitácora con su motivo.',
       },
@@ -482,7 +509,12 @@ export function situacionEgreso(
       textoVincular,
     }
   }
-  const acciones: AccionEgreso[] = fila.estado === 'pendiente' ? ['aprobar', 'rechazar'] : []
+  // Solo lo registrado a mano se elimina o se anula: lo de una carga se corrige revirtiendo el lote.
+  const esDeCarga = fila.origen === 'carga' || (fila.lote_id ?? null) !== null
+  const acciones: AccionEgreso[] = []
+  if (fila.estado === 'pendiente') acciones.push('aprobar', 'rechazar')
+  if (fila.estado === 'pendiente' && !esDeCarga) acciones.push('eliminar')
+  if (fila.estado === 'aprobado' && !esDeCarga) acciones.push('anular')
   return { alerta: null, acciones: [...acciones, ...accionesVinculo], textoVincular }
 }
 

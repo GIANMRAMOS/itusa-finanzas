@@ -16,6 +16,8 @@ export interface DatosServicio {
   unidad: string
   precio_ref: number
   notas: string | null
+  /** Solo al editar: un servicio inactivo deja de ofrecerse en facturas, contratos y tickets. */
+  activo?: boolean
 }
 
 export async function listarServicios(): Promise<FilaServicio[]> {

@@ -5,6 +5,7 @@ import EtiquetaEstado from '@/components/datos/EtiquetaEstado.vue'
 import TablaDatos from '@/components/datos/TablaDatos.vue'
 import TarjetasKpi from '@/components/datos/TarjetasKpi.vue'
 import type { Columna, TarjetaKpi } from '@/components/datos/tipos'
+import ZonaEliminar from '@/components/form/ZonaEliminar.vue'
 import PanelLateral from '@/components/layout/PanelLateral.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import { formatoMoneda, formatoPorcentaje } from '@/dominio/dinero'
@@ -76,6 +77,12 @@ const COLORES_BARRA = [
 const textoBarra = computed(() =>
   composicion.value.map((c) => `${c.componente} ${c.porCosto}`).join(', '),
 )
+
+/** Tras eliminar, se recarga el listado de proyectos y se vuelve a él. */
+async function alEliminar(): Promise<void> {
+  await store.cargar(true)
+  cerrarPanel()
+}
 
 function cerrarPanel(): void {
   void router.push({ name: 'proyectos' })
@@ -177,6 +184,8 @@ onMounted(() => {
           :filas-abribles="false"
         />
       </section>
+
+      <ZonaEliminar tipo="proyecto" :clave="proyecto.id" :nombre="proyecto.codigo" @eliminado="alEliminar" />
     </template>
   </PanelLateral>
 </template>

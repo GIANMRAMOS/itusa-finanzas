@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Campo from '@/components/form/Campo.vue'
 import PanelFormulario from '@/components/form/PanelFormulario.vue'
+import ZonaEliminar from '@/components/form/ZonaEliminar.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import {
   etiquetaEstadoContrato,
@@ -14,6 +15,7 @@ import {
 } from '@/dominio/contrato'
 import { parsearNumero } from '@/dominio/dinero'
 import { traducirError } from '@/dominio/errores'
+import { serviciosOfrecibles } from '@/dominio/servicio'
 import { conResumen } from '@/dominio/validacion'
 import { useAvisosStore } from '@/stores/avisos'
 import { useClientesStore } from '@/stores/maestros/clientes'
@@ -43,7 +45,10 @@ let poblado = false
 const opcionesDeCliente = computed(() => opcionesCliente(clientes.filas, form.clienteId))
 const opcionesDeServicio = computed(() => [
   { valor: '', texto: 'Elige un servicio' },
-  ...servicios.filas.map((s) => ({ valor: s.codigo, texto: `${s.codigo} · ${s.nombre}` })),
+  ...serviciosOfrecibles(servicios.filas, [form.servicio]).map((s) => ({
+    valor: s.codigo,
+    texto: `${s.codigo} · ${s.nombre}${s.activo ? '' : ' (inactivo)'}`,
+  })),
 ])
 
 function poblarSiHaceFalta(): void {
@@ -79,6 +84,12 @@ const hallazgos = computed(() =>
 const estadoCalculado = computed(() =>
   etiquetaEstadoContrato(form.fin, parametros.hoy, parametros.valores?.alerta_dias ?? null),
 )
+
+/** Tras eliminar, se recarga el listado de contratos y se vuelve a él. */
+async function alEliminar(): Promise<void> {
+  await store.cargar(true)
+  cerrar()
+}
 
 function cerrar(): void {
   void router.push({ name: 'contratos' })
@@ -168,5 +179,6 @@ onMounted(async () => {
     <Campo id="ctr-extra" v-model="form.extra" etiqueta="Tarifa por hora extra" tipo="numero" :deshabilitado="soloLectura" />
     <Campo id="ctr-estado" :model-value="estadoCalculado" etiqueta="Estado" tipo="lectura" />
     <Campo id="ctr-notas" v-model="form.notas" etiqueta="Notas" tipo="area" ancho2 :deshabilitado="soloLectura" />
+    <ZonaEliminar v-if="esEdicion" tipo="contrato" :clave="idActual" :nombre="contratoActual?.codigo" @eliminado="alEliminar" />
   </PanelFormulario>
 </template>

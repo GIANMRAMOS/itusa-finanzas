@@ -170,6 +170,8 @@ Escenario 6: Sin permiso de aprobador
   Entonces no ve las acciones "Aprobar" ni "Rechazar"
 ```
 
+> **Nota de ajuste (eliminar y anular, 2026-12-07):** un egreso **aprobado** se anula con motivo en [HU-02.6](#hu-026-eliminar-un-egreso-pendiente-o-anular-uno-aprobado) (D40 y D42); un pendiente mal registrado se elimina allí mismo. Un egreso anulado ya no se aprueba ni se rechaza (`EGRESO_NO_PENDIENTE`).
+
 **Casos de prueba:**
 
 | ID | Caso | Precondición | Pasos | Resultado esperado | Criterio |
@@ -213,6 +215,8 @@ Escenario 3: Quitar el vínculo
 > - **Escenario 3:** se agregó "Quitar vínculo". Sin él, una factura con un costo aprobado vinculado nunca podría anularse (EP-01 pide "desvincúlalos primero"). Lo cubre `vincular_egreso` con modo `ninguno`.
 > - **ID del egreso:** E-##### en lugar de E-S### (HU-02.1 Esc. 1). Los ejemplos "E-S004" y "E-S001" de los casos de prueba son datos del prototipo.
 
+> **Nota de ajuste (eliminar y anular, 2026-12-07):** un egreso **anulado** no se vincula ni se corrige (`EGRESO_ANULADO`). Al anular un egreso aprobado, su vínculo se quita y queda en la bitácora (HU-02.6, D40).
+
 **Casos de prueba:**
 
 | ID | Caso | Precondición | Pasos | Resultado esperado | Criterio |
@@ -220,6 +224,7 @@ Escenario 3: Quitar el vínculo
 | CP-02.4.1 | Vincular un egreso sin vínculo | Directo sin vínculo | 1. Abrir. 2. Vincular a factura. 3. N° y línea. 4. Guardar | Vínculo actualizado; bitácora "sin vínculo → N-x" | Esc. 1 |
 | CP-02.4.2 | Línea no elegida | — | 1. Ingresar N° sin elegir la línea | Guardar deshabilitado | Esc. 2 |
 | CP-02.4.3 | Quitar el vínculo | Directo con vínculo, también de un mes cerrado | 1. Abrir. 2. Quitar vínculo | Sin vínculo; bitácora "N-x → sin vínculo" | Esc. 3 |
+| CP-02.4.4 | Un anulado no se vincula | Egreso anulado | 1. Abrir el detalle. 2. Llamar `vincular_egreso` por la API | Sin acciones de vínculo en pantalla; la base responde `EGRESO_ANULADO` | HU-02.6 Esc. 7 |
 
 ---
 
@@ -247,6 +252,8 @@ Escenario 3: Sin pendientes
   Entonces la sección "Por aprobar" dice "No hay egresos por aprobar"
 ```
 
+> **Nota de ajuste (eliminar y anular, 2026-12-07):** el listado suma el chip **«Anulados»** y el estado «Anulado» (en la tabla y en la columna de estado del CSV), con la fila «Validación: Anulado · <motivo> · anulado por <nombre>». Un anulado no cuenta en el total aprobado del pie, ni en «Directos sin vínculo», ni en el aviso de posible duplicado (D40).
+
 **Casos de prueba:**
 
 | ID | Caso | Precondición | Pasos | Resultado esperado | Criterio |
@@ -255,3 +262,79 @@ Escenario 3: Sin pendientes
 | CP-02.5.2 | Filtro sin vínculo | — | 1. Chip "Directos sin vínculo…" | Solo filas que cumplen; el conteo coincide con la tarjeta de Inicio | Esc. 2 |
 | CP-02.5.3 | Búsqueda por ID | — | 1. Buscar "E-S001" | Solo ese egreso | Esc. 2 |
 | CP-02.5.4 | Sin pendientes | Todo aprobado | 1. Abrir Egresos | Estado vacío | Esc. 3 |
+| CP-02.5.5 | Chip «Anulados» | Hay un egreso anulado | 1. Chip «Anulados» | Solo los anulados, con su motivo; no suman al total aprobado | HU-02.6 Esc. 2 |
+
+---
+
+## HU-02.6: Eliminar un egreso pendiente o anular uno aprobado
+
+Como **analista de finanzas**, quiero **eliminar un egreso pendiente mal registrado**, y como **aprobador de egresos**, quiero **anular con motivo uno aprobado**, para **que el resultado del mes solo tenga gastos válidos**.
+**Prioridad:** Must
+
+> **Decisiones D40 a D42:**
+> - Eliminar es un borrado de un egreso **pendiente** del sistema en un mes abierto (rol analista). Anular deja el egreso en estado **Anulado**, con su motivo, de un egreso **aprobado** del sistema en un mes abierto (rol aprobador, también los aprobados automáticamente bajo el umbral).
+> - El anulado **pierde su vínculo** (queda en la bitácora) y no cuenta en ningún cálculo. No se vuelve a vincular, aprobar, rechazar ni «desanular».
+> - Los egresos rechazados, migrados de QuickBooks y de una carga masiva **no** se eliminan ni se anulan (D41).
+
+**Criterios de aceptación:**
+```gherkin
+Escenario 1: Eliminar un egreso pendiente
+  Dado un egreso "Pendiente" del sistema en un mes abierto y un usuario analista
+  Cuando pulsa "Eliminar egreso" y confirma
+  Entonces el egreso desaparece del listado y de "Por aprobar"
+  Y aparece el aviso "Egreso E-00012 eliminado."
+  Y la bitácora registra "Eliminar egreso" con sus datos
+
+Escenario 2: Anular un egreso aprobado con motivo
+  Dado un egreso "Aprobado" del sistema en un mes abierto, vinculado a la línea 3884-1, y un usuario aprobador
+  Cuando pulsa "Anular egreso", escribe un motivo de al menos 5 caracteres y confirma
+  Entonces el egreso queda "Anulado" con su motivo, quién lo anuló y sin vínculo
+  Y aparece el aviso "Egreso E-00012 anulado: ya no afecta el resultado."
+  Y deja de contar en el estado de resultados, el margen de la factura 3884, los reportes, el cierre y el Inicio
+  Y la bitácora registra "Anular egreso" con el motivo y el vínculo anterior "3884-1"
+
+Escenario 3: Motivo corto
+  Dado que estoy anulando
+  Cuando el motivo tiene menos de 5 caracteres
+  Entonces "Confirmar anulación" está deshabilitado
+
+Escenario 4: Mes cerrado
+  Dado un egreso pendiente o aprobado de un mes cerrado
+  Cuando abro su detalle
+  Entonces no veo "Eliminar egreso" ni "Anular egreso" y la alerta del mes cerrado lo explica
+
+Escenario 5: Rechazado, histórico o de lote
+  Dado un egreso rechazado, migrado de QuickBooks o de una carga masiva
+  Cuando abro su detalle
+  Entonces no veo "Eliminar egreso" ni "Anular egreso"
+
+Escenario 6: Permisos
+  Dado un usuario sin rol de analista
+  Entonces no ve "Eliminar egreso" en un pendiente
+  Dado un usuario sin rol de aprobador
+  Entonces no ve "Anular egreso" en un aprobado
+
+Escenario 7: Un anulado no se vuelve a tocar
+  Dado un egreso "Anulado"
+  Cuando abro su detalle
+  Entonces no hay acciones de aprobación, vínculo, eliminación ni anulación
+
+Escenario 8: Anular libera la factura
+  Dado una factura emitida cuyo único egreso vinculado está aprobado
+  Cuando anulo ese egreso
+  Entonces la factura se puede anular sin el error "tiene egresos vinculados"
+```
+
+**Casos de prueba:**
+
+| ID | Caso | Precondición | Pasos | Resultado esperado | Criterio |
+|---|---|---|---|---|---|
+| CP-02.6.1 | Eliminar pendiente | Egreso pendiente del sistema, mes abierto | 1. Abrir el egreso. 2. «Eliminar egreso». 3. Confirmar | Sale del listado; «Por aprobar» y los bloqueos del cierre del mes bajan en 1; bitácora «Eliminar egreso» | Esc. 1 |
+| CP-02.6.2 | Anular aprobado vinculado | Egreso aprobado vinculado a 3884-1 | 1. «Anular egreso». 2. Motivo válido. 3. «Confirmar anulación» | Estado Anulado; sin vínculo; el costo de 3884-1 y el resultado del mes bajan en el monto; no aparece en «Directos sin vínculo» | Esc. 2 |
+| CP-02.6.3 | Motivo «no» | Egreso aprobado | 1. «Anular egreso». 2. Motivo «no» | Confirmar deshabilitado; la base responde `MOTIVO_CORTO` | Esc. 3 |
+| CP-02.6.4 | Mes cerrado | Egreso de un mes cerrado | 1. Abrir el detalle | Sin acciones; la RPC responde `MES_CERRADO` | Esc. 4 |
+| CP-02.6.5 | Rechazado / histórico / lote | Un egreso de cada tipo | 1. Abrir el detalle de cada uno | Sin acciones; RPC `EGRESO_NO_PENDIENTE` o `EGRESO_NO_APROBADO`, `EGRESO_HISTORICO`, `EGRESO_DE_LOTE` | Esc. 5 |
+| CP-02.6.6 | Solo analista / solo aprobador | Usuarios con un solo rol | 1. Abrir un pendiente y un aprobado | Botones según el rol; la RPC responde `SIN_PERMISO` | Esc. 6 |
+| CP-02.6.7 | Anulado | Egreso anulado | 1. Abrir el detalle | Sin acciones; `vincular_egreso` responde `EGRESO_ANULADO` | Esc. 7 |
+| CP-02.6.8 | Anular libera la factura | Factura con un solo egreso vinculado | 1. Anular el egreso. 2. Anular la factura | `anular_factura` funciona | Esc. 8 |
+| CP-02.6.9 | Duplicado | Egreso anulado | 1. Registrar otro igual (mismo proveedor y monto, ±3 días) | No aparece «Posible duplicado» | Esc. 2 |

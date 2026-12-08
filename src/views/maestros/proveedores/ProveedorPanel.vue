@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { OpcionCampo } from '@/components/datos/tipos'
 import Campo from '@/components/form/Campo.vue'
 import PanelFormulario from '@/components/form/PanelFormulario.vue'
+import ZonaEliminar from '@/components/form/ZonaEliminar.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import { traducirError } from '@/dominio/errores'
 import { formProveedorVacio, validarProveedor } from '@/dominio/proveedor'
@@ -49,6 +50,12 @@ const hallazgos = computed(() => conResumen(validarProveedor(form, store.filas, 
 
 function cerrar(): void {
   void router.push({ name: 'proveedores' })
+}
+
+/** Tras eliminar, se recarga el listado y se vuelve a él (el aviso lo muestra la zona). */
+async function alEliminar(): Promise<void> {
+  await store.cargar(true)
+  cerrar()
 }
 
 async function guardar(): Promise<void> {
@@ -107,5 +114,6 @@ onMounted(async () => {
       etiqueta="Egresos registrados"
       tipo="lectura"
     />
+    <ZonaEliminar tipo="proveedor" :clave="idActual" :nombre="proveedorActual?.nombre" @eliminado="alEliminar" />
   </PanelFormulario>
 </template>

@@ -40,6 +40,8 @@ Escenario 3: Ir a resolver
   Entonces llego a Egresos con el filtro "Por aprobar" aplicado
 ```
 
+> **Nota de ajuste (eliminar y anular, 2026-12-07):** los egresos **anulados** no cuentan en los bloqueos ni en las observaciones del cierre (ni «Egresos pendientes», ni «Costos directos sin vínculo»). Eliminar un egreso pendiente de un mes abierto quita un bloqueo (HU-02.6, D40). Cerrar un mes con egresos anulados no bloquea y se congelan igual.
+
 **Casos de prueba:**
 
 | ID | Caso | Precondición | Pasos | Resultado esperado | Criterio |

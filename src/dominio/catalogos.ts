@@ -93,6 +93,7 @@ export const ESTADO_EGRESO: Readonly<Record<string, string>> = {
   pendiente: 'Pendiente',
   aprobado: 'Aprobado',
   rechazado: 'Rechazado',
+  anulado: 'Anulado',
 }
 
 /** Tipo de línea de factura (LI, HW, LA) con el que se vincula el costo de cada grupo; otros_directos no tiene. */

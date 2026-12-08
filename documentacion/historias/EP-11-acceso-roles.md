@@ -113,10 +113,12 @@ Como **responsable de cierre**, quiero **que cada acción sensible solo esté di
 | Ver Inicio, listados y detalles | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Registrar facturas, egresos y horas; anular; vincular | ✅ | — | — | — | — |
 | Carga masiva y revertir lotes | ✅ | — | — | — | — |
-| Aprobar y rechazar egresos (incluidos los propios, D1) | — | ✅ | — | — | — |
+| Aprobar y rechazar egresos (incluidos los propios, D1) y anular un egreso aprobado (D42) | — | ✅ | — | — | — |
+| Eliminar un egreso pendiente (D40) | ✅ | — | — | — | — |
 | Cerrar mes | — | — | ✅ | — | — |
 | Reabrir mes (D2) | — | — | ✅ | — | — |
 | Clientes, servicios, contratos, proyectos, personal, categorías y parámetros | — | — | — | ✅ | — |
+| Eliminar un maestro sin uso y cambiar su Estado (D38 y D43) | — | — | — | ✅ | — |
 | Reportes y descarga de CSV | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Bitácora | ✅ | ✅ | ✅ | ✅ | ✅ |
 
@@ -142,6 +144,8 @@ Escenario 4: Autoaprobación permitida (D1)
   Cuando aprueba un egreso que él mismo registró
   Entonces el sistema lo permite y la bitácora deja ambos registros con su usuario
 ```
+
+> **Nota de ajuste (eliminar y anular, 2026-12-07):** acciones del front: `egreso.eliminar` (analista), `egreso.anular` (aprobador) y `maestros.eliminar` (administrador de maestros). Una persona con los roles de analista y aprobador puede hacer ambas acciones sobre los egresos.
 
 **Casos de prueba:**
 

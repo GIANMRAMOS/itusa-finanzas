@@ -9,6 +9,7 @@ import PanelLateral from '@/components/layout/PanelLateral.vue'
 import { ESTADO_CONTRATO, ESTADO_PROYECTO } from '@/dominio/catalogos'
 import { formatoMoneda } from '@/dominio/dinero'
 import { traducirError } from '@/dominio/errores'
+import { serviciosOfrecibles } from '@/dominio/servicio'
 import {
   esFacturaDeHoras,
   formFacturaVacio,
@@ -97,6 +98,14 @@ const ayudaClienteHoras = computed(() => (origenHoras.value === 'excedente' ? 'V
 const textoAyuda = computed(() => (resultado.value ? textoAyudaEmitir(errores.value, advertencias.value, confirmado.value) : null))
 
 const segmento = computed(() => textoSegmento(segmentoDeReferencia(form.referencia)))
+/** Solo servicios activos, más los que ya usa el borrador que se edita. */
+const serviciosDelSelector = computed(() =>
+  serviciosOfrecibles(
+    servicios.filas,
+    form.lineas.map((l) => l.servicio),
+  ),
+)
+
 const resumenLineas = computed(() => `${form.lineas.length} líneas · ${segmento.value}`)
 
 const opcionesCliente = computed<OpcionCampo[]>(() => {
@@ -351,7 +360,7 @@ onMounted(async () => {
     </section>
     <section class="itu-card itu-card--bordered app-sec w12">
       <div class="app-sec-head"><div><h2 class="itu-section-title">Líneas</h2></div></div>
-      <LineasFactura v-model="form.lineas" :servicios="servicios.filas" />
+      <LineasFactura v-model="form.lineas" :servicios="serviciosDelSelector" />
     </section>
 
     <template #lateral>

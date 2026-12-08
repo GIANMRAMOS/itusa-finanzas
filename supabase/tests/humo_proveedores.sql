@@ -103,12 +103,27 @@ select pg_temp.afirmar('P2a. proveedores tiene RLS y proveedor_id es not null', 
       and (select is_nullable = 'NO' from information_schema.columns where table_schema = 'public' and table_name = 'egresos' and column_name = 'proveedor_id')$$);
 select pg_temp.afirmar('P2b. Existe egresos_proveedor_idx y ya no existe egresos_dup_idx', null,
   $$select to_regclass('public.egresos_proveedor_idx') is not null and to_regclass('public.egresos_dup_idx') is null$$);
-select pg_temp.afirmar('P2c. Existe v_proveedores y v_egresos_listado trae las 4 columnas nuevas AL FINAL (proveedor sigue en la posición 5)', null,
+-- La 011 agrega después las columnas de anulación: se exige que las 4 de proveedores
+-- vayan juntas y en orden, detrás de las originales, no que sean las últimas.
+select pg_temp.afirmar('P2c. Existe v_proveedores y v_egresos_listado trae las 4 columnas nuevas juntas y en orden tras las originales (proveedor sigue en la posición 5)', null,
   $$select to_regclass('public.v_proveedores') is not null
-      and (select array_agg(column_name::text order by ordinal_position) from (
-             select column_name, ordinal_position from information_schema.columns
-              where table_schema = 'public' and table_name = 'v_egresos_listado'
-              order by ordinal_position desc limit 4) x) = array['proveedor_id', 'proveedor_codigo', 'proveedor_activo', 'proveedor_original']
+      and (select array_agg(ordinal_position::int order by ordinal_position) from information_schema.columns
+            where table_schema = 'public' and table_name = 'v_egresos_listado'
+              and column_name in ('proveedor_id', 'proveedor_codigo', 'proveedor_activo', 'proveedor_original'))
+          = (select array_agg(n order by n)
+               from (select ordinal_position::int pos from information_schema.columns
+                      where table_schema = 'public' and table_name = 'v_egresos_listado' and column_name = 'proveedor_id') p,
+                    generate_series(p.pos, p.pos + 3) n)
+      and (select array_agg(column_name::text order by ordinal_position) from information_schema.columns
+            where table_schema = 'public' and table_name = 'v_egresos_listado'
+              and column_name in ('proveedor_id', 'proveedor_codigo', 'proveedor_activo', 'proveedor_original'))
+          = array['proveedor_id', 'proveedor_codigo', 'proveedor_activo', 'proveedor_original']
+      and (select max(ordinal_position) from information_schema.columns
+            where table_schema = 'public' and table_name = 'v_egresos_listado'
+              and column_name not in ('proveedor_id', 'proveedor_codigo', 'proveedor_activo', 'proveedor_original',
+                                      'motivo_anulacion', 'anulado_en', 'anulado_por', 'anulado_por_nombre'))
+          < (select ordinal_position from information_schema.columns
+              where table_schema = 'public' and table_name = 'v_egresos_listado' and column_name = 'proveedor_id')
       and (select column_name from information_schema.columns where table_schema = 'public' and table_name = 'v_egresos_listado' and ordinal_position = 5) = 'proveedor'$$);
 select pg_temp.afirmar('P2d. v_egresos no cambió (no tiene proveedor_id)', null,
   $$select not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'v_egresos' and column_name = 'proveedor_id')$$);

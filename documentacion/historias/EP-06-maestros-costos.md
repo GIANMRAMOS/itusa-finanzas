@@ -39,6 +39,8 @@ Escenario 4: Subcontratado
   Entonces se informa que su costo se registra por sus pagos en egresos y no se exigen horas productivas
 ```
 
+> **Nota de ajuste (eliminar y desactivar, 2026-12-07):** el técnico suma el campo **Estado** (Activo/Inactivo), con chip y columna en el listado. Un técnico inactivo no registra horas (`TECNICO_INACTIVO`); lo ya registrado no cambia. Un técnico sin tickets se elimina según [HU-05.7](EP-05-maestros-comerciales.md#hu-057-eliminar-un-maestro-sin-uso-o-desactivarlo) (D38 y D43).
+
 **Casos de prueba:**
 
 | ID | Caso | Precondición | Pasos | Resultado esperado | Criterio |
@@ -86,6 +88,8 @@ Escenario 4: Dejar de ser directa con egresos vinculados
   Entonces se advierte que esos vínculos dejarán de contar en los márgenes
   Y se informa que reclasificar mueve $X sin cambiar la utilidad operativa
 ```
+
+> **Nota de ajuste (eliminar y desactivar, 2026-12-07):** la subcategoría suma el campo **Estado** (Activo/Inactivo), con chip y columna. Una subcategoría inactiva no se usa en egresos nuevos (`SUBCATEGORIA_INACTIVA`); lo ya registrado no cambia. Una subcategoría sin egresos se elimina según [HU-05.7](EP-05-maestros-comerciales.md#hu-057-eliminar-un-maestro-sin-uso-o-desactivarlo) (D38 y D43).
 
 **Casos de prueba:**
 
@@ -233,6 +237,8 @@ Escenario 9: Proveedor desactivado
   Entonces no aparece en la lista
   Y los egresos que ya lo tenían siguen mostrándolo
 ```
+
+> **Nota de ajuste (eliminar y desactivar, 2026-12-07):** un proveedor **sin egresos** y no migrado se puede eliminar; si tiene egresos (incluidos rechazados o anulados) o es migrado, solo se desactiva. Ver [HU-05.7](EP-05-maestros-comerciales.md#hu-057-eliminar-un-maestro-sin-uso-o-desactivarlo) (D38 y D39).
 
 **Casos de prueba:**
 

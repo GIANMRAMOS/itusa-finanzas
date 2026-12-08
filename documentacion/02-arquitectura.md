@@ -173,8 +173,8 @@ SiFi/
 | `facturas` | `num` | fecha, cliente_id, contrato_id \| proyecto_id, segmento (deducido), desde, hasta, estado, origen, lote_id, motivo_anulacion | `check`: solo una referencia; el segmento lo fija un trigger |
 | `factura_lineas` | (factura_num, n) | servicio, descripcion, cantidad, precio, subtotal (generado) | |
 | `categorias_gasto` | `subcategoria` | categoria, naturaleza, grupo | `check`: si es directo, exige grupo |
-| `egresos` | `id` (E-S###) | fecha, proveedor (texto original congelado, D-2), **proveedor_id → proveedores (not null)**, descripcion, monto, devolucion, subcategoria, vinculo (factura_num, n) \| (cliente, referencia), estado, motivo, origen, lote_id, registrado_por, aprobado_por, **naturaleza_cierre, grupo_cierre** | Los campos `_cierre` los llena `cerrar_mes` (D6) |
-| `proveedores` | `id` (PRV-####, generado) | nombre, nombre_norm **unique**, activo, migrado, creado_en | Maestro de HU-06.4 (migración 010). Escritura directa bajo RLS (rol `maestros`), sin borrado; el código no es editable |
+| `egresos` | `id` (E-S###) | fecha, proveedor (texto original congelado, D-2), **proveedor_id → proveedores (not null)**, descripcion, monto, devolucion, subcategoria, vinculo (factura_num, n) \| (cliente, referencia), estado (`pendiente`, `aprobado`, `rechazado` o `anulado`, D40), motivo, **motivo_anulacion, anulado_por, anulado_en**, origen, lote_id, registrado_por, aprobado_por, **naturaleza_cierre, grupo_cierre** | Los campos `_cierre` los llena `cerrar_mes` (D6) |
+| `proveedores` | `id` (PRV-####, generado) | nombre, nombre_norm **unique**, activo, migrado, creado_en | Maestro de HU-06.4 (migración 010). Escritura directa bajo RLS (rol `maestros`), sin `delete` directo (se elimina solo con `eliminar_maestro` si no tiene uso, D38); el código no es editable |
 | `tecnicos` | `id` | nombre, rol, pago, cargas_pct, otros, horas_productivas | Costo hora calculado en una vista |
 | `tickets` | `id` | fecha, origen, tecnico_id, cliente_id, referencia, servicio, factura_linea, horas, ajuste, descripcion, facturado, lote_id, **hc_cierre, tarifa_cierre, costo_hora_cierre** | Los campos `_cierre` los llena `cerrar_mes` (D7) |
 | `excedentes_facturados` | (contrato_id, ym) | factura_num | Evita facturar dos veces el mismo excedente |
@@ -192,14 +192,15 @@ SiFi/
 
 **RPC de negocio (cada una valida, escribe y registra en la bitácora en una sola transacción):**
 - Facturas: `emitir_factura`, `guardar_borrador`, `eliminar_borrador`, `anular_factura`.
-- Egresos: `registrar_egreso`, `aprobar_egreso`, `rechazar_egreso`, `vincular_egreso`.
+- Egresos: `registrar_egreso`, `aprobar_egreso`, `rechazar_egreso`, `vincular_egreso`, `eliminar_egreso`, `anular_egreso`.
+- Maestros: `eliminar_maestro` (solo un registro sin ninguna referencia y no migrado) y `uso_maestro` (lectura de sus referencias).
 - Horas: `registrar_horas`.
 - Clientes: `unificar_clientes`.
 - Lotes: `contabilizar_lote`, `revertir_lote`.
 - Cierre: `cerrar_mes`, `reabrir_mes`.
 - Parámetros: `guardar_parametros`.
 
-Los maestros simples (servicios, contratos, proyectos, técnicos y categorías) usan insert y update directos bajo RLS, con el trigger de bitácora.
+Los maestros simples (servicios, contratos, proyectos, técnicos y categorías) usan insert y update directos bajo RLS, con el trigger de bitácora. **Excepción, el borrado (D38):** no hay `delete` directo; un maestro sin uso se elimina solo con la RPC `eliminar_maestro`, y el trigger de bitácora deja «Eliminar <entidad>».
 
 ---
 

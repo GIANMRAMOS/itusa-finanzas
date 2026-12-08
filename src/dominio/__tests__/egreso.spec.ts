@@ -286,7 +286,7 @@ const listado: EgresoListado[] = [
 
 describe('listado', () => {
   it('los chips y las naturalezas son los del prototipo', () => {
-    expect(CHIPS_EGRESO).toEqual(['Todos', 'Por aprobar', 'Rechazados', 'Directos sin vínculo en meses abiertos'])
+    expect(CHIPS_EGRESO).toEqual(['Todos', 'Por aprobar', 'Rechazados', 'Anulados', 'Directos sin vínculo en meses abiertos'])
     expect(NATURALEZAS_FILTRO).toEqual(['Todas', 'Directo', 'General', 'No operativo'])
   })
 
@@ -361,7 +361,7 @@ describe('textos del detalle', () => {
   it('CP-02.3.4: un egreso de mes cerrado no se aprueba ni rechaza, pero sí se vincula (D11)', () => {
     const s = situacionEgreso(fila({ fecha: '2026-09-10', mes_cerrado: true, estado: 'pendiente' }))
     expect(s.alerta?.tipo).toBe('err')
-    expect(s.alerta?.texto).toBe('Sep 2026 está cerrado: este egreso no se puede aprobar ni rechazar.')
+    expect(s.alerta?.texto).toBe('Sep 2026 está cerrado: este egreso no se puede aprobar, rechazar, eliminar ni anular.')
     expect(s.acciones).toEqual(['vincular'])
     expect(s.textoVincular).toBe('Vincular a factura')
   })
@@ -409,18 +409,36 @@ describe('textos del detalle', () => {
   })
 
   it('un pendiente directo ofrece aprobar, rechazar y vincular', () => {
-    expect(situacionEgreso(fila({ estado: 'pendiente' })).acciones).toEqual(['aprobar', 'rechazar', 'vincular'])
+    expect(situacionEgreso(fila({ estado: 'pendiente' })).acciones).toEqual(['aprobar', 'rechazar', 'eliminar', 'vincular'])
   })
 
   it('con vínculo ofrece Cambiar vínculo y Quitar vínculo', () => {
     const s = situacionEgreso(fila({ vinculo: '3884-1' }))
-    expect(s.acciones).toEqual(['vincular', 'quitar_vinculo'])
+    expect(s.acciones).toEqual(['anular', 'vincular', 'quitar_vinculo'])
     expect(s.textoVincular).toBe('Cambiar vínculo')
   })
 
   it('un rechazado o un gasto general no ofrecen vínculo', () => {
     expect(situacionEgreso(fila({ estado: 'rechazado' })).acciones).toEqual([])
-    expect(situacionEgreso(fila({ naturaleza: 'general' })).acciones).toEqual([])
+    expect(situacionEgreso(fila({ naturaleza: 'general' })).acciones).toEqual(['anular'])
+  })
+
+  it('un pendiente ofrece eliminar y un aprobado anular, salvo los de una carga o ya anulados (HU-02.6)', () => {
+    expect(situacionEgreso(fila({ estado: 'pendiente', naturaleza: 'general' })).acciones).toEqual(['aprobar', 'rechazar', 'eliminar'])
+    expect(situacionEgreso(fila({ naturaleza: 'general' })).acciones).toEqual(['anular'])
+    expect(situacionEgreso(fila({ estado: 'pendiente', origen: 'carga', naturaleza: 'general' })).acciones).toEqual(['aprobar', 'rechazar'])
+    expect(situacionEgreso(fila({ origen: 'carga', naturaleza: 'general' })).acciones).toEqual([])
+    expect(situacionEgreso(fila({ estado: 'anulado' })).acciones).toEqual([])
+  })
+
+  it('un anulado muestra su motivo y quién lo anuló, y no cuenta como duplicado ni como directo sin vínculo', () => {
+    expect(
+      textoValidacion(fila({ estado: 'anulado', motivo_anulacion: 'Registrado dos veces', anulado_por_nombre: 'Rosa Díaz' })),
+    ).toBe('Anulado · Registrado dos veces · registrado por Ana Pérez · anulado por Rosa Díaz')
+    const anulado = { ...fila({ estado: 'anulado' }), proveedor_id: 1 }
+    expect(posibleDuplicado([anulado], { proveedorId: 1, monto: anulado.monto, fecha: anulado.fecha })).toBeUndefined()
+    expect(esDirectoSinVinculoAbierto(fila({ estado: 'anulado' }))).toBe(false)
+    expect(filtrarEgresos([fila({ estado: 'anulado' }), fila({ id: 2 })], 'Anulados', 'Todas', '')).toHaveLength(1)
   })
 
   it('CP-02.4.2: validarVinculoDetalle', () => {

@@ -1,6 +1,6 @@
 # OnePage — ITUSA Sistema Financiero
 
-> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D15) y del 2026-12-07 (D16 a D37).
+> Versión 0.2 · 2026-12-06 · Autor: ProductOwner · Incorpora las decisiones de Gianmarco del 2026-12-06 (D1 a D15) y del 2026-12-07 (D16 a D44).
 > Fuente: exploración funcional del prototipo `prototipo/itusa-sistema-financiero.html` (31 pantallas y paneles, 41 escenarios).
 
 ## Objetivo
@@ -19,7 +19,7 @@ Hoy esos datos viven en QuickBooks y en planillas Excel. Con eso no se puede cal
 ## Alcance
 
 - Registro de **facturas**: emitir, guardar como borrador y anular con motivo. Validación en vivo y detalle del margen por línea.
-- Registro de **egresos**: aprobación sobre un umbral y vínculo del costo directo a una línea de factura, contrato o proyecto.
+- Registro de **egresos**: aprobación sobre un umbral y vínculo del costo directo a una línea de factura, contrato o proyecto. Eliminar un egreso pendiente y **anular con motivo** uno aprobado (D40).
 - Registro de **horas por ticket** (NinjaOne y horas de proyecto):
   - Cálculo de las horas a cobrar.
   - Facturación de las horas a demanda y de los excedentes de bolsa.
@@ -29,6 +29,7 @@ Hoy esos datos viven en QuickBooks y en planillas Excel. Con eso no se puede cal
 - **Maestros:**
   - Comerciales: clientes (con detección de duplicados, unificación y alias), servicios, contratos y proyectos.
   - De costos: personal y costo hora, categorías de gasto, parámetros.
+  - Eliminar un maestro sin uso o desactivarlo (D38, D43).
 - **Cierre de periodo:**
   - Lista de bloqueos y observaciones.
   - Cierre con justificación y reapertura con motivo.
@@ -100,6 +101,7 @@ El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario d
 8. **Histórico:**
    - Lo migrado es de solo lectura y se corrige con ajustes en un mes abierto.
    - Lo cargado en lote se corrige revirtiendo el lote.
+   - Un egreso rechazado, migrado o de un lote no se elimina ni se anula (D41). Solo se elimina un pendiente del sistema y solo se anula un aprobado del sistema, ambos en un mes abierto (D40).
 9. **Lo cerrado no cambia por configuración:**
    - Reclasificar una subcategoría solo afecta a los meses abiertos (D6).
    - Un cambio de parámetros recalcula los meses abiertos y deja los cerrados con los valores vigentes al cerrarlos (D7).
@@ -168,6 +170,13 @@ El detalle está en [01-epicas.md](01-epicas.md) y en las historias de usuario d
 | D35 | Código interno del proveedor (GATE 1 de HU-06.4) | Lo **genera el sistema** (`PRV-0001`, sin truncar más allá de `PRV-9999`); no se escribe ni se edita | HU-06.4 |
 | D36 | Proveedores del histórico de QuickBooks (GATE 1 de HU-06.4) | Se crea **un proveedor por cada nombre normalizado distinto** de los egresos migrados, con `migrado = true`; «Sin proveedor» (D32) se crea **desactivado**. Sobre D32: el egreso sigue mostrando «Sin proveedor» | HU-06.4, HU-10.1 |
 | D37 | Quién crea proveedores (GATE 1 de HU-06.4) | **Solo el administrador de maestros** crea, edita y desactiva. Desde el egreso, el enlace «Crear proveedor» abre el alta **en otra pestaña** con el nombre prellenado; el analista ve «Pide al administrador de maestros que lo cree.» | HU-06.4, HU-02.1, EP-11 |
+| D38 | Eliminar un maestro (GATE 1 de eliminar/anular) | **Solo si no tiene ninguna referencia** (incluidos movimientos rechazados, anulados y borradores). Si la tiene, «Eliminar» aparece deshabilitado con la explicación («No se puede eliminar: tiene 3 facturas y 2 tickets.») y la acción equivalente (desactivar, cerrar, fijar fecha de fin). Rol: administrador de maestros. Sin motivo; la bitácora guarda la fila completa. El borrado va por la RPC `eliminar_maestro`, no por `delete` directo | HU-05.7, EP-05, EP-06 |
+| D39 | Maestros migrados de QuickBooks (GATE 1 de eliminar/anular) | **No se eliminan desde la app** (`MAESTRO_MIGRADO`), aunque no tengan referencias: son la base de los controles de `v_cuadre_migracion`. Se pueden desactivar. El histórico se revierte entero con `scripts/migracion/revertir.sql` | HU-05.7, EP-10 |
+| D40 | Eliminar y anular egresos (GATE 1 de eliminar/anular) | **Eliminar** = borrado de un egreso **pendiente** del sistema en un mes abierto (rol analista). **Anular con motivo** (≥ 5 caracteres) = estado `anulado` de un egreso **aprobado** del sistema en un mes abierto (rol aprobador). El anulado **pierde su vínculo** (queda en la bitácora), no cuenta en ningún cálculo y no se vuelve a vincular ni a «desanular». Facturación no cambia | HU-02.6, EP-02, EP-07, EP-09 |
+| D41 | Qué egresos no se eliminan ni se anulan (GATE 1 de eliminar/anular) | Los **rechazados** (rastro de una decisión), los **históricos** (se corrigen con un ajuste) y los **de lote** (se corrigen revirtiendo el lote). Un mes cerrado tampoco admite ninguna de las dos acciones | HU-02.6, EP-02 |
+| D42 | Quién anula un egreso aprobado (GATE 1 de eliminar/anular) | **Solo el aprobador**, también los aprobados automáticamente bajo el umbral (`aprobado_por` nulo). Anular cambia el resultado del mes igual que aprobar. Una persona con ambos roles puede hacer las dos cosas (HU-11.3) | HU-02.6, EP-11 |
+| D43 | Desactivar servicios, subcategorías y técnicos (GATE 1 de eliminar/anular) | Campo «Estado» (Activo/Inactivo) en sus paneles, chip y columna en el listado. Subcategoría inactiva → `SUBCATEGORIA_INACTIVA`; técnico inactivo → `TECNICO_INACTIVO`; **servicio inactivo → solo sale de los selectores** (la base no lo valida, para no tocar facturación). Contratos: sin columna nueva, se «desactivan» fijando fecha de fin. Lo ya registrado no cambia | HU-05.7, HU-05.3, HU-06.1, HU-06.2 |
+| D44 | Datos de prueba con movimientos (GATE 1 de eliminar/anular) | **Fuera de alcance, tarea separada y pendiente:** la app no borra facturas emitidas ni egresos decididos, así que los maestros de prueba con movimientos siguen chocando con la carga (`CHOQUE_DE_MAESTROS`). Su limpieza se hará fuera de la app, con un script operativo aparte o restaurando un respaldo limpio, antes de la carga | HU-05.7, EP-10 |
 
 ## Preguntas abiertas
 

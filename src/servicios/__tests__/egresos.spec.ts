@@ -9,7 +9,9 @@ import {
 } from '@/__tests__/apoyo/supabaseFalso'
 import { traducirError } from '@/dominio/errores'
 import {
+  anularEgreso,
   aprobarEgreso,
+  eliminarEgreso,
   buscarFacturaParaVinculo,
   listarEgresos,
   quitarVinculoEgreso,
@@ -106,6 +108,15 @@ describe('RPC de escritura', () => {
     })
   })
 
+  it('eliminarEgreso y anularEgreso envían sus parámetros', async () => {
+    responderRpc('eliminar_egreso', null)
+    responderRpc('anular_egreso', null)
+    await eliminarEgreso(9)
+    await anularEgreso(10, 'Registrado dos veces')
+    expect(supabaseFalso.rpc).toHaveBeenCalledWith('eliminar_egreso', { p_id: 9 })
+    expect(supabaseFalso.rpc).toHaveBeenCalledWith('anular_egreso', { p_id: 10, p_motivo: 'Registrado dos veces' })
+  })
+
   it('quitarVinculoEgreso es vincular_egreso con modo ninguno', async () => {
     responderRpc('vincular_egreso', null)
     await quitarVinculoEgreso(8)
@@ -116,6 +127,8 @@ describe('RPC de escritura', () => {
     ['registrar_egreso', () => registrarEgreso(datos, { modo: 'ninguno' }, [])],
     ['aprobar_egreso', () => aprobarEgreso(1)],
     ['rechazar_egreso', () => rechazarEgreso(1, 'motivo largo')],
+    ['eliminar_egreso', () => eliminarEgreso(1)],
+    ['anular_egreso', () => anularEgreso(1, 'motivo largo')],
     ['vincular_egreso', () => vincularEgreso(1, { modo: 'ninguno' })],
     ['vincular_egreso', () => quitarVinculoEgreso(1)],
   ])('%s propaga el error P0001 y se traduce', async (rpc, llamar) => {

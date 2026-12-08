@@ -106,6 +106,13 @@ describe('traducirError: códigos de negocio (P0001)', () => {
     ['PROVEEDOR_REQUERIDO', 'Elige un proveedor de la lista.'],
     ['PROVEEDOR_NO_EXISTE', 'El proveedor ya no existe. Recarga la lista.'],
     ['PROVEEDOR_INACTIVO', 'El proveedor está desactivado: elige otro.'],
+    ['EGRESO_NO_APROBADO', 'Solo se puede anular un egreso aprobado. Recarga la lista.'],
+    ['EGRESO_ANULADO', 'Un egreso anulado no se vincula.'],
+    ['EGRESO_DE_LOTE', 'Egreso de una carga: se corrige revirtiendo el lote.'],
+    ['MAESTRO_TIPO_INVALIDO', 'No se pudo completar la acción. Intenta de nuevo.'],
+    ['MAESTRO_NO_EXISTE', 'El registro ya no existe. Recarga la lista.'],
+    ['MAESTRO_MIGRADO', 'Registro migrado de QuickBooks: no se elimina. Puedes desactivarlo.'],
+    ['MAESTRO_EN_USO', 'No se puede eliminar: está en uso. Desactívalo.'],
   ]
 
   it.each(casos)('%s se traduce a su texto en español', (codigo, texto) => {
@@ -114,6 +121,16 @@ describe('traducirError: códigos de negocio (P0001)', () => {
 
   it('el catálogo no deja ningún código de negocio sin mensaje', () => {
     expect(Object.keys(MENSAJES_NEGOCIO).sort()).toEqual(casos.map(([c]) => c).sort())
+  })
+
+  it.each([
+    ['facturas=2,tickets=1', 'No se puede eliminar: tiene 2 facturas y 1 ticket.'],
+    ['unificado_en_otro=1', 'No se puede eliminar: está unificado en otro cliente.'],
+    ['referencia_nueva', 'No se puede eliminar: acaba de usarse en otro registro. Recarga.'],
+    ['', 'No se puede eliminar: está en uso. Desactívalo.'],
+    ['basura', 'No se puede eliminar: está en uso. Desactívalo.'],
+  ])('MAESTRO_EN_USO con details «%s» se enriquece', (details, texto) => {
+    expect(traducirError({ code: 'P0001', message: 'MAESTRO_EN_USO', details })).toBe(texto)
   })
 
   it('MES_CERRADO con el mes en details nombra el mes', () => {

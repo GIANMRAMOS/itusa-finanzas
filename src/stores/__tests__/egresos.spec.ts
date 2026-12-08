@@ -133,6 +133,16 @@ describe('acciones', () => {
     expect(tablasConsultadas()).toContain('v_egresos_listado')
   })
 
+  it('eliminar y anular llaman a su RPC y recargan', async () => {
+    for (const rpc of ['eliminar_egreso', 'anular_egreso']) responderRpc(rpc, null)
+    const store = useEgresosStore()
+    await store.eliminar(2)
+    await store.anular(1, 'Registrado dos veces')
+    expect(supabaseFalso.rpc).toHaveBeenCalledWith('eliminar_egreso', { p_id: 2 })
+    expect(supabaseFalso.rpc).toHaveBeenCalledWith('anular_egreso', { p_id: 1, p_motivo: 'Registrado dos veces' })
+    expect(tablasConsultadas().filter((t) => t === 'v_egresos_listado')).toHaveLength(2)
+  })
+
   it('aprobar, rechazar, vincular y quitarVinculo llaman a su RPC y recargan', async () => {
     for (const rpc of ['aprobar_egreso', 'rechazar_egreso', 'vincular_egreso']) responderRpc(rpc, null)
     const store = useEgresosStore()

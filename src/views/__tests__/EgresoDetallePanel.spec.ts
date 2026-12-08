@@ -144,6 +144,57 @@ describe('Aprobar y rechazar', () => {
     expect(router.currentRoute.value.name).toBe('egresos')
   })
 
+  it('eliminar un pendiente pide confirmación, llama a la RPC y avisa (HU-02.6 Esc. 1)', async () => {
+    responderRpc('eliminar_egreso', null)
+    const { router } = await abrirEgresos('/egresos/2', ['analista'])
+    await clic('Eliminar egreso')
+    expect(llamadas('eliminar_egreso')).toHaveLength(0)
+    await clic('Sí, eliminar')
+    expect(llamadas('eliminar_egreso')[0]?.[1]).toEqual({ p_id: 2 })
+    expect(avisoActual()).toBe('Egreso E-00002 eliminado.')
+    expect(router.currentRoute.value.name).toBe('egresos')
+  })
+
+  it('anular un aprobado exige motivo de 5 caracteres y avisa (HU-02.6 Esc. 2 y 3)', async () => {
+    responderRpc('anular_egreso', null)
+    const { router } = await abrirEgresos('/egresos/1', ['aprobador'])
+    await clic('Anular egreso')
+    expect(boton('Confirmar anulación')?.disabled).toBe(true)
+    await escribir('#egr-motivo-anular', 'no')
+    expect(boton('Confirmar anulación')?.disabled).toBe(true)
+    await escribir('#egr-motivo-anular', 'Registrado dos veces')
+    await clic('Confirmar anulación')
+    expect(llamadas('anular_egreso')[0]?.[1]).toEqual({ p_id: 1, p_motivo: 'Registrado dos veces' })
+    expect(avisoActual()).toBe('Egreso E-00001 anulado: ya no afecta el resultado.')
+    expect(router.currentRoute.value.name).toBe('egresos')
+  })
+
+  it.each([
+    ['/egresos/2', ['aprobador'], 'Eliminar egreso', false],
+    ['/egresos/2', ['analista'], 'Eliminar egreso', true],
+    ['/egresos/1', ['analista'], 'Anular egreso', false],
+    ['/egresos/1', ['aprobador'], 'Anular egreso', true],
+  ])('%s con roles %j: «%s» visible = %s (HU-02.6 Esc. 6)', async (ruta, roles, texto, visible) => {
+    await abrirEgresos(ruta, roles)
+    expect(textosDeAcciones().includes(texto)).toBe(visible)
+  })
+
+  it('rechazado, histórico, de carga, anulado y de mes cerrado no ofrecen eliminar ni anular (Esc. 4, 5 y 7)', async () => {
+    for (const id of [3, 5, 6, 7, 9]) {
+      setActivePinia(createPinia())
+      await abrirEgresos(`/egresos/${id}`, ['analista', 'aprobador'])
+      const acciones = textosDeAcciones()
+      expect(acciones, `E-0000${id}`).not.toContain('Eliminar egreso')
+      expect(acciones, `E-0000${id}`).not.toContain('Anular egreso')
+      desmontar()
+    }
+  })
+
+  it('un anulado muestra su motivo y quién lo anuló', async () => {
+    await abrirEgresos('/egresos/9', ['analista'])
+    expect(panel()).toContain('Anulado · Registrado dos veces · registrado por Ana Pérez · anulado por Rosa Díaz')
+  })
+
   it('Cancelar cierra la sección de rechazo sin llamar a la RPC', async () => {
     await abrirEgresos('/egresos/2', ['aprobador'])
     await clic('Rechazar')
@@ -173,7 +224,7 @@ describe('Mes cerrado y rechazados (CP-02.3.4 y D11)', () => {
   it('un egreso de Sep avisa que está cerrado, sin aprobar ni rechazar, pero con vincular', async () => {
     responderTabla('v_egresos_listado', EGRESOS.map((e) => (e.id === 5 ? { ...e, estado: 'pendiente' } : e)))
     await abrirEgresos('/egresos/5', ['analista', 'aprobador'])
-    expect(panel()).toContain('Sep 2026 está cerrado: este egreso no se puede aprobar ni rechazar.')
+    expect(panel()).toContain('Sep 2026 está cerrado: este egreso no se puede aprobar, rechazar, eliminar ni anular.')
     expect(panel()).toContain('Solo se puede corregir su vínculo (D11)')
     expect(accionesVisibles()).toEqual(['Vincular a factura'])
     expect(document.querySelector('.app-drawer .itu-tag')?.textContent).toBe('Pendiente')

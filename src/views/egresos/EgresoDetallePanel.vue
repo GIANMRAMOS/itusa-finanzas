@@ -19,7 +19,7 @@ import { useEgresosStore } from '@/stores/egresos'
 
 const props = defineProps<{ id: string }>()
 
-type Seccion = 'rechazar' | 'vincular' | 'quitar'
+type Seccion = 'rechazar' | 'eliminar' | 'anular' | 'vincular' | 'quitar'
 
 const router = useRouter()
 const store = useEgresosStore()
@@ -42,9 +42,13 @@ const validacionMotivo = computed(() => validarMotivo(motivo.value))
 
 const puedeAprobar = computed(() => puede('egreso.aprobar') && !!situacion.value?.acciones.includes('aprobar'))
 const puedeRechazar = computed(() => puede('egreso.aprobar') && !!situacion.value?.acciones.includes('rechazar'))
+const puedeEliminar = computed(() => puede('egreso.eliminar') && !!situacion.value?.acciones.includes('eliminar'))
+const puedeAnular = computed(() => puede('egreso.anular') && !!situacion.value?.acciones.includes('anular'))
 const puedeVincular = computed(() => puede('egreso.vincular') && !!situacion.value?.acciones.includes('vincular'))
 const puedeQuitar = computed(() => puede('egreso.vincular') && !!situacion.value?.acciones.includes('quitar_vinculo'))
-const hayAcciones = computed(() => puedeAprobar.value || puedeRechazar.value || puedeVincular.value || puedeQuitar.value)
+const hayAcciones = computed(
+  () => puedeAprobar.value || puedeRechazar.value || puedeEliminar.value || puedeAnular.value || puedeVincular.value || puedeQuitar.value,
+)
 
 const kpis = computed(() => {
   const f = egreso.value
@@ -167,6 +171,18 @@ async function confirmarRechazo(): Promise<void> {
   await ejecutar(() => store.rechazar(f.id, motivo.value.trim()), 'Egreso rechazado.')
 }
 
+async function confirmarEliminacion(): Promise<void> {
+  const f = egreso.value
+  if (!f) return
+  await ejecutar(() => store.eliminar(f.id), `Egreso ${f.codigo} eliminado.`)
+}
+
+async function confirmarAnulacion(): Promise<void> {
+  const f = egreso.value
+  if (!f || !validacionMotivo.value.valido) return
+  await ejecutar(() => store.anular(f.id, motivo.value.trim()), `Egreso ${f.codigo} anulado: ya no afecta el resultado.`)
+}
+
 async function guardarVinculo(): Promise<void> {
   const f = egreso.value
   if (!f || !guardarVinculoHabilitado.value) return
@@ -253,6 +269,49 @@ onMounted(() => store.cargar())
         </div>
       </section>
 
+      <section v-if="seccion === 'eliminar' && puedeEliminar" class="itu-card itu-card--bordered app-sec w12">
+        <div class="app-sec-head"><div><h2 class="itu-section-title">Eliminar egreso</h2></div></div>
+        <p class="app-txt">
+          ¿Eliminar el egreso {{ egreso.codigo }}? Es un pendiente sin efecto en el resultado; no se puede deshacer y queda en la
+          bitácora.
+        </p>
+        <div class="app-acts">
+          <button type="button" class="itu-btn itu-btn--secondary app-dan" :disabled="trabajando" @click="confirmarEliminacion">
+            Sí, eliminar
+          </button>
+          <button type="button" class="itu-btn itu-btn--secondary" @click="cancelarSeccion">Cancelar</button>
+        </div>
+      </section>
+
+      <section v-if="seccion === 'anular' && puedeAnular" class="itu-card itu-card--bordered app-sec w12">
+        <div class="app-sec-head"><div><h2 class="itu-section-title">Anular egreso</h2></div></div>
+        <p class="app-txt">
+          El egreso anulado deja de afectar el resultado y pierde su vínculo; el motivo y el vínculo anterior quedan en la bitácora.
+        </p>
+        <div class="app-form">
+          <Campo
+            id="egr-motivo-anular"
+            v-model="motivo"
+            etiqueta="Motivo de la anulación"
+            tipo="area"
+            requerido
+            ancho2
+            :error="validacionMotivo.error ?? undefined"
+          />
+        </div>
+        <div class="app-acts">
+          <button
+            type="button"
+            class="itu-btn itu-btn--secondary app-dan"
+            :disabled="!validacionMotivo.valido || trabajando"
+            @click="confirmarAnulacion"
+          >
+            Confirmar anulación
+          </button>
+          <button type="button" class="itu-btn itu-btn--secondary" @click="cancelarSeccion">Cancelar</button>
+        </div>
+      </section>
+
       <section v-if="seccion === 'vincular' && puedeVincular" class="itu-card itu-card--bordered app-sec w12">
         <div class="app-sec-head"><div><h2 class="itu-section-title">Vínculo a factura</h2></div></div>
         <div class="app-form">
@@ -300,6 +359,12 @@ onMounted(() => store.cargar())
           <button v-if="puedeAprobar" type="button" class="itu-btn" :disabled="trabajando" @click="aprobar">Aprobar</button>
           <button v-if="puedeRechazar" type="button" class="itu-btn itu-btn--secondary app-dan" @click="abrir('rechazar')">
             Rechazar
+          </button>
+          <button v-if="puedeEliminar" type="button" class="itu-btn itu-btn--secondary app-dan" @click="abrir('eliminar')">
+            Eliminar egreso
+          </button>
+          <button v-if="puedeAnular" type="button" class="itu-btn itu-btn--secondary app-dan" @click="abrir('anular')">
+            Anular egreso
           </button>
           <button v-if="puedeVincular" type="button" class="itu-btn itu-btn--secondary" @click="abrir('vincular')">
             {{ situacion?.textoVincular }}

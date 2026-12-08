@@ -88,7 +88,7 @@ describe('proyectos', () => {
 })
 
 describe('técnicos', () => {
-  const datos = { nombre: 'Marta Díaz', puesto: null, tipo: 'planilla', pago: 4000, cargas_pct: 20, otros: 100, horas_productivas: 160, notas: null }
+  const datos = { nombre: 'Marta Díaz', puesto: null, tipo: 'planilla', pago: 4000, cargas_pct: 20, otros: 100, horas_productivas: 160, notas: null, activo: true }
   it('crear y actualizar', async () => {
     await crearTecnico(datos)
     expect(ultimaEscritura('tecnicos')).toMatchObject({ tipo: 'insert', payload: datos })
@@ -103,7 +103,7 @@ describe('técnicos', () => {
 })
 
 describe('categorías de gasto', () => {
-  const datos = { categoria: 'Proyectos', subcategoria: 'Viáticos de proyecto', naturaleza: 'directo', grupo: 'otros_directos' }
+  const datos = { categoria: 'Proyectos', subcategoria: 'Viáticos de proyecto', naturaleza: 'directo', grupo: 'otros_directos', activo: true }
   it('crear y actualizar contra categorias_gasto', async () => {
     await crearSubcategoria(datos)
     expect(ultimaEscritura('categorias_gasto')).toMatchObject({ tipo: 'insert', payload: datos })

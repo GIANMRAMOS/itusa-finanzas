@@ -6,10 +6,10 @@
 | # | Épica | Prioridad | HU | Archivo |
 |---|---|---|---|---|
 | EP-01 | Facturación | Must | 5 | [historias/EP-01-facturacion.md](historias/EP-01-facturacion.md) |
-| EP-02 | Egresos y aprobación | Must | 5 | [historias/EP-02-egresos.md](historias/EP-02-egresos.md) |
+| EP-02 | Egresos y aprobación | Must | 6 | [historias/EP-02-egresos.md](historias/EP-02-egresos.md) |
 | EP-03 | Horas y tickets | Must | 4 | [historias/EP-03-horas.md](historias/EP-03-horas.md) |
 | EP-04 | Carga masiva | Should | 5 | [historias/EP-04-carga-masiva.md](historias/EP-04-carga-masiva.md) |
-| EP-05 | Maestros comerciales | Must | 6 | [historias/EP-05-maestros-comerciales.md](historias/EP-05-maestros-comerciales.md) |
+| EP-05 | Maestros comerciales | Must | 7 | [historias/EP-05-maestros-comerciales.md](historias/EP-05-maestros-comerciales.md) |
 | EP-06 | Maestros de costos y parámetros | Must | 4 | [historias/EP-06-maestros-costos.md](historias/EP-06-maestros-costos.md) |
 | EP-07 | Cierre de periodo | Must | 3 | [historias/EP-07-cierre.md](historias/EP-07-cierre.md) |
 | EP-08 | Reportes de rentabilidad | Should | 5 | [historias/EP-08-reportes.md](historias/EP-08-reportes.md) |
@@ -49,6 +49,7 @@ El cierre (EP-07) depende de que existan facturas, egresos y horas, y los report
   - Clasificarlo por categoría y subcategoría; la naturaleza se deduce de la subcategoría.
   - Vincularlo a una línea de factura o a un contrato o proyecto.
   - Aprobar o rechazar con motivo y corregir el vínculo.
+  - Eliminar un egreso pendiente y anular con motivo uno aprobado, en un mes abierto (HU-02.6, D40 a D42).
   - Listado con filtros.
 - **Fuera de alcance:** pagar a proveedores y conciliar con el banco.
 - **Done cuando:** un egreso bajo el umbral queda aprobado al registrarse; uno desde el umbral queda pendiente y no afecta el resultado hasta que se aprueba; y un costo directo sin vínculo aparece como observación del cierre.
@@ -89,6 +90,7 @@ El cierre (EP-07) depende de que existan facturas, egresos y horas, y los report
   - Servicios: código con el formato LÍNEA:SUBSERVICIO:TIPO.
   - Contratos: fee, bolsa de horas, tarifa extra y estados.
   - Proyectos: presupuesto, estado, costo real y desvío.
+  - Eliminar un maestro sin uso o desactivarlo (HU-05.7, D38, D39 y D43); aplica también a los maestros de EP-06.
 - **Fuera de alcance:** un CRM y la gestión comercial.
 - **Done cuando:** no se pueden crear duplicados exactos; los parecidos piden confirmación; unificar traspasa el historial al cliente destino; y contratos y proyectos muestran su estado y sus alertas.
 
@@ -101,6 +103,7 @@ El cierre (EP-07) depende de que existan facturas, egresos y horas, y los report
   - Categorías y subcategorías de gasto, con naturaleza y grupo, y reclasificación con aviso de impacto.
   - Parámetros: fracción facturable, mínimo por ticket, tarifa estándar, umbral de aprobación y alerta de vencimiento.
   - Proveedores: nombre (máx. 100 caracteres) y código interno generado por el sistema (`PRV-0001`), con búsqueda desde la 3.ª letra al registrar un egreso; solo el administrador de maestros los crea (HU-06.4, D35 a D37).
+  - Desactivar técnicos, subcategorías y proveedores y eliminarlos si no tienen uso (HU-05.7).
 - **Done cuando:** un técnico de planilla sin horas productivas impide registrar sus horas, y cada cambio de parámetros queda en la bitácora.
 
 ## EP-07 · Cierre de periodo

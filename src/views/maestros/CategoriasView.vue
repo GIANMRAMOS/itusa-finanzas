@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import EtiquetaEstado from '@/components/datos/EtiquetaEstado.vue'
+import BarraFiltros from '@/components/datos/BarraFiltros.vue'
 import TablaDatos from '@/components/datos/TablaDatos.vue'
 import type { Columna } from '@/components/datos/tipos'
 import EncabezadoPantalla from '@/components/layout/EncabezadoPantalla.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import { GRUPO, NATURALEZA } from '@/dominio/catalogos'
 import { formatoMoneda } from '@/dominio/dinero'
+import { CHIPS_ESTADO, filtrarPorEstado, textoEstado } from '@/dominio/estadoActivo'
 import type { FilaCategoria } from '@/servicios/categorias'
 import { useCategoriasStore } from '@/stores/maestros/categorias'
 
@@ -15,11 +17,15 @@ const store = useCategoriasStore()
 const router = useRouter()
 const { puede } = usePermisos()
 
+const chip = ref('Todos')
+const visibles = computed(() => filtrarPorEstado(store.filas, chip.value))
+
 const columnas: Columna<FilaCategoria>[] = [
   { clave: 'categoria', etiqueta: 'Categoría', valor: (c) => c.categoria },
   { clave: 'subcategoria', etiqueta: 'Subcategoría', valor: (c) => c.subcategoria },
   { clave: 'naturaleza', etiqueta: 'Naturaleza', valor: (c) => NATURALEZA[c.naturaleza] ?? c.naturaleza },
   { clave: 'grupo', etiqueta: 'Grupo', valor: (c) => (c.grupo ? (GRUPO[c.grupo] ?? c.grupo) : '—') },
+  { clave: 'estado', etiqueta: 'Estado', valor: (c) => textoEstado(c.activo) },
   { clave: 'registros', etiqueta: 'Registros', numerica: true, valor: (c) => c.registros },
   {
     clave: 'monto',
@@ -35,8 +41,9 @@ const pie = computed(() => [
   '',
   '',
   '',
-  store.filas.reduce((suma, c) => suma + c.registros, 0).toLocaleString('en-US'),
-  formatoMoneda(store.filas.reduce((suma, c) => suma + c.monto_aprobado, 0)),
+  '',
+  visibles.value.reduce((suma, c) => suma + c.registros, 0).toLocaleString('en-US'),
+  formatoMoneda(visibles.value.reduce((suma, c) => suma + c.monto_aprobado, 0)),
 ])
 
 function abrir(fila: FilaCategoria): void {
@@ -65,9 +72,10 @@ onMounted(() => {
       <div v-if="store.error" class="itu-note itu-note--error" role="alert">
         <div>{{ store.error }}</div>
       </div>
+      <BarraFiltros v-model:chip="chip" sin-busqueda :chips="[...CHIPS_ESTADO]" />
       <TablaDatos
         :columnas="columnas"
-        :filas="store.filas"
+        :filas="visibles"
         :clave-fila="(c) => c.id"
         :pie="pie"
         :tamano-pagina="0"
@@ -75,6 +83,9 @@ onMounted(() => {
         :vacio="{ titulo: 'No hay subcategorías registradas' }"
         @abrir="abrir"
       >
+        <template #celda-estado="{ fila }">
+          <EtiquetaEstado :texto="textoEstado(fila.activo)" />
+        </template>
         <template #celda-naturaleza="{ fila }">
           <EtiquetaEstado :texto="NATURALEZA[fila.naturaleza] ?? fila.naturaleza" :tono="fila.naturaleza === 'directo' ? 'ink' : 'mut'" />
         </template>

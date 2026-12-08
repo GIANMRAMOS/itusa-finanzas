@@ -21,6 +21,7 @@ export interface DatosSubcategoria {
   naturaleza: string
   /** Null si la naturaleza no es directo. */
   grupo: string | null
+  activo: boolean
 }
 
 export async function listarCategorias(): Promise<FilaCategoria[]> {

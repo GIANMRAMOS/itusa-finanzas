@@ -11,7 +11,7 @@ Script local que lee el Excel `Modelo_Rentabilidad_por_Servicio_v3`, lo valida y
 
 ## Requisitos
 
-Node 22.18 o superior (el script corre con `node` y elimina los tipos de forma nativa; no hay dependencias nuevas) y `psql`. Las migraciones 009 (`20261206200000_migracion.sql`) y **010** (`20261207120000_proveedores.sql`, HU-06.4) deben estar aplicadas en la base destino, en ese orden y **antes** de la carga (D-3). Sin la 010 el SQL generado aborta en su paso 0 con `FALTA_MIGRACION_010`.
+Node 22.18 o superior (el script corre con `node` y elimina los tipos de forma nativa; no hay dependencias nuevas) y `psql`. Las migraciones 009 (`20261206200000_migracion.sql`), **010** (`20261207120000_proveedores.sql`, HU-06.4) y **011** (`20261207130000_eliminar_anular.sql`, D38 a D44) deben estar aplicadas en la base destino, en ese orden y **antes** de la carga (D-3). La 011 permite eliminar desde la app los maestros de prueba sin uso que provocan `CHOQUE_DE_MAESTROS`; no elimina los maestros `migrado = true` (D39): el histórico se revierte entero con `revertir.sql`. Sin la 010 el SQL generado aborta en su paso 0 con `FALTA_MIGRACION_010`.
 
 ## Comandos
 
@@ -63,16 +63,16 @@ Los montos con más de 2 decimales se redondean **por fila** a centavos (mitad h
    1. `validar` y revisar `informe-validacion.md`.
    2. `plantilla-d14`; negocio completa `revision-d14.csv` (y `correcciones.csv` si hace falta).
    3. `validar` de nuevo hasta llegar a **0 errores**.
-2. **Base local limpia** (stub + migraciones 001 a 010): `generar`, aplicar `carga-….sql` y comprobar que el cuadre impreso da 0 en todos los controles bloqueantes. Para repetir: `psql … -f scripts/migracion/revertir.sql`.
+2. **Base local limpia** (stub + migraciones 001 a 011): `generar`, aplicar `carga-….sql` y comprobar que el cuadre impreso da 0 en todos los controles bloqueantes. Para repetir: `psql … -f scripts/migracion/revertir.sql`.
 3. **Staging**
-   1. Aplicar la 009 y la 010, y correr los humos (`humo_migracion.sql` corre sobre 001 a 010).
+   1. Aplicar la 009, la 010 y la 011, y correr los humos (`humo_migracion.sql` corre sobre 001 a 010 y también sobre 001 a 011).
    2. Restaurar en staging un volcado de producción, para que el ensayo choque con lo mismo que encontrará producción.
    3. Aplicar `ensayo-….sql`: debe terminar con el cuadre impreso y `ROLLBACK`.
    4. Aplicar `carga-….sql`.
    5. Revisar en la app los casos CP-10.1.1 a CP-10.1.3, CP-10.1.5 y CP-10.2.1 a CP-10.2.3.
 4. **Producción**
    1. Respaldo manual verificado.
-   2. Aplicar la 009 y después la 010 (la 010 y el front de proveedores salen juntos).
+   2. Aplicar la 009, después la 010 y después la 011 (la 010 y el front de proveedores salen juntos; la 011 sale con el front de eliminar y anular). Orden: 009 → 010 → 011 → front → carga.
    3. Aplicar `ensayo-….sql`: verde y sin escribir nada.
    4. Aplicar `carga-….sql`.
    5. Abrir Reportes → «Cuadre de migración» y guardar el CSV del cuadre como evidencia.
@@ -97,7 +97,7 @@ Cada archivo es **una sola transacción**: si algo falla o el cuadre no da 0, no
 | `YA_MIGRADO` | Ya hay histórico cargado, `migrado_hasta` fijado o controles de una carga anterior. | Si es una prueba, `revertir.sql`; en producción, restaurar el respaldo. |
 | `PERIODO_CERRADO_EN_RANGO` | Hay periodos cerrados entre 2025-01 y el mes de cierre. | Revisar el ambiente: la migración va antes de operar. |
 | `CHOQUE_DE_IDS` | Ya existen contratos, proyectos o facturas con esos identificadores. | Limpiar el ambiente de prueba o elegir otro. |
-| `CHOQUE_DE_MAESTROS` | En la base ya existe un cliente, servicio o subcategoría con el mismo nombre (p. ej. datos de prueba creados en Supabase). La carga aborta sin cargar nada. | Borrar esos registros de prueba antes de la carga y volver a aplicarla. |
+| `CHOQUE_DE_MAESTROS` | En la base ya existe un cliente, servicio o subcategoría con el mismo nombre (p. ej. datos de prueba creados en Supabase). La carga aborta sin cargar nada. | Elimina esos registros desde Maestros (acción «Eliminar», migración 011) si no tienen uso; si tienen movimientos, ver D44 (limpieza fuera de la app, tarea separada y pendiente). Después vuelve a aplicar la carga. |
 | `FALTA_MIGRACION_010` | La base no tiene la tabla `proveedores` ni `egresos.proveedor_id`. | Aplicar la 010 y volver a cargar; no se escribió nada. |
 | `ORDEN_EGRESOS` / `VINCULOS_PERDIDOS` / `PROVEEDORES_PERDIDOS` | Comprobación interna fallida (códigos fuera de orden, un vínculo o un proveedor no se resolvió). | No cargar; avisar a desarrollo. |
 | `CUADRE_FALLIDO` | Algún control bloqueante no cuadra (la clave va en `DETAIL`). | No hay nada cargado; revisar el informe y el control. |

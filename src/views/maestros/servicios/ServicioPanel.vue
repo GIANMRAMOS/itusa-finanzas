@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Campo from '@/components/form/Campo.vue'
 import PanelFormulario from '@/components/form/PanelFormulario.vue'
+import ZonaEliminar from '@/components/form/ZonaEliminar.vue'
 import type { OpcionCampo } from '@/components/datos/tipos'
 import { usePermisos } from '@/composables/usePermisos'
 import { UNIDADES } from '@/dominio/catalogos'
@@ -27,6 +28,10 @@ const guardando = ref(false)
 const errorServidor = ref<string | null>(null)
 let poblado = false
 
+const OPCIONES_ESTADO: OpcionCampo[] = [
+  { valor: 'activo', texto: 'Activo' },
+  { valor: 'inactivo', texto: 'Inactivo' },
+]
 const OPCIONES_UNIDAD: OpcionCampo[] = UNIDADES.map((u) => ({ valor: u, texto: u }))
 
 function poblarSiHaceFalta(): void {
@@ -39,6 +44,7 @@ function poblarSiHaceFalta(): void {
     unidad: servicio.unidad,
     precio: servicio.precio_ref === null ? '' : String(servicio.precio_ref),
     notas: servicio.notas ?? '',
+    estado: servicio.activo ? 'activo' : 'inactivo',
   })
   poblado = true
 }
@@ -52,6 +58,12 @@ const hallazgos = computed(() =>
     ),
   ),
 )
+
+/** Tras eliminar, se recarga el catálogo y se vuelve al listado. */
+async function alEliminar(): Promise<void> {
+  await store.cargar(true)
+  cerrar()
+}
 
 function cerrar(): void {
   void router.push({ name: 'servicios' })
@@ -69,6 +81,7 @@ async function guardar(): Promise<void> {
         unidad: form.unidad,
         precio_ref: parsearNumero(form.precio),
         notas: form.notas.trim() || null,
+        ...(esEdicion.value ? { activo: form.estado === 'activo' } : {}),
       },
       esEdicion.value,
     )
@@ -112,6 +125,17 @@ onMounted(async () => {
     <Campo id="srv-nombre" v-model="form.nombre" etiqueta="Nombre comercial" requerido ancho2 :deshabilitado="soloLectura" />
     <Campo id="srv-unidad" v-model="form.unidad" etiqueta="Unidad" tipo="select" :opciones="OPCIONES_UNIDAD" :deshabilitado="soloLectura" />
     <Campo id="srv-precio" v-model="form.precio" etiqueta="Precio referencial" tipo="numero" requerido :deshabilitado="soloLectura" />
+    <Campo
+      v-if="esEdicion"
+      id="srv-estado"
+      v-model="form.estado"
+      etiqueta="Estado"
+      tipo="select"
+      :opciones="OPCIONES_ESTADO"
+      ayuda="Un servicio inactivo no se ofrece en facturas, contratos ni tickets."
+      :deshabilitado="soloLectura"
+    />
     <Campo id="srv-notas" v-model="form.notas" etiqueta="Notas" tipo="area" ancho2 :deshabilitado="soloLectura" />
+    <ZonaEliminar v-if="esEdicion" tipo="servicio" :clave="codigo" :nombre="form.nombre" @eliminado="alEliminar" />
   </PanelFormulario>
 </template>

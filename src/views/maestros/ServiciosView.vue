@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import BarraFiltros from '@/components/datos/BarraFiltros.vue'
+import EtiquetaEstado from '@/components/datos/EtiquetaEstado.vue'
 import TablaDatos from '@/components/datos/TablaDatos.vue'
 import type { Columna } from '@/components/datos/tipos'
 import EncabezadoPantalla from '@/components/layout/EncabezadoPantalla.vue'
@@ -33,6 +34,7 @@ const columnas: Columna<FilaServicio>[] = [
     valor: (s) => (s.precio_ref === null ? '—' : formatoMoneda(s.precio_ref)),
     orden: (s) => s.precio_ref ?? 0,
   },
+  { clave: 'estado', etiqueta: 'Estado', valor: (s) => (s.activo ? 'activo' : 'inactivo') },
   { clave: 'notas', etiqueta: 'Notas', valor: (s) => s.notas ?? '' },
 ]
 
@@ -72,7 +74,11 @@ onMounted(() => {
         :cargando="store.estado === 'cargando'"
         :vacio="{ titulo: 'No hay servicios con este filtro' }"
         @abrir="abrir"
-      />
+      >
+        <template #celda-estado="{ fila }">
+          <EtiquetaEstado :texto="fila.activo ? 'activo' : 'inactivo'" />
+        </template>
+      </TablaDatos>
     </section>
   </div>
   <RouterView />

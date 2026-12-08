@@ -16,6 +16,8 @@ export interface FormTecnico {
   otros: string
   horas: string
   notas: string
+  /** 'activo' | 'inactivo' (solo se edita en la modificación). */
+  estado: string
 }
 
 export interface TecnicoExistente {
@@ -32,7 +34,7 @@ export interface ContextoTecnico {
 }
 
 export function formTecnicoVacio(): FormTecnico {
-  return { nombre: '', puesto: '', tipo: 'planilla', pago: '', cargas: '0', otros: '0', horas: '', notas: '' }
+  return { nombre: '', puesto: '', tipo: 'planilla', pago: '', cargas: '0', otros: '0', horas: '', notas: '', estado: 'activo' }
 }
 
 export const esSubcontratado = (tipo: string): boolean => tipo === 'subcontratado'

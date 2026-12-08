@@ -4,6 +4,7 @@
  */
 import { formatoMoneda } from './dinero'
 import { nombreMes } from './fechas'
+import { parsearDetalleUso, TEXTO_MAESTRO_EN_USO, TEXTO_MAESTRO_MIGRADO, textoUso } from './usoMaestro'
 
 export type CodigoNegocio =
   | 'MES_CERRADO'
@@ -97,6 +98,13 @@ export type CodigoNegocio =
   | 'MES_CON_BLOQUEOS'
   | 'JUSTIFICACION_CORTA'
   | 'MOTIVO_REAPERTURA_CORTO'
+  | 'EGRESO_NO_APROBADO'
+  | 'EGRESO_ANULADO'
+  | 'EGRESO_DE_LOTE'
+  | 'MAESTRO_TIPO_INVALIDO'
+  | 'MAESTRO_NO_EXISTE'
+  | 'MAESTRO_MIGRADO'
+  | 'MAESTRO_EN_USO'
 
 const MENSAJE_GENERICO = 'No se pudo completar la acción. Intenta de nuevo.'
 const MENSAJE_CONEXION = 'No se pudo conectar con el servidor. Revisa tu conexión.'
@@ -200,6 +208,13 @@ export const MENSAJES_NEGOCIO: Record<CodigoNegocio, string> = {
   MES_CON_BLOQUEOS: 'No se puede cerrar: hay bloqueos.',
   JUSTIFICACION_CORTA: 'La justificación de las observaciones debe tener al menos 10 caracteres.',
   MOTIVO_REAPERTURA_CORTO: 'El motivo debe tener al menos 10 caracteres.',
+  EGRESO_NO_APROBADO: 'Solo se puede anular un egreso aprobado. Recarga la lista.',
+  EGRESO_ANULADO: 'Un egreso anulado no se vincula.',
+  EGRESO_DE_LOTE: 'Egreso de una carga: se corrige revirtiendo el lote.',
+  MAESTRO_TIPO_INVALIDO: MENSAJE_GENERICO,
+  MAESTRO_NO_EXISTE: 'El registro ya no existe. Recarga la lista.',
+  MAESTRO_MIGRADO: TEXTO_MAESTRO_MIGRADO,
+  MAESTRO_EN_USO: `${TEXTO_MAESTRO_EN_USO} Desactívalo.`,
 }
 
 const MENSAJES_CODIGO: Record<string, string> = {
@@ -351,6 +366,11 @@ function enriquecerMensaje(codigo: CodigoNegocio, detalles: string | undefined):
       return detalle && /^\d+$/.test(detalle) ? `No se puede cerrar: hay ${detalle} bloqueos.` : null
     case 'JUSTIFICACION_CORTA':
       return detalle && /^\d+$/.test(detalle) ? `Faltan ${detalle} caracteres en la justificación.` : null
+    case 'MAESTRO_EN_USO': {
+      if (detalle === 'referencia_nueva') return 'No se puede eliminar: acaba de usarse en otro registro. Recarga.'
+      const frase = textoUso(parsearDetalleUso(detalle))
+      return frase ? `No se puede eliminar: ${frase}.` : null
+    }
     default:
       return null
   }

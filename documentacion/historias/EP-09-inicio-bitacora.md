@@ -45,6 +45,8 @@ Escenario 4: KPI y movimientos
   Y los accesos "Nueva factura", "Registrar egreso", "Registrar horas" y "Carga masiva"
 ```
 
+> **Nota de ajuste (eliminar y anular, 2026-12-07):** las tarjetas «Egresos por aprobar» y «Costos directos sin vínculo» (conteo y monto) no cuentan los egresos **anulados**; eliminar un pendiente baja «Por aprobar» en 1 (HU-02.6, D40). La bitácora suma las acciones «Eliminar egreso», «Anular egreso» y «Eliminar <entidad>» de los maestros (HU-05.7).
+
 **Casos de prueba:**
 
 | ID | Caso | Precondición | Pasos | Resultado esperado | Criterio |

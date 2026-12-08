@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Campo from '@/components/form/Campo.vue'
 import PanelFormulario from '@/components/form/PanelFormulario.vue'
+import ZonaEliminar from '@/components/form/ZonaEliminar.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import { GRUPO, NATURALEZA } from '@/dominio/catalogos'
 import {
@@ -13,6 +14,7 @@ import {
   validarSubcategoria,
 } from '@/dominio/categoria'
 import { traducirError } from '@/dominio/errores'
+import { OPCIONES_ESTADO, textoEstado } from '@/dominio/estadoActivo'
 import { conResumen } from '@/dominio/validacion'
 import { useAvisosStore } from '@/stores/avisos'
 import { useCategoriasStore } from '@/stores/maestros/categorias'
@@ -57,6 +59,7 @@ function poblarSiHaceFalta(): void {
     subcategoria: fila.subcategoria,
     naturaleza: fila.naturaleza,
     grupo: fila.grupo ?? '',
+    estado: textoEstado(fila.activo),
   })
   poblado = true
 }
@@ -84,6 +87,12 @@ function cerrar(): void {
   void router.push({ name: 'categorias' })
 }
 
+/** Tras eliminar, se recarga el listado y se vuelve a él (el aviso lo muestra la zona). */
+async function alEliminar(): Promise<void> {
+  await store.cargar(true)
+  cerrar()
+}
+
 async function guardar(): Promise<void> {
   guardando.value = true
   errorServidor.value = null
@@ -93,6 +102,7 @@ async function guardar(): Promise<void> {
       subcategoria: form.subcategoria.trim(),
       naturaleza: form.naturaleza,
       grupo: grupoDeGuardado(form),
+      activo: form.estado === 'activo',
     })
     avisos.mostrar('Subcategoría guardada.')
     cerrar()
@@ -166,5 +176,15 @@ onMounted(async () => {
       :deshabilitado="soloLectura"
     />
     <Campo v-else id="cat-grupo-lectura" model-value="Solo para directos" etiqueta="Grupo" tipo="lectura" />
+    <Campo
+      v-if="esEdicion"
+      id="cat-estado"
+      v-model="form.estado"
+      etiqueta="Estado"
+      tipo="select"
+      :opciones="OPCIONES_ESTADO"
+      :deshabilitado="soloLectura"
+    />
+    <ZonaEliminar tipo="subcategoria" :clave="idActual" :nombre="original?.subcategoria" @eliminado="alEliminar" />
   </PanelFormulario>
 </template>

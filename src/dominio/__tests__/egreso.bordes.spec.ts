@@ -323,11 +323,11 @@ describe('situacionEgreso: acciones por estado, mes y origen (HU-02.3 y HU-02.4)
   it('un aprobado directo sin vínculo de un mes abierto solo ofrece vincular', () => {
     const s = situacionEgreso(fila({}))
     expect(s.alerta).toBeNull()
-    expect(s.acciones).toEqual(['vincular'])
+    expect(s.acciones).toEqual(['anular', 'vincular'])
   })
 
   it('un pendiente general solo ofrece aprobar y rechazar', () => {
-    expect(situacionEgreso(fila({ estado: 'pendiente', naturaleza: 'general' })).acciones).toEqual(['aprobar', 'rechazar'])
+    expect(situacionEgreso(fila({ estado: 'pendiente', naturaleza: 'general' })).acciones).toEqual(['aprobar', 'rechazar', 'eliminar'])
   })
 
   it('D11: un directo vinculado de un mes cerrado ofrece cambiar y quitar el vínculo, nunca aprobar ni rechazar', () => {
@@ -336,7 +336,7 @@ describe('situacionEgreso: acciones por estado, mes y origen (HU-02.3 y HU-02.4)
     expect(s.acciones).not.toContain('aprobar')
     expect(s.acciones).not.toContain('rechazar')
     expect(s.textoVincular).toBe('Cambiar vínculo')
-    expect(s.alerta?.texto).toBe('Sep 2026 está cerrado: este egreso no se puede aprobar ni rechazar.')
+    expect(s.alerta?.texto).toBe('Sep 2026 está cerrado: este egreso no se puede aprobar, rechazar, eliminar ni anular.')
   })
 
   it('un rechazado de un mes cerrado, o un general de un mes cerrado, no ofrece nada', () => {

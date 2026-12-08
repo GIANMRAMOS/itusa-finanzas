@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Campo from '@/components/form/Campo.vue'
 import PanelFormulario from '@/components/form/PanelFormulario.vue'
+import ZonaEliminar from '@/components/form/ZonaEliminar.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import { TIPO_TECNICO } from '@/dominio/catalogos'
 import { formatoMoneda, parsearNumero } from '@/dominio/dinero'
@@ -14,6 +15,7 @@ import {
   textoCostoHora,
   validarTecnico,
 } from '@/dominio/tecnico'
+import { OPCIONES_ESTADO, textoEstado } from '@/dominio/estadoActivo'
 import { conResumen } from '@/dominio/validacion'
 import { useAvisosStore } from '@/stores/avisos'
 import { useTecnicosStore } from '@/stores/maestros/tecnicos'
@@ -49,6 +51,7 @@ function poblarSiHaceFalta(): void {
     otros: String(tecnico.otros),
     horas: tecnico.horas_productivas === null ? '' : String(tecnico.horas_productivas),
     notas: tecnico.notas ?? '',
+    estado: textoEstado(tecnico.activo),
   })
   poblado = true
 }
@@ -77,6 +80,12 @@ function cerrar(): void {
   void router.push({ name: 'personal' })
 }
 
+/** Tras eliminar, se recarga el listado y se vuelve a él (el aviso lo muestra la zona). */
+async function alEliminar(): Promise<void> {
+  await store.cargar(true)
+  cerrar()
+}
+
 async function guardar(): Promise<void> {
   guardando.value = true
   errorServidor.value = null
@@ -90,6 +99,7 @@ async function guardar(): Promise<void> {
       otros: numeroOCero(form.otros),
       horas_productivas: esSubcontratado(form.tipo) ? null : parsearNumero(form.horas),
       notas: form.notas.trim() || null,
+      activo: form.estado === 'activo',
     })
     avisos.mostrar('Técnico guardado.')
     cerrar()
@@ -120,6 +130,15 @@ onMounted(async () => {
   >
     <Campo id="tec-nombre" v-model="form.nombre" etiqueta="Nombre" requerido :deshabilitado="soloLectura" />
     <Campo id="tec-puesto" v-model="form.puesto" etiqueta="Puesto" :deshabilitado="soloLectura" />
+    <Campo
+      v-if="esEdicion"
+      id="tec-estado"
+      v-model="form.estado"
+      etiqueta="Estado"
+      tipo="select"
+      :opciones="OPCIONES_ESTADO"
+      :deshabilitado="soloLectura"
+    />
     <Campo
       id="tec-tipo"
       v-model="form.tipo"
@@ -154,5 +173,6 @@ onMounted(async () => {
     <Campo id="tec-mensual" :model-value="costoMensualTexto" etiqueta="Costo mensual total" tipo="lectura" />
     <Campo id="tec-costo-hora" :model-value="costoHoraTexto" etiqueta="Costo hora" tipo="lectura" />
     <Campo id="tec-notas" v-model="form.notas" etiqueta="Notas" tipo="area" ancho2 :deshabilitado="soloLectura" />
+    <ZonaEliminar tipo="tecnico" :clave="idActual" :nombre="tecnicoActual?.nombre" @eliminado="alEliminar" />
   </PanelFormulario>
 </template>

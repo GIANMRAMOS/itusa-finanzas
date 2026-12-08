@@ -17,6 +17,8 @@ export interface FormSubcategoria {
   naturaleza: string
   /** Vacío si la naturaleza no es directo. */
   grupo: string
+  /** 'activo' | 'inactivo' (solo se edita en la modificación). */
+  estado: string
 }
 
 export interface SubcategoriaExistente {
@@ -37,7 +39,7 @@ export interface ImpactoReclasificacion {
 }
 
 export function formSubcategoriaVacio(): FormSubcategoria {
-  return { categoria: '', categoriaNueva: '', subcategoria: '', naturaleza: 'directo', grupo: '' }
+  return { categoria: '', categoriaNueva: '', subcategoria: '', naturaleza: 'directo', grupo: '', estado: 'activo' }
 }
 
 /** Nombre de categoría que se guardará: el elegido o el escrito como nuevo. */

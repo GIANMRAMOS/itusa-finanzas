@@ -74,7 +74,7 @@ describe('Egresos: registro, columnas y pie', () => {
     const { w } = await abrirEgresos('/egresos', ['analista'])
     const encabezados = w.findAll('#egr-registro thead th').map((t) => t.text())
     expect(encabezados).toEqual(['Fecha', 'Proveedor', 'Categoría', 'Subcategoría', 'Naturaleza', 'Cliente', 'Línea de servicio', 'Vínculo', 'Estado', 'Monto'])
-    expect(w.find('#egr-registro').text()).toContain('8 egresos')
+    expect(w.find('#egr-registro').text()).toContain('9 egresos')
     const graybar = filasRegistro(w).find((f) => f.includes('Graybar'))!
     expect(graybar).toContain('sin vínculo')
     const officeDepot = filasRegistro(w).find((f) => f.includes('Office Depot'))!
@@ -102,6 +102,15 @@ describe('Egresos: chips, naturaleza y búsqueda (CP-02.5.2 y CP-02.5.3)', () =>
     expect(filasRegistro(w)[0]).toContain('Office Depot')
   })
 
+  it('"Anulados" muestra solo los anulados con la etiqueta de estado y sin sumarlos al total', async () => {
+    const { w } = await abrirEgresos('/egresos', ['analista'])
+    await chip(w, 'Anulados').trigger('click')
+    expect(filasRegistro(w)).toHaveLength(1)
+    expect(filasRegistro(w)[0]).toContain('Anulado SA')
+    expect(filasRegistro(w)[0]).toContain('Anulado')
+    expect(w.find('#egr-registro tfoot').text()).toContain('$0.00')
+  })
+
   it('"Directos sin vínculo en meses abiertos" excluye el de mes cerrado, el rechazado y el vinculado, y recalcula el pie', async () => {
     const { w } = await abrirEgresos('/egresos', ['analista'])
     await chip(w, 'Directos sin vínculo en meses abiertos').trigger('click')
@@ -119,7 +128,7 @@ describe('Egresos: chips, naturaleza y búsqueda (CP-02.5.2 y CP-02.5.3)', () =>
     expect(filasRegistro(w)).toHaveLength(1)
     expect(filasRegistro(w)[0]).toContain('Office Depot')
     await w.find('#egr-registro select').setValue('Todas')
-    expect(filasRegistro(w)).toHaveLength(8)
+    expect(filasRegistro(w)).toHaveLength(9)
   })
 
   it('la búsqueda por código no distingue mayúsculas; también busca por proveedor sin tildes', async () => {

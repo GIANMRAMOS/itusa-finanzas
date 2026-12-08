@@ -11,9 +11,12 @@ export type Accion =
   | 'carga.contabilizar'
   | 'lote.revertir'
   | 'egreso.aprobar'
+  | 'egreso.eliminar'
+  | 'egreso.anular'
   | 'mes.cerrar'
   | 'mes.reabrir'
   | 'maestros.editar'
+  | 'maestros.eliminar'
   | 'reportes.ver'
   | 'reportes.descargar'
   | 'bitacora.ver'
@@ -30,11 +33,16 @@ export const MATRIZ_PERMISOS: Readonly<Record<Accion, readonly Rol[]>> = {
   'lote.revertir': ['analista'],
   // Incluye aprobar, rechazar y los propios (D1).
   'egreso.aprobar': ['aprobador'],
+  // Eliminar un pendiente lo hace quien registra (D40); anular un aprobado, solo el aprobador (D42).
+  'egreso.eliminar': ['analista'],
+  'egreso.anular': ['aprobador'],
   'mes.cerrar': ['cierre'],
   // Reabrir un mes lo hace solo quien tiene el rol de cierre (D2).
   'mes.reabrir': ['cierre'],
   // Clientes, servicios, contratos, proyectos, personal, categorías, proveedores y parámetros.
   'maestros.editar': ['maestros'],
+  // Eliminar un maestro sin uso (D38).
+  'maestros.eliminar': ['maestros'],
   'reportes.ver': ROLES,
   'reportes.descargar': ROLES,
   'bitacora.ver': ROLES,

@@ -98,13 +98,17 @@ describe('Proveedores: alta (CP-06.4.1)', () => {
 })
 
 describe('Proveedores: edición (CP-06.4.6)', () => {
-  it('el código está en lectura, no hay botón de eliminar y se ven los egresos registrados', async () => {
+  it('el código está en lectura y se ven los egresos registrados', async () => {
     await abrirProveedores('/maestros/proveedores/1', ['maestros'])
     expect(document.querySelector('#prv-codigo')).toBeNull()
     const lectura = Array.from(document.querySelectorAll('.app-ro')).map((e) => e.textContent ?? '')
     expect(lectura.some((t) => t.includes('Código') && t.includes('PRV-0001'))).toBe(true)
     expect(lectura.some((t) => t.includes('Egresos registrados') && t.includes('3'))).toBe(true)
     expect(el<HTMLInputElement>('#prv-nombre').value).toBe('CDW Corporation')
+  })
+
+  it('el botón de eliminar solo lo ve quien administra maestros (HU-05.7)', async () => {
+    await abrirProveedores('/maestros/proveedores/1', ['analista'])
     expect(acciones().some((t) => /eliminar|borrar/i.test(t))).toBe(false)
   })
 

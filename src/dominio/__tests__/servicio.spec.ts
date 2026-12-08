@@ -2,8 +2,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   chipsServicio,
+  estadoDeChip,
   deducirLineaTipo,
   filtrarServicios,
+  serviciosOfrecibles,
   formServicioVacio,
   lineaDeChip,
   normalizarCodigo,
@@ -90,7 +92,7 @@ describe('chips y filtro (CP-05.3.6)', () => {
     { codigo: 'NC:CB:HW', nombre: 'Material de cableado', linea: 'NC' },
     { codigo: 'BI:PC:LA', nombre: 'Soporte de PC', linea: 'BI' },
   ]
-  it('los chips son Todas más las 6 líneas', () => {
+  it('los chips son Todas, las 6 líneas y los estados', () => {
     expect(chipsServicio()).toEqual([
       'Todas',
       'Managed IT (MI)',
@@ -99,14 +101,38 @@ describe('chips y filtro (CP-05.3.6)', () => {
       'IT Networking (IN)',
       'Cloud IT (CI)',
       'Apps Development (AD)',
+      'Activos',
+      'Inactivos',
     ])
   })
   it('lineaDeChip extrae el código de línea', () => {
     expect(lineaDeChip('Network Cabling (NC)')).toBe('NC')
     expect(lineaDeChip('Todas')).toBe('Todas')
+    expect(lineaDeChip('Inactivos')).toBe('Todas')
   })
   it('filtrar por NC deja solo códigos NC', () => {
     expect(filtrarServicios(filas, 'NC', '').map((s) => s.codigo)).toEqual(['NC:CB:LA', 'NC:CB:HW'])
+  })
+  it('los chips Activos e Inactivos filtran por estado', () => {
+    const conEstado = [
+      { codigo: 'NC:CB:LA', nombre: 'Cableado', linea: 'NC', activo: true },
+      { codigo: 'BI:PC:LA', nombre: 'Soporte', linea: 'BI', activo: false },
+    ]
+    expect(estadoDeChip('Activos')).toBe('activo')
+    expect(estadoDeChip('Inactivos')).toBe('inactivo')
+    expect(estadoDeChip('Todas')).toBeNull()
+    expect(filtrarServicios(conEstado, 'Todas', '', 'activo').map((s) => s.codigo)).toEqual(['NC:CB:LA'])
+    expect(filtrarServicios(conEstado, 'Todas', '', 'inactivo').map((s) => s.codigo)).toEqual(['BI:PC:LA'])
+    expect(filtrarServicios(conEstado, 'Todas', '').map((s) => s.codigo)).toEqual(['NC:CB:LA', 'BI:PC:LA'])
+  })
+  it('los selectores ofrecen solo activos, más los que el registro ya usa', () => {
+    const filas = [
+      { codigo: 'A', activo: true },
+      { codigo: 'B', activo: false },
+      { codigo: 'C', activo: false },
+    ]
+    expect(serviciosOfrecibles(filas).map((s) => s.codigo)).toEqual(['A'])
+    expect(serviciosOfrecibles(filas, ['C']).map((s) => s.codigo)).toEqual(['A', 'C'])
   })
   it('la búsqueda mira código y nombre, sin tildes', () => {
     expect(filtrarServicios(filas, 'Todas', 'pc').map((s) => s.codigo)).toEqual(['BI:PC:LA'])

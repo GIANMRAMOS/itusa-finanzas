@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { traducirError } from '@/dominio/errores'
-import { CHIP_TODAS, filtrarServicios, lineaDeChip } from '@/dominio/servicio'
+import { CHIP_TODAS, estadoDeChip, filtrarServicios, lineaDeChip } from '@/dominio/servicio'
 import {
   actualizarServicio,
   crearServicio,
@@ -20,7 +20,7 @@ export const useServiciosStore = defineStore('servicios', () => {
   const chip = ref(CHIP_TODAS)
   const busqueda = ref('')
 
-  const visibles = computed(() => filtrarServicios(filas.value, lineaDeChip(chip.value), busqueda.value))
+  const visibles = computed(() => filtrarServicios(filas.value, lineaDeChip(chip.value), busqueda.value, estadoDeChip(chip.value)))
 
   /** Sin `forzar`, solo carga la primera vez. */
   async function cargar(forzar = false): Promise<void> {

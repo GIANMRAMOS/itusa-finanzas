@@ -129,6 +129,8 @@ Escenario 4: Datos obligatorios
   Entonces se muestra el error correspondiente
 ```
 
+> **Nota de ajuste (eliminar y desactivar, 2026-12-07):** el servicio suma el campo **Estado** (Activo/Inactivo), con chip y columna en el catálogo. Un servicio inactivo deja de ofrecerse al armar facturas, contratos y tickets; lo ya registrado no cambia, y la base no lo valida (H-EA1). Un servicio sin uso se elimina según [HU-05.7](#hu-057-eliminar-un-maestro-sin-uso-o-desactivarlo) (D38 y D43).
+
 **Casos de prueba:**
 
 | ID | Caso | Precondición | Pasos | Resultado esperado | Criterio |
@@ -271,3 +273,75 @@ Escenario 4: Facturar desde el proyecto
 | CP-05.6.2 | Sobrecosto | Escenario "proyecto ficha" | 1. Abrir la ficha | Alerta con el monto | Esc. 2 |
 | CP-05.6.3 | Sin presupuesto | Proyecto sin venta | 1. Abrir la ficha | Advertencia | Esc. 3 |
 | CP-05.6.4 | Factura del proyecto | Proyecto en curso | 1. Nueva factura del proyecto | Formulario con el cliente y el PRY ya elegidos | Esc. 4 |
+
+---
+
+## HU-05.7: Eliminar un maestro sin uso o desactivarlo
+
+Como **administrador de maestros**, quiero **eliminar un registro maestro que nadie usa y desactivar los que ya tienen movimientos**, para **mantener limpio el catálogo y poder borrar los registros de prueba**.
+**Prioridad:** Must
+
+> Transversal a los 7 maestros: clientes, contratos, proyectos y servicios (EP-05) y técnicos, subcategorías y proveedores (EP-06). EP-06 la enlaza desde HU-06.1, HU-06.2 y HU-06.4.
+>
+> **Decisiones D38, D39 y D43:**
+> - **Solo se elimina un registro sin ninguna referencia**, incluidos movimientos rechazados, anulados y borradores. Si la tiene, «Eliminar» sale deshabilitado con la explicación y la acción equivalente (clientes: márcalo Inactivo; servicios, subcategorías, técnicos y proveedores: desactívalo; proyectos: ciérralo o suspéndelo; contratos: fija su fecha de fin).
+> - **Los registros migrados de QuickBooks no se eliminan desde la app** (se pueden desactivar). El histórico se revierte entero con `scripts/migracion/revertir.sql`.
+> - Rol: administrador de maestros. No pide motivo; la bitácora guarda el registro eliminado completo.
+> - **D44:** limpiar datos de prueba que ya tienen movimientos queda fuera de esta historia (tarea separada y pendiente, fuera de la app).
+
+**Criterios de aceptación:**
+```gherkin
+Escenario 1: Eliminar un registro sin uso
+  Dado un servicio "ZZ:PR:LA" creado en el sistema que no usa ningún contrato, línea de factura ni ticket
+  Y un usuario administrador de maestros
+  Cuando abro su ficha, pulso "Eliminar" y confirmo
+  Entonces el servicio desaparece del listado
+  Y aparece el aviso "Servicio eliminado."
+  Y la bitácora registra "Eliminar servicio" con sus datos
+
+Escenario 2: Registro en uso
+  Dado un cliente con 2 facturas y 1 ticket
+  Cuando abro su ficha
+  Entonces "Eliminar" está deshabilitado
+  Y veo "No se puede eliminar: tiene 2 facturas y 1 ticket. Márcalo Inactivo para que no se use más."
+
+Escenario 3: Registro migrado
+  Dado un proveedor migrado de QuickBooks sin egresos
+  Cuando abro su ficha
+  Entonces "Eliminar" está deshabilitado con "Registro migrado de QuickBooks: no se elimina. Puedes desactivarlo."
+
+Escenario 4: Cliente unificado
+  Dado un cliente unificado en otro, o en el que se unificó otro
+  Entonces "Eliminar" está deshabilitado y se explica la unificación
+
+Escenario 5: Desactivar servicios, subcategorías y técnicos
+  Dado un servicio, subcategoría o técnico activo
+  Cuando cambio su Estado a "Inactivo" y guardo
+  Entonces deja de ofrecerse al registrar facturas, contratos, egresos u horas
+  Y lo ya registrado no cambia
+  Y la bitácora registra "Modificar …" con activo: true → false
+
+Escenario 6: Sin permiso
+  Dado un usuario sin rol de administrador de maestros
+  Entonces no ve "Eliminar" ni puede cambiar el Estado
+
+Escenario 7: Alguien lo usa mientras tanto
+  Dado que abrí la ficha de un registro sin uso
+  Y otro usuario lo usa antes de que confirme
+  Cuando confirmo "Eliminar"
+  Entonces veo "No se puede eliminar: …" y el registro sigue existiendo
+```
+
+**Casos de prueba:**
+
+| ID | Caso | Precondición | Pasos | Resultado esperado | Criterio |
+|---|---|---|---|---|---|
+| CP-05.7.1 | Eliminar sin uso (uno por cada uno de los 7 tipos) | Registro creado en el sistema, sin referencias | 1. Abrir la ficha. 2. «Eliminar». 3. Confirmar | Desaparece; bitácora «Eliminar <entidad>» | Esc. 1 |
+| CP-05.7.2 | Cliente con alias y sin uso | Cliente con alias | 1. Eliminar el cliente | Se elimina con sus alias («Eliminar alias») | Esc. 1 |
+| CP-05.7.3 | En uso | Un registro de cada tipo con su referencia (incluidos un egreso rechazado, uno anulado y una factura borrador) | 1. Abrir la ficha | «Eliminar» deshabilitado con el texto de conteo; la RPC responde `MAESTRO_EN_USO` | Esc. 2 |
+| CP-05.7.4 | Migrado | Cliente, servicio o proveedor migrado sin referencias | 1. Abrir la ficha | «Eliminar» deshabilitado; la RPC responde `MAESTRO_MIGRADO` | Esc. 3 |
+| CP-05.7.5 | Unificado / destino de unificación | Cliente unificado en otro y su destino | 1. Abrir cada ficha | «Eliminar» deshabilitado; `MAESTRO_EN_USO` (`unificado_en_otro`, `clientes_unificados`) | Esc. 4 |
+| CP-05.7.6 | Desactivar servicio / subcategoría / técnico | Registros activos | 1. Estado «Inactivo». 2. Guardar. 3. Abrir un formulario que lo use | Sale de los selectores; la base responde `SUBCATEGORIA_INACTIVA` / `TECNICO_INACTIVO` | Esc. 5 |
+| CP-05.7.7 | Analista o aprobador | Usuario sin rol de maestros | 1. Abrir una ficha | Sin botón ni campo Estado editable; la RPC responde `SIN_PERMISO`; el `delete` directo se rechaza por permisos | Esc. 6 |
+| CP-05.7.8 | Limpieza antes de la carga | Proveedor de prueba usado solo por un egreso pendiente | 1. Eliminar el egreso pendiente. 2. Eliminar el proveedor. 3. Aplicar la carga | El proveedor se elimina y la carga ya no da `CHOQUE_DE_MAESTROS` por él | Esc. 1 |
+| CP-05.7.9 | Carrera | Ficha abierta de un registro sin uso | 1. Otra sesión lo usa. 2. Confirmar «Eliminar» | «No se puede eliminar: …»; el registro sigue | Esc. 7 |

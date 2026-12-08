@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import EtiquetaEstado from '@/components/datos/EtiquetaEstado.vue'
+import BarraFiltros from '@/components/datos/BarraFiltros.vue'
 import TablaDatos from '@/components/datos/TablaDatos.vue'
 import type { Columna } from '@/components/datos/tipos'
 import EncabezadoPantalla from '@/components/layout/EncabezadoPantalla.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import { formatoMoneda } from '@/dominio/dinero'
+import { CHIPS_ESTADO, filtrarPorEstado, textoEstado } from '@/dominio/estadoActivo'
 import { costoMensualDeFila, esSubcontratado, rolDeTecnico, totalPlanilla } from '@/dominio/tecnico'
 import type { FilaTecnico } from '@/servicios/tecnicos'
 import { useTecnicosStore } from '@/stores/maestros/tecnicos'
@@ -14,6 +16,9 @@ import { useTecnicosStore } from '@/stores/maestros/tecnicos'
 const store = useTecnicosStore()
 const router = useRouter()
 const { puede } = usePermisos()
+
+const chip = ref('Todos')
+const visibles = computed(() => filtrarPorEstado(store.filas, chip.value))
 
 const subtitulo = computed(
   () =>
@@ -47,12 +52,13 @@ const columnas: Columna<FilaTecnico>[] = [
     valor: (t) => (t.costo_hora === null ? '' : formatoMoneda(t.costo_hora)),
     orden: (t) => t.costo_hora ?? 0,
   },
+  { clave: 'estado', etiqueta: 'Estado', valor: (t) => textoEstado(t.activo) },
   { clave: 'notas', etiqueta: 'Notas', valor: (t) => t.notas ?? '' },
 ]
 
 const pie = computed(() => {
-  const planilla = totalPlanilla(store.filas)
-  return ['Planilla', '', formatoMoneda(planilla.pago), '', '', formatoMoneda(planilla.costoMensual), '', '', '']
+  const planilla = totalPlanilla(visibles.value)
+  return ['Planilla', '', formatoMoneda(planilla.pago), '', '', formatoMoneda(planilla.costoMensual), '', '', '', '']
 })
 
 function abrir(tecnico: FilaTecnico): void {
@@ -77,9 +83,10 @@ onMounted(() => {
       <div v-if="store.error" class="itu-note itu-note--error" role="alert">
         <div>{{ store.error }}</div>
       </div>
+      <BarraFiltros v-model:chip="chip" sin-busqueda :chips="[...CHIPS_ESTADO]" />
       <TablaDatos
         :columnas="columnas"
-        :filas="store.filas"
+        :filas="visibles"
         :clave-fila="(t) => t.id"
         :pie="pie"
         :tamano-pagina="0"
@@ -91,6 +98,9 @@ onMounted(() => {
           <span v-if="esSubcontratado(fila.tipo)" class="ct">—</span>
           <EtiquetaEstado v-else-if="fila.horas_productivas === null" texto="falta" />
           <span v-else class="ct">{{ fila.horas_productivas }}</span>
+        </template>
+        <template #celda-estado="{ fila }">
+          <EtiquetaEstado :texto="textoEstado(fila.activo)" />
         </template>
         <template #celda-costo_hora="{ fila }">
           <EtiquetaEstado v-if="esSubcontratado(fila.tipo)" texto="vía egresos" />

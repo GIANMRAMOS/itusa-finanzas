@@ -21,7 +21,7 @@ afterEach(desmontar)
 
 const ACCIONES = ['Aprobar', 'Rechazar', 'Vincular a factura', 'Cambiar vínculo', 'Quitar vínculo']
 const accionesVisibles = (): string[] => textosDeAcciones().filter((t) => ACCIONES.includes(t))
-const MENSAJE_CERRADO = 'Sep 2026 está cerrado: este egreso no se puede aprobar ni rechazar.'
+const MENSAJE_CERRADO = 'Sep 2026 está cerrado: este egreso no se puede aprobar, rechazar, eliminar ni anular.'
 
 /** Egreso 5 (Insight, Sep 2026 cerrado) con o sin vínculo. */
 const cerradoConVinculo = (): void =>

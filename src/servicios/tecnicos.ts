@@ -27,6 +27,7 @@ export interface DatosTecnico {
   /** Null para subcontratados. */
   horas_productivas: number | null
   notas: string | null
+  activo: boolean
 }
 
 export async function listarTecnicos(): Promise<FilaTecnico[]> {

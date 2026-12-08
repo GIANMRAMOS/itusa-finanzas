@@ -75,6 +75,8 @@ export function datosDeMaestros(): void {
   responderTabla('categorias_gasto', null)
   responderTabla('proyectos', null)
   responderRpc('fecha_hoy', '2026-12-06')
+  // Por defecto, ningún maestro tiene uso (la zona «Eliminar» consulta esta RPC al abrir una ficha).
+  responderRpc('uso_maestro', { tipo: 'cliente', clave: '1', codigo: null, nombre: null, migrado: false, referencias: {}, total: 0, eliminable: true, motivo: null })
 }
 
 let wrapper: VueWrapper | null = null

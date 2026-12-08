@@ -26,11 +26,14 @@ export interface FilaEgreso {
   grupo: string | null
   estado: string
   motivo_rechazo: string | null
+  motivo_anulacion: string | null
   origen: string
   lote_id: number | null
   registrado_por: string | null
   aprobado_por: string | null
   aprobado_en: string | null
+  anulado_en: string | null
+  anulado_por: string | null
   creado_en: string
   metodo_pago: string | null
   qbo_ref: string | null
@@ -62,6 +65,7 @@ export interface FilaEgreso {
   lote_codigo: string | null
   registrado_por_nombre: string | null
   aprobado_por_nombre: string | null
+  anulado_por_nombre: string | null
   mes_cerrado: boolean
 }
 
@@ -130,6 +134,18 @@ export async function aprobarEgreso(id: number): Promise<void> {
 
 export async function rechazarEgreso(id: number, motivo: string): Promise<void> {
   const { error } = await supabase.rpc('rechazar_egreso', { p_id: id, p_motivo: motivo })
+  if (error) throw error
+}
+
+/** Elimina un egreso pendiente del sistema en un mes abierto (borrado físico; queda en la bitácora). */
+export async function eliminarEgreso(id: number): Promise<void> {
+  const { error } = await supabase.rpc('eliminar_egreso', { p_id: id })
+  if (error) throw error
+}
+
+/** Anula con motivo un egreso aprobado del sistema en un mes abierto; pierde su vínculo y deja de contar. */
+export async function anularEgreso(id: number, motivo: string): Promise<void> {
+  const { error } = await supabase.rpc('anular_egreso', { p_id: id, p_motivo: motivo })
   if (error) throw error
 }
 

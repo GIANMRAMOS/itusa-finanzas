@@ -15,12 +15,15 @@ export interface FormServicio {
   unidad: string
   precio: string
   notas: string
+  estado: 'activo' | 'inactivo'
 }
 
 export const CHIP_TODAS = 'Todas'
+export const CHIP_ACTIVOS = 'Activos'
+export const CHIP_INACTIVOS = 'Inactivos'
 
 export function formServicioVacio(): FormServicio {
-  return { codigo: '', nombre: '', unidad: 'Servicio', precio: '', notas: '' }
+  return { codigo: '', nombre: '', unidad: 'Servicio', precio: '', notas: '', estado: 'activo' }
 }
 
 /** El código se normaliza con trim y mayúsculas antes de validarlo y guardarlo. */
@@ -55,6 +58,14 @@ export function validarServicio(
   return hallazgos
 }
 
+/** Servicios que se ofrecen en un selector: los activos más los que ya usa el registro que se edita. */
+export function serviciosOfrecibles<T extends { codigo: string; activo: boolean }>(
+  filas: readonly T[],
+  codigosEnUso: readonly string[] = [],
+): T[] {
+  return filas.filter((s) => s.activo || codigosEnUso.includes(s.codigo))
+}
+
 /** 'CI:BK:LA' → 'Cloud IT Services for Business · Mano de obra'; '—' si no se puede deducir. */
 export function deducirLineaTipo(codigo: string): string {
   const partes = REGEX_CODIGO.exec(normalizarCodigo(codigo))
@@ -65,7 +76,12 @@ export function deducirLineaTipo(codigo: string): string {
 
 /** Etiquetas de los chips: 'Todas', 'Managed IT (MI)', … */
 export function chipsServicio(): string[] {
-  return [CHIP_TODAS, ...Object.keys(LINEAS_CORTAS).map((linea) => `${LINEAS_CORTAS[linea]} (${linea})`)]
+  return [
+    CHIP_TODAS,
+    ...Object.keys(LINEAS_CORTAS).map((linea) => `${LINEAS_CORTAS[linea]} (${linea})`),
+    CHIP_ACTIVOS,
+    CHIP_INACTIVOS,
+  ]
 }
 
 /** Código de línea de una etiqueta de chip; 'Todas' si no hay filtro. */
@@ -73,14 +89,23 @@ export function lineaDeChip(chip: string): string {
   return /\(([A-Z]{2})\)$/.exec(chip)?.[1] ?? CHIP_TODAS
 }
 
-/** Filtra por línea (código o 'Todas') y por búsqueda sobre código y nombre. */
-export function filtrarServicios<T extends { codigo: string; nombre: string; linea: string }>(
+/** Estado que pide un chip ('Activos' o 'Inactivos'); null si el chip no filtra por estado. */
+export function estadoDeChip(chip: string): 'activo' | 'inactivo' | null {
+  if (chip === CHIP_ACTIVOS) return 'activo'
+  if (chip === CHIP_INACTIVOS) return 'inactivo'
+  return null
+}
+
+/** Filtra por línea (código o 'Todas'), por estado (opcional) y por búsqueda sobre código y nombre. */
+export function filtrarServicios<T extends { codigo: string; nombre: string; linea: string; activo?: boolean }>(
   filas: readonly T[],
   lineaOTodas: string,
   busqueda: string,
+  estado: 'activo' | 'inactivo' | null = null,
 ): T[] {
   const q = normalizar(busqueda)
   return filas
     .filter((s) => lineaOTodas === CHIP_TODAS || s.linea === lineaOTodas)
+    .filter((s) => estado === null || (estado === 'activo') === (s.activo !== false))
     .filter((s) => !q || normalizar(`${s.codigo} ${s.nombre}`).includes(q))
 }

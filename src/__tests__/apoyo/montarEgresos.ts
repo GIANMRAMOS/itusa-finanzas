@@ -46,13 +46,13 @@ const egresoBase: FilaEgreso = {
   id: 0, codigo: '', fecha: '2026-11-15', mes: '2026-11-01', proveedor: '', proveedor_id: 1, proveedor_codigo: 'PRV-0001', proveedor_activo: true, proveedor_original: '',
   descripcion: null, monto: 0, devolucion: false,
   subcategoria_id: 1, categoria: 'Gastos de Proyectos', subcategoria: 'Hardware', naturaleza: 'directo', grupo: 'hardware_materiales',
-  estado: 'aprobado', motivo_rechazo: null, origen: 'sistema', lote_id: null, registrado_por: 'u-1', aprobado_por: null, aprobado_en: null,
+  estado: 'aprobado', motivo_rechazo: null, motivo_anulacion: null, origen: 'sistema', lote_id: null, registrado_por: 'u-1', aprobado_por: null, aprobado_en: null, anulado_en: null, anulado_por: null,
   creado_en: '2026-11-15T00:00:00Z', metodo_pago: null, qbo_ref: null, qbo_clase: null, qbo_aprobacion: null, cliente_origen: null,
   observacion: null, directo_sin_vinculo: false, factura_linea_id: null, factura_id: null, factura_num: null, linea_n: null,
   servicio_codigo: null, linea_servicio: null, linea_nombre_corto: null, tipo_linea: null, linea_descripcion: null, cliente_id: null,
   contrato_id: null, proyecto_id: null, contrato_codigo: null, proyecto_codigo: null, vinculo: null, referencia: null, segmento: null,
   cliente_efectivo_id: null, cliente_efectivo_nombre: null, lote_codigo: null, registrado_por_nombre: 'Ana Pérez',
-  aprobado_por_nombre: null, mes_cerrado: false,
+  aprobado_por_nombre: null, anulado_por_nombre: null, mes_cerrado: false,
 }
 
 const vinculoA3884 = {
@@ -91,6 +91,10 @@ export const EGRESOS: FilaEgreso[] = ([
   {
     ...egresoBase, id: 8, codigo: 'E-00008', fecha: '2026-11-28', proveedor: 'Lenovo', monto: 1800, registrado_por_nombre: 'Ana Pérez',
     aprobado_por_nombre: 'Ana Pérez', aprobado_por: 'u-1', aprobado_en: '2026-11-28T12:00:00Z', ...vinculoA3884,
+  },
+  {
+    ...egresoBase, id: 9, codigo: 'E-00009', fecha: '2026-11-20', proveedor: 'Anulado SA', monto: 95, estado: 'anulado',
+    motivo_anulacion: 'Registrado dos veces', anulado_por: 'u-2', anulado_en: '2026-11-21T12:00:00Z', anulado_por_nombre: 'Rosa Díaz',
   },
 ]).map((e) => ({ ...e, proveedor_original: e.proveedor_original || e.proveedor }))
 

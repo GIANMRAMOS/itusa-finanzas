@@ -30,3 +30,7 @@
 .app-combo__codigo { color: var(--color-text-secondary); font-size: 13px; }
 .app-combo__estado:empty { display: none; }
 .app-combo__vacio { font-size: 14px; }
+
+/* Zona «Eliminar registro» de los maestros: botones táctiles de al menos 44 px. */
+.app-zona-eliminar { display: grid; gap: var(--space-12); }
+.app-zona-eliminar .itu-btn { min-height: 44px; }

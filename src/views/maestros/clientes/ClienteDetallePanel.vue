@@ -5,6 +5,7 @@ import EtiquetaEstado from '@/components/datos/EtiquetaEstado.vue'
 import TablaDatos from '@/components/datos/TablaDatos.vue'
 import TarjetasKpi from '@/components/datos/TarjetasKpi.vue'
 import type { Columna } from '@/components/datos/tipos'
+import ZonaEliminar from '@/components/form/ZonaEliminar.vue'
 import PanelLateral from '@/components/layout/PanelLateral.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import { ESTADO_CLIENTE, ESTADO_FACTURA, SEGMENTO_FACTURA, TIPO_CLIENTE } from '@/dominio/catalogos'
@@ -75,6 +76,12 @@ const columnasFacturas: Columna<FilaFacturaDeCliente>[] = [
   { clave: 'estado', etiqueta: 'Estado', valor: (f) => ESTADO_FACTURA[f.estado] ?? f.estado },
   { clave: 'total', etiqueta: 'Total', numerica: true, valor: (f) => formatoMoneda(f.total), orden: (f) => f.total },
 ]
+
+/** Tras eliminar, se recarga el listado de clientes y se vuelve a él. */
+async function alEliminar(): Promise<void> {
+  await store.cargar(true)
+  cerrar()
+}
 
 function cerrar(): void {
   void router.push({ name: 'clientes' })
@@ -194,6 +201,8 @@ onMounted(() => {
           :vacio="{ titulo: 'Sin facturas' }"
         />
       </section>
+
+      <ZonaEliminar tipo="cliente" :clave="cliente.id" :nombre="cliente.nombre" @eliminado="alEliminar" />
     </template>
   </PanelLateral>
 </template>
