@@ -2,7 +2,7 @@
  * Reglas del catálogo de servicios. El código tiene formato LÍNEA:SUBSERVICIO:TIPO
  * (como en la BD: dos letras, dos letras y LA, LI o HW) y la línea se deduce del prefijo.
  */
-import { LINEAS, LINEAS_CORTAS, TIPOS_SERVICIO } from './catalogos'
+import { LINEAS, LINEAS_CORTAS, TIPOS_SERVICIO, UNIDADES } from './catalogos'
 import { parsearNumero } from './dinero'
 import { normalizar } from './texto'
 import type { Hallazgo } from './validacion'
@@ -108,4 +108,80 @@ export function filtrarServicios<T extends { codigo: string; nombre: string; lin
     .filter((s) => lineaOTodas === CHIP_TODAS || s.linea === lineaOTodas)
     .filter((s) => estado === null || (estado === 'activo') === (s.activo !== false))
     .filter((s) => !q || normalizar(`${s.codigo} ${s.nombre}`).includes(q))
+}
+
+/** Servicio tal como lo necesita el buscador (compatible con ServicioFactura y FilaServicio). */
+export interface ServicioBuscable {
+  codigo: string
+  nombre: string
+  linea: string
+  tipo: string
+  unidad: string
+  precio_ref: number | null
+}
+
+/** Filtros en cascada del buscador; '' significa «todas». */
+export interface FiltroServicio {
+  linea: string
+  tipo: string
+  unidad: string
+}
+
+export interface OpcionBuscador {
+  valor: string
+  texto: string
+}
+
+export function filtroServicioVacio(): FiltroServicio {
+  return { linea: '', tipo: '', unidad: '' }
+}
+
+/** Cambia un filtro y reinicia los que dependen de él: línea → tipo → unidad. */
+export function cambiarFiltroServicio(
+  filtro: FiltroServicio,
+  campo: keyof FiltroServicio,
+  valor: string,
+): FiltroServicio {
+  if (campo === 'linea') return { linea: valor, tipo: '', unidad: '' }
+  if (campo === 'tipo') return { ...filtro, tipo: valor, unidad: '' }
+  return { ...filtro, unidad: valor }
+}
+
+/** Presentes en `presentes` según el orden conocido; los desconocidos van al final, alfabéticos. */
+function ordenarSegun(presentes: Iterable<string>, orden: readonly string[]): string[] {
+  const unicos = [...new Set(presentes)]
+  const conocidos = orden.filter((c) => unicos.includes(c))
+  const otros = unicos.filter((c) => !orden.includes(c)).sort((a, b) => a.localeCompare(b))
+  return [...conocidos, ...otros]
+}
+
+/** Opciones de los tres combos y servicios resultantes para el filtro actual. */
+export function opcionesBuscadorServicio(
+  servicios: readonly ServicioBuscable[],
+  filtro: FiltroServicio,
+): { lineas: OpcionBuscador[]; tipos: OpcionBuscador[]; unidades: OpcionBuscador[]; resultados: ServicioBuscable[] } {
+  const deLinea = servicios.filter((s) => !filtro.linea || s.linea === filtro.linea)
+  const deLineaYTipo = deLinea.filter((s) => !filtro.tipo || s.tipo === filtro.tipo)
+
+  const lineas = ordenarSegun(servicios.map((s) => s.linea), Object.keys(LINEAS)).map((codigo) => ({
+    valor: codigo,
+    texto: LINEAS[codigo] ? `${codigo} · ${LINEAS[codigo]}` : codigo,
+  }))
+  const tipos = ordenarSegun(deLinea.map((s) => s.tipo), Object.keys(TIPOS_SERVICIO)).map((codigo) => ({
+    valor: codigo,
+    texto: TIPOS_SERVICIO[codigo] ? `${codigo} · ${TIPOS_SERVICIO[codigo]}` : codigo,
+  }))
+  const unidades = ordenarSegun(deLineaYTipo.map((s) => s.unidad).filter((u) => u !== ''), UNIDADES).map(
+    (unidad) => ({ valor: unidad, texto: unidad }),
+  )
+  const resultados = deLineaYTipo
+    .filter((s) => !filtro.unidad || s.unidad === filtro.unidad)
+    .sort((a, b) => a.codigo.localeCompare(b.codigo))
+
+  return {
+    lineas: [{ valor: '', texto: 'Todas las líneas' }, ...lineas],
+    tipos: [{ valor: '', texto: 'Todos los tipos' }, ...tipos],
+    unidades: [{ valor: '', texto: 'Todas las unidades' }, ...unidades],
+    resultados,
+  }
 }

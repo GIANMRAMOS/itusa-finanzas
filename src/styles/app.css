@@ -173,6 +173,18 @@ select.itu-field__value { appearance: none; -webkit-appearance: none; cursor: po
 .app-dbody .app-sec { grid-column: auto; }
 .app-dside .app-sec.sticky { top: 0; }
 
+/* Modal centrado (solo se cierra con la X) */
+.app-mscrim { position: fixed; inset: 0; background: var(--color-bg-overlay); z-index: 50; }
+.app-modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 51; width: min(720px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; background: var(--color-bg-page); border-radius: var(--radius-modal); box-shadow: var(--elevacion-alta); outline: none; overflow: hidden; }
+.app-mbody { flex: 1; overflow-y: auto; padding: var(--space-24) var(--space-32); display: grid; gap: var(--space-16); min-height: 0; align-content: start; }
+.app-conteo { margin: 0; font-size: 14px; color: var(--color-text-secondary); }
+
+/* Selector de servicio con lupa */
+.app-cserv { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.app-cserv select.app-cin { flex: 1; min-width: 0; }
+.app-ibtn { width: 36px; height: 36px; flex: none; display: grid; place-items: center; padding: 0; border: var(--border-width) solid var(--color-border-default); border-radius: var(--radius-xs); background: var(--color-bg-surface); color: var(--color-icon-strong); }
+.app-ibtn:hover { background: var(--color-bg-brand-subtle); }
+
 /* Toast */
 .app-toast { position: fixed; left: 50%; bottom: var(--space-24); transform: translateX(-50%); z-index: 60; display: flex; gap: var(--space-12); align-items: center; max-width: min(560px, calc(100vw - 32px)); padding: var(--space-12) var(--space-20); border-radius: var(--radius-input); background: var(--color-bg-inverse); color: var(--color-text-inverse); font-size: 14px; line-height: 20px; box-shadow: var(--elevacion-alta); }
 .app-toast .itu-icon { color: var(--color-text-accent-on-dark); }
@@ -245,6 +257,10 @@ select.itu-field__value { appearance: none; -webkit-appearance: none; cursor: po
   .app-grid { gap: var(--space-16); }
   .app-dbody { padding: var(--space-16); }
   .app-dhead { padding-top: var(--space-16); padding-bottom: var(--space-16); }
+  .app-mbody { padding: var(--space-16); }
+  .app-modal { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  .app-ibtn { width: 44px; height: 44px; }
+  .itu-table.app-cards td .app-cserv { flex: 1; }
   /* Tablas de listado → tarjetas apiladas con etiqueta por dato */
   .app-msort { display: flex; align-items: center; gap: var(--space-8); font-size: 14px; color: var(--color-text-secondary); }
   .app-msort span { flex: none; }
@@ -277,4 +293,5 @@ select.itu-field__value { appearance: none; -webkit-appearance: none; cursor: po
 }
 @media (pointer: coarse) {
   .itu-chip, .itu-btn--s, .app-cin { min-height: 44px; }
+  .app-ibtn { width: 44px; height: 44px; }
 }
