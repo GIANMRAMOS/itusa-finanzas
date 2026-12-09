@@ -94,6 +94,15 @@ export const rutas: RouteRecordRaw[] = [
         name: 'carga',
         component: () => import('@/views/carga/CargaView.vue'),
         meta: { titulo: 'Carga masiva', seccion: 'Operación' },
+        children: [
+          {
+            path: 'lotes/:id',
+            name: 'carga-lote',
+            component: () => import('@/views/carga/LoteDetallePanel.vue'),
+            props: true,
+            meta: { titulo: 'Lote', seccion: 'Operación', panel: true },
+          },
+        ],
       },
       {
         path: 'maestros/clientes',

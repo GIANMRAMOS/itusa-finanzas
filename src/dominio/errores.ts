@@ -2,6 +2,7 @@
  * Traducción de errores al español. Los códigos nuevos de negocio
  * (FACTURA_DUPLICADA, VINCULO_*, etc.) se agregan aquí con cada épica.
  */
+import { enriquecerMensajeCarga } from './carga/detalleError'
 import { formatoMoneda } from './dinero'
 import { nombreMes } from './fechas'
 import { parsearDetalleUso, TEXTO_MAESTRO_EN_USO, TEXTO_MAESTRO_MIGRADO, textoUso } from './usoMaestro'
@@ -105,6 +106,38 @@ export type CodigoNegocio =
   | 'MAESTRO_NO_EXISTE'
   | 'MAESTRO_MIGRADO'
   | 'MAESTRO_EN_USO'
+  | 'CARGA_DATOS_INVALIDOS'
+  | 'CARGA_BASE_NO_ACCRUAL'
+  | 'CARGA_SIN_DOCUMENTOS'
+  | 'CARGA_SIN_CAMBIOS'
+  | 'CARGA_DEMASIADOS_DOCUMENTOS'
+  | 'CARGA_ALIAS_OTRO_CLIENTE'
+  | 'CARGA_ALIAS_SERVICIO_INVALIDO'
+  | 'CARGA_DOC_INVALIDO'
+  | 'CARGA_DOC_REPETIDO'
+  | 'CARGA_NUM_EN_OTRO_TIPO'
+  | 'CARGA_FECHA_INVALIDA'
+  | 'CARGA_FECHA_FUTURA'
+  | 'CARGA_MES_CERRADO'
+  | 'CARGA_CLIENTE_INVALIDO'
+  | 'CARGA_REFERENCIA_INVALIDA'
+  | 'CARGA_FACTURA_ORIGEN_INVALIDA'
+  | 'CARGA_SERVICIO_INVALIDO'
+  | 'CARGA_LINEA_INVALIDA'
+  | 'CARGA_TOTAL_CERO'
+  | 'CARGA_DOC_YA_EXISTE'
+  | 'CARGA_DOC_NO_EXISTE'
+  | 'CARGA_DOC_ANULADO'
+  | 'CARGA_DOC_CON_VINCULOS'
+  | 'LOTE_TIPO_NO_SOPORTADO'
+  | 'LOTE_NO_EXISTE'
+  | 'LOTE_NO_CONTABILIZADO'
+  | 'LOTE_SUPERADO'
+  | 'LOTE_MES_CERRADO'
+  | 'LOTE_CON_EGRESOS'
+  | 'LOTE_CON_TICKETS'
+  | 'LOTE_CON_NOTAS'
+  | 'CARGAS_QUICKBOOKS_EXISTEN'
 
 const MENSAJE_GENERICO = 'No se pudo completar la acción. Intenta de nuevo.'
 const MENSAJE_CONEXION = 'No se pudo conectar con el servidor. Revisa tu conexión.'
@@ -152,7 +185,7 @@ export const MENSAJES_NEGOCIO: Record<CodigoNegocio, string> = {
   FACTURA_NO_BORRADOR: 'La factura ya no es un borrador. Recarga la lista.',
   FACTURA_NO_EMITIDA: 'Solo se puede anular una factura emitida.',
   FACTURA_HISTORICA: 'Registro migrado de QuickBooks: solo lectura.',
-  FACTURA_DE_LOTE: 'Factura de una carga: se corrige revirtiendo el lote.',
+  FACTURA_DE_LOTE: 'Factura importada de QuickBooks: se corrige en QuickBooks y se vuelve a importar.',
   FACTURA_CON_EGRESOS: 'No se puede anular: tiene egresos vinculados. Desvincúlalos primero.',
   MOTIVO_CORTO: 'El motivo debe tener al menos 5 caracteres.',
   PROVEEDOR_INVALIDO: 'El proveedor debe tener al menos 2 caracteres.',
@@ -215,6 +248,39 @@ export const MENSAJES_NEGOCIO: Record<CodigoNegocio, string> = {
   MAESTRO_NO_EXISTE: 'El registro ya no existe. Recarga la lista.',
   MAESTRO_MIGRADO: TEXTO_MAESTRO_MIGRADO,
   MAESTRO_EN_USO: `${TEXTO_MAESTRO_EN_USO} Desactívalo.`,
+  CARGA_DATOS_INVALIDOS: 'Los datos de la carga no son válidos. Vuelve a subir el archivo.',
+  CARGA_BASE_NO_ACCRUAL: 'El reporte debe estar en base Accrual (devengado).',
+  CARGA_SIN_DOCUMENTOS: 'El archivo no trae documentos para cargar.',
+  CARGA_SIN_CAMBIOS: 'No hay nada nuevo que cargar',
+  CARGA_DEMASIADOS_DOCUMENTOS: 'El archivo supera el máximo de 5,000 documentos o 10,000 líneas. Genera el reporte por un rango menor.',
+  CARGA_ALIAS_OTRO_CLIENTE: 'Un alias de cliente ya pertenece a otro cliente.',
+  CARGA_ALIAS_SERVICIO_INVALIDO: 'Un alias de servicio no es válido: el servicio no existe, el alias ya apunta a otro servicio o es un código de SiFi.',
+  CARGA_DOC_INVALIDO: 'Un documento tiene datos inválidos (tipo, número o líneas).',
+  CARGA_DOC_REPETIDO: 'Un documento aparece más de una vez en la carga.',
+  CARGA_NUM_EN_OTRO_TIPO: 'Un número ya existe en SiFi como otro tipo de documento (factura o nota de crédito).',
+  CARGA_FECHA_INVALIDA: 'Un documento tiene una fecha no válida.',
+  CARGA_FECHA_FUTURA: 'Un documento tiene una fecha futura.',
+  CARGA_MES_CERRADO: 'Un documento cae en un mes cerrado.',
+  CARGA_CLIENTE_INVALIDO: 'Un documento tiene un cliente que no existe, está inactivo o fue unificado.',
+  CARGA_REFERENCIA_INVALIDA: 'Un documento tiene un contrato o proyecto no válido.',
+  CARGA_FACTURA_ORIGEN_INVALIDA: 'La factura de origen de una nota de crédito no es válida.',
+  CARGA_SERVICIO_INVALIDO: 'Un documento tiene un servicio que no existe o está inactivo.',
+  CARGA_LINEA_INVALIDA: 'Un documento tiene líneas incompletas o que no cuadran.',
+  CARGA_TOTAL_CERO: 'Un documento tiene un total que no es mayor que $0.',
+  CARGA_DOC_YA_EXISTE: 'Un documento ya existe en SiFi: los datos están desactualizados. Vuelve a validar el archivo.',
+  CARGA_DOC_NO_EXISTE: 'Un documento por actualizar ya no existe en SiFi. Vuelve a validar el archivo.',
+  CARGA_DOC_ANULADO: 'Un documento por actualizar está anulado en SiFi.',
+  CARGA_DOC_CON_VINCULOS: 'Un documento por actualizar tiene egresos, tickets o excedentes vinculados.',
+  LOTE_TIPO_NO_SOPORTADO: 'Solo se pueden revertir lotes de facturas.',
+  LOTE_NO_EXISTE: 'El lote ya no existe. Recarga la lista.',
+  LOTE_NO_CONTABILIZADO: 'El lote no está contabilizado: ya fue revertido o sigue en proceso.',
+  LOTE_SUPERADO: 'No se puede revertir: otra carga posterior actualizó documentos de este lote.',
+  LOTE_MES_CERRADO: 'No se puede revertir: hay documentos en un mes cerrado.',
+  LOTE_CON_EGRESOS: 'No se puede revertir: hay documentos con egresos vinculados.',
+  LOTE_CON_TICKETS: 'No se puede revertir: hay documentos con tickets vinculados.',
+  LOTE_CON_NOTAS:
+    'No se puede revertir: hay notas de crédito de otro lote que apuntan a facturas de este lote. Revierte primero el lote de esas notas.',
+  CARGAS_QUICKBOOKS_EXISTEN: 'Hay cargas de QuickBooks registradas: revierte los lotes desde la aplicación antes de deshacer esta migración.',
 }
 
 const MENSAJES_CODIGO: Record<string, string> = {
@@ -372,7 +438,7 @@ function enriquecerMensaje(codigo: CodigoNegocio, detalles: string | undefined):
       return frase ? `No se puede eliminar: ${frase}.` : null
     }
     default:
-      return null
+      return enriquecerMensajeCarga(codigo, detalle)
   }
 }
 
@@ -410,4 +476,26 @@ export function mensajeErrorIngreso(e: { code?: string; status?: number } | null
   // Un fallo de red del cliente de autenticación llega con estado 0.
   if (e.status === 0 || esFalloDeRed(e)) return MENSAJE_CONEXION
   return MENSAJE_CREDENCIALES
+}
+
+/** Valores de `v_lotes.bloqueo_reversion` y el error de la RPC `revertir_lote` que corresponde a cada uno. */
+const CODIGO_DE_BLOQUEO: Record<string, CodigoNegocio> = {
+  tipo_no_soportado: 'LOTE_TIPO_NO_SOPORTADO',
+  no_contabilizado: 'LOTE_NO_CONTABILIZADO',
+  superado: 'LOTE_SUPERADO',
+  mes_cerrado: 'LOTE_MES_CERRADO',
+  egresos: 'LOTE_CON_EGRESOS',
+  tickets: 'LOTE_CON_TICKETS',
+  notas: 'LOTE_CON_NOTAS',
+}
+
+/**
+ * Texto de «No se puede revertir: …» para el bloqueo que informa la vista de lotes. La vista y la RPC usan la misma
+ * función en la base, así que el texto coincide con el error que daría `revertir_lote`. Null si el lote se puede revertir.
+ */
+export function textoBloqueoReversion(bloqueo: string | null, detalle: string | null): string | null {
+  if (bloqueo === null) return null
+  const codigo = CODIGO_DE_BLOQUEO[bloqueo]
+  if (codigo === undefined) return MENSAJE_GENERICO
+  return enriquecerMensaje(codigo, detalle ?? undefined) ?? MENSAJES_NEGOCIO[codigo]
 }

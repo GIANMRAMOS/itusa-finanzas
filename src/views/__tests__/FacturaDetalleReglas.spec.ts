@@ -41,7 +41,7 @@ describe('Alertas del detalle: texto, tipo y ausencia de acciones', () => {
 
   it('de lote: aviso informativo con el código del lote (CP-01.3.5)', async () => {
     await abrirFacturacion('/facturacion/3888', ['analista'])
-    expect(alerta()?.textContent).toContain('Factura de la carga L-001: se corrige revirtiendo el lote.')
+    expect(alerta()?.textContent).toContain('Importada de QuickBooks (L-001): se corrige en QuickBooks y se vuelve a importar.')
     expect(alerta()?.classList.contains('itu-note--error')).toBe(false)
     expect(textosDeAcciones()).not.toContain('Anular factura')
   })
@@ -72,7 +72,7 @@ describe('Alertas del detalle: texto, tipo y ausencia de acciones', () => {
     modificar(3888, { mes_cerrado: true, fecha: '2026-09-22', mes: '2026-09-01' })
     await abrirFacturacion('/facturacion/3888', ['analista'])
     expect(alerta()?.textContent).toContain('Sep 2026 está cerrado: no se puede modificar.')
-    expect(panel()).not.toContain('revirtiendo el lote')
+    expect(panel()).not.toContain('se corrige en QuickBooks')
   })
 
   it('una emitida del sistema en mes abierto y sin egresos no tiene alerta y sí ofrece Anular', async () => {
@@ -167,7 +167,7 @@ describe('Anular con motivo (HU-01.3 Esc. 1 y 2)', () => {
     ['MES_CERRADO', 'facturas: el mes 2026-09 está cerrado.', 'Sep 2026 está cerrado: no admite registros, cambios, anulaciones ni reversiones.'],
     ['FACTURA_NO_EMITIDA', null, 'Solo se puede anular una factura emitida.'],
     ['FACTURA_HISTORICA', null, 'Registro migrado de QuickBooks: solo lectura.'],
-    ['FACTURA_DE_LOTE', null, 'Factura de una carga: se corrige revirtiendo el lote.'],
+    ['FACTURA_DE_LOTE', null, 'Factura importada de QuickBooks: se corrige en QuickBooks y se vuelve a importar.'],
     ['MOTIVO_CORTO', null, 'El motivo debe tener al menos 5 caracteres.'],
     ['SIN_PERMISO', null, 'No tienes permiso para esta acción.'],
   ])('si el servidor responde %s se muestra «%s» y el panel sigue abierto', async (codigo, details, texto) => {

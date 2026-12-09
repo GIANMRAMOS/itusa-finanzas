@@ -113,7 +113,7 @@ describe('Situaciones sin acciones (CP-01.3.3 a CP-01.3.6)', () => {
 
   it('una factura de lote se corrige revirtiendo el lote', async () => {
     await abrirFacturacion('/facturacion/3888', ['analista'])
-    expect(panel()).toContain('Factura de la carga L-001: se corrige revirtiendo el lote.')
+    expect(panel()).toContain('Importada de QuickBooks (L-001): se corrige en QuickBooks y se vuelve a importar.')
     expect(boton('Anular factura')).toBeUndefined()
   })
 

@@ -214,7 +214,7 @@ describe('situacionDetalle: orden de prioridad', () => {
 
   it('lote gana a egresos', () => {
     const s = situacionDetalle(fila({ origen: 'carga', lote_codigo: 'L-002', egresos_vinculados: 2 }))
-    expect(s.alerta?.texto).toBe('Factura de la carga L-002: se corrige revirtiendo el lote.')
+    expect(s.alerta?.texto).toBe('Importada de QuickBooks (L-002): se corrige en QuickBooks y se vuelve a importar.')
   })
 
   it('un solo egreso usa el mismo texto con "1 egresos vinculados"', () => {

@@ -431,7 +431,7 @@ describe('situacionDetalle', () => {
 
   it('CP-01.3.5: factura de lote se corrige revirtiendo el lote', () => {
     const s = situacionDetalle(fila({ origen: 'carga', lote_codigo: 'L-001' }))
-    expect(s.alerta?.texto).toBe('Factura de la carga L-001: se corrige revirtiendo el lote.')
+    expect(s.alerta?.texto).toBe('Importada de QuickBooks (L-001): se corrige en QuickBooks y se vuelve a importar.')
     expect(s.acciones).toEqual([])
   })
 

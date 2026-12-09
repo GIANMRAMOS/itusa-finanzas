@@ -460,7 +460,7 @@ export function situacionDetalle(
     return {
       alerta: {
         tipo: 'info',
-        texto: `Factura de la carga ${textoOrigen(fila.origen, fila.lote_codigo)}: se corrige revirtiendo el lote.`,
+        texto: `Importada de QuickBooks (${textoOrigen(fila.origen, fila.lote_codigo)}): se corrige en QuickBooks y se vuelve a importar.`,
         detalle: null,
       },
       acciones: [],
