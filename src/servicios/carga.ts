@@ -239,7 +239,7 @@ async function leerVinculosDeFacturas(
   const [egresos, tickets, excedentes] = await Promise.all([
     leerPorBloques<{ id: number; factura_linea_id: number }>('egresos', 'id, factura_linea_id', 'factura_linea_id', lineaIds, 'id'),
     leerPorBloques<{ id: number; factura_linea_id: number }>('tickets', 'id, factura_linea_id', 'factura_linea_id', lineaIds, 'id'),
-    leerPorBloques<{ id: number; factura_id: number }>('excedentes_facturados', 'id, factura_id', 'factura_id', facturaIds, 'id'),
+    leerPorBloques<{ factura_id: number }>('excedentes_facturados', 'contrato_id, mes, factura_id', 'factura_id', facturaIds, 'factura_id'),
   ])
 
   const vinculos = new Map<number, VinculosDocumento>(facturaIds.map((id) => [id, { ...SIN_VINCULOS }]))

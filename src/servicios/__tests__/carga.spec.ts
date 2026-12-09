@@ -64,7 +64,7 @@ describe('documentosExistentes', () => {
     ])
     responderTabla('egresos', [{ id: 1, factura_linea_id: 10 }])
     responderTabla('tickets', [{ id: 1, factura_linea_id: 11 }, { id: 2, factura_linea_id: 11 }])
-    responderTabla('excedentes_facturados', [{ id: 1, factura_id: 1 }])
+    responderTabla('excedentes_facturados', [{ contrato_id: 1, mes: '2026-11-01', factura_id: 1 }])
     responderTabla('v_notas_credito', [
       { id: 3, num: 9003, fecha: '2026-12-03', cliente_id: 7, cliente_nombre: 'Cliente Uno', origen: 'carga', lote_codigo: 'L-001', total: 40 },
     ])
