@@ -16,6 +16,8 @@ const props = withDefaults(
     /** Mensaje de error del campo; lo marca en rojo. */
     error?: string
     placeholder?: string
+    /** Código que se muestra a continuación del valor editable («Nombre · COD»), sin formar parte de él. */
+    sufijo?: string
   }>(),
   {
     tipo: 'texto',
@@ -26,6 +28,7 @@ const props = withDefaults(
     deshabilitado: false,
     error: undefined,
     placeholder: undefined,
+    sufijo: undefined,
   },
 )
 
@@ -78,20 +81,22 @@ const idAyuda = computed(() => `${props.id}-ayuda`)
           :aria-invalid="error ? 'true' : undefined"
           :aria-describedby="ayuda || error ? idAyuda : undefined"
         />
-        <input
-          v-else
-          :id="id"
-          :value="valor"
-          class="itu-field__value"
-          :type="tipoInput"
-          @input="valor = ($event.target as HTMLInputElement).value"
-          :inputmode="tipo === 'numero' ? 'decimal' : undefined"
-          :step="tipo === 'numero' ? 'any' : undefined"
-          :disabled="deshabilitado"
-          :placeholder="placeholder"
-          :aria-invalid="error ? 'true' : undefined"
-          :aria-describedby="ayuda || error ? idAyuda : undefined"
-        />
+        <span v-else :class="{ 'app-valor-sufijo': sufijo }">
+          <input
+            :id="id"
+            :value="valor"
+            class="itu-field__value"
+            :type="tipoInput"
+            @input="valor = ($event.target as HTMLInputElement).value"
+            :inputmode="tipo === 'numero' ? 'decimal' : undefined"
+            :step="tipo === 'numero' ? 'any' : undefined"
+            :disabled="deshabilitado"
+            :placeholder="placeholder"
+            :aria-invalid="error ? 'true' : undefined"
+            :aria-describedby="ayuda || error ? idAyuda : undefined"
+          />
+          <span v-if="sufijo" class="app-valor-sufijo__cod" aria-hidden="true">· {{ sufijo }}</span>
+        </span>
       </span>
       <Icono v-if="tipo === 'select'" nombre="chevron" class="itu-field__chevron" />
     </span>

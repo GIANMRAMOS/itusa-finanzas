@@ -189,9 +189,13 @@ async function registrar(): Promise<void> {
 }
 
 onMounted(async () => {
-  // El listado se recarga para que el aviso de posible duplicado use datos al día.
-  await Promise.all([store.cargar(true), store.cargarApoyo()])
-  Object.assign(form, formEgresoVacio(parametros.hoy ?? ''))
+  // El listado se recarga en segundo plano para que el aviso de posible duplicado use datos al día:
+  // es la carga más lenta y la validación en vivo se actualiza sola cuando llega.
+  void store.cargar(true)
+  // La fecha de hoy (del servidor) se propone apenas se conoce, salvo que el usuario ya haya elegido una.
+  await parametros.cargar()
+  if (!form.fecha) form.fecha = parametros.hoy ?? ''
+  await store.cargarApoyo()
   listo.value = true
   window.addEventListener('focus', recargarProveedores)
   document.addEventListener('visibilitychange', recargarProveedores)

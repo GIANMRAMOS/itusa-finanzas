@@ -103,9 +103,9 @@ onMounted(async () => {
     <!-- Paso 2 · Subservicio (nivel 2): lo único editable de este panel -->
     <section class="app-paso s2" aria-labelledby="paso-subservicio">
       <h3 id="paso-subservicio" class="app-paso__titulo"><span class="app-paso__num">2</span>Subservicio</h3>
-      <Campo id="sub-codigo" :model-value="codigo" etiqueta="Código" tipo="lectura" />
+      <!-- Mismo formato que la línea: «Nombre · CÓDIGO»; el nombre se edita y el código no. -->
+      <Campo id="sub-nombre" v-model="form.nombre" etiqueta="Subservicio" requerido :sufijo="codigo" :deshabilitado="soloLectura" />
       <Campo id="sub-estado" v-model="form.estado" etiqueta="Estado" tipo="select" :opciones="OPCIONES_ESTADO" :deshabilitado="soloLectura" />
-      <Campo id="sub-nombre" v-model="form.nombre" etiqueta="Nombre" requerido ancho2 :deshabilitado="soloLectura" />
     </section>
 
     <!-- Paso 3 · Tipos (nivel 3): cada tipo es un servicio con su código completo -->
