@@ -17,6 +17,7 @@ type CallbackAuth = (evento: string, sesion: { user: { id: string } } | null) =>
 
 const respuestas: Record<string, RespuestaTabla> = {}
 const respuestasRpc: Record<string, RespuestaTabla> = {}
+const respuestasEscritura: Record<string, RespuestaTabla> = {}
 const escrituras: Record<string, EscrituraRegistrada> = {}
 const paginasPorTabla: Record<string, unknown[][]> = {}
 let callbackAuth: CallbackAuth | null = null
@@ -31,7 +32,16 @@ export interface EscrituraRegistrada {
 function crearConstructor(tabla: string) {
   // Con `range`, una tabla configurada por páginas responde la que corresponde al rango pedido.
   let pagina: number | null = null
+  let escribio = false
   const responder = (): Promise<RespuestaTabla> => {
+    if (escribio) {
+      // Escritura: lo configurado con responderEscritura; si no, el error de la lectura; si no, 1 fila afectada.
+      const propiaRespuesta = respuestasEscritura[tabla]
+      if (propiaRespuesta) return Promise.resolve(propiaRespuesta)
+      const lectura = respuestas[tabla]
+      if (lectura && lectura.error) return Promise.resolve(lectura)
+      return Promise.resolve({ data: [{ id: 1 }], error: null })
+    }
     const paginas = paginasPorTabla[tabla]
     if (paginas && pagina !== null) return Promise.resolve({ data: paginas[pagina] ?? [], error: null })
     const respuesta = respuestas[tabla]
@@ -42,6 +52,7 @@ function crearConstructor(tabla: string) {
   let propia: EscrituraRegistrada | undefined
   const registrar = (tipo: 'insert' | 'update', payload: unknown) => {
     propia = { tipo, payload, filtros: [] }
+    escribio = true
     escrituras[tabla] = propia
     return constructor
   }
@@ -95,6 +106,7 @@ export function reiniciarSupabaseFalso(): void {
   for (const clave of Object.keys(respuestas)) delete respuestas[clave]
   for (const clave of Object.keys(respuestasRpc)) delete respuestasRpc[clave]
   for (const clave of Object.keys(escrituras)) delete escrituras[clave]
+  for (const clave of Object.keys(respuestasEscritura)) delete respuestasEscritura[clave]
   for (const clave of Object.keys(paginasPorTabla)) delete paginasPorTabla[clave]
   callbackAuth = null
   supabaseFalso.auth.signInWithPassword.mockReset()
@@ -110,6 +122,11 @@ export function reiniciarSupabaseFalso(): void {
 
 export function responderTabla(tabla: string, data: unknown, error: unknown = null): void {
   respuestas[tabla] = { data, error }
+}
+
+/** Configura lo que devuelve un insert/update sobre la tabla (p. ej. `[]` simula 0 filas afectadas por RLS). */
+export function responderEscritura(tabla: string, data: unknown, error: unknown = null): void {
+  respuestasEscritura[tabla] = { data, error }
 }
 
 /** Configura las páginas (de 1,000 filas) que devuelve una tabla leída con `range`. */

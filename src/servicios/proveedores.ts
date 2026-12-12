@@ -1,4 +1,5 @@
 import { leerTodasLasFilas } from '@/servicios/paginado'
+import { exigirFilas } from '@/servicios/escritura'
 import { supabase } from '@/servicios/supabase'
 
 /** Fila de v_proveedores: el proveedor con su conteo de egresos. */
@@ -33,6 +34,11 @@ export async function crearProveedor(datos: Pick<DatosProveedor, 'nombre'>): Pro
 }
 
 export async function actualizarProveedor(id: number, datos: Required<DatosProveedor>): Promise<void> {
-  const { error } = await supabase.from('proveedores').update({ nombre: datos.nombre, activo: datos.activo }).eq('id', id)
+  const { data, error } = await supabase
+    .from('proveedores')
+    .update({ nombre: datos.nombre, activo: datos.activo })
+    .eq('id', id)
+    .select('id')
   if (error) throw error
+  exigirFilas(data)
 }

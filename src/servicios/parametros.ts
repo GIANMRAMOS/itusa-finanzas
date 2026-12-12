@@ -1,3 +1,4 @@
+import { exigirFilas } from '@/servicios/escritura'
 import { supabase } from '@/servicios/supabase'
 
 export interface FilaParametros {
@@ -19,11 +20,13 @@ export async function leerParametros(): Promise<FilaParametros> {
 }
 
 export async function guardarParametros(cambios: CambiosParametros): Promise<void> {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('parametros')
     .update({ ...cambios, actualizado_en: new Date().toISOString() })
     .eq('id', 1)
+    .select('id')
   if (error) throw error
+  exigirFilas(data)
 }
 
 /** "Hoy" según el servidor (A7); la pantalla nunca usa la fecha del navegador. */

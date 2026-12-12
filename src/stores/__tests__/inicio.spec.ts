@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { reiniciarSupabaseFalso, responderTabla } from '@/__tests__/apoyo/supabaseFalso'
+import { reiniciarSupabaseFalso, responderTabla, supabaseFalso } from '@/__tests__/apoyo/supabaseFalso'
 import { useInicioStore } from '../inicio'
 
 vi.mock('@/servicios/supabase', async () => ({
@@ -28,6 +28,37 @@ describe('useInicioStore', () => {
     responderTabla('v_resultado_mes', [])
     const store = useInicioStore()
     await store.cargar()
+    expect(store.estado).toBe('error')
+    expect(store.error).toBeTruthy()
+  })
+})
+
+describe('useInicioStore: sin movimientos (quien no tiene bitacora.ver)', () => {
+  it('cargar(false) no pide v_bitacora, deja movimientos vacíos y termina en lista sin error', async () => {
+    responderTabla('v_resultado_mes', [{ mes: '2026-12-01', ingresos: 100 }])
+    const store = useInicioStore()
+    await store.cargar(false)
+    expect(supabaseFalso.from).not.toHaveBeenCalledWith('v_bitacora')
+    expect(store.estado).toBe('lista')
+    expect(store.movimientos).toEqual([])
+    expect(store.resultados).toHaveLength(1)
+    expect(store.error).toBeNull()
+  })
+
+  it('cargar(false) vacía los movimientos que hubiera de una carga anterior', async () => {
+    responderTabla('v_resultado_mes', [{ mes: '2026-12-01', ingresos: 100 }])
+    responderTabla('v_bitacora', [{ id: 2 }, { id: 1 }])
+    const store = useInicioStore()
+    await store.cargar()
+    expect(store.movimientos).toHaveLength(2)
+    await store.cargar(false)
+    expect(store.movimientos).toEqual([])
+  })
+
+  it('cargar(false) sigue avisando si fallan los resultados', async () => {
+    responderTabla('v_resultado_mes', null, { message: 'Failed to fetch' })
+    const store = useInicioStore()
+    await store.cargar(false)
     expect(store.estado).toBe('error')
     expect(store.error).toBeTruthy()
   })

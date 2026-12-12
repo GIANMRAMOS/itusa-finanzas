@@ -16,11 +16,15 @@ export const useInicioStore = defineStore('inicio', () => {
   /**
    * Lee las dos fuentes en paralelo y conserva la que sí respondió: si una falla, deja el mensaje traducido
    * en `error` (el de la primera que falló) sin tirar los datos de la otra.
+   * Con `conMovimientos = false` (quien no tiene `bitacora.ver`) no se piden los movimientos y la lista queda vacía.
    */
-  async function cargar(): Promise<void> {
+  async function cargar(conMovimientos = true): Promise<void> {
     estado.value = 'cargando'
     error.value = null
-    const [meses, ultimos] = await Promise.allSettled([listarResultadoMeses(), ultimosMovimientos()])
+    const [meses, ultimos] = await Promise.allSettled([
+      listarResultadoMeses(),
+      conMovimientos ? ultimosMovimientos() : Promise.resolve<FilaBitacora[]>([]),
+    ])
     if (meses.status === 'fulfilled') resultados.value = meses.value
     if (ultimos.status === 'fulfilled') movimientos.value = ultimos.value
     const fallo = meses.status === 'rejected' ? meses.reason : ultimos.status === 'rejected' ? ultimos.reason : null

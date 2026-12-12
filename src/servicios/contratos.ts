@@ -1,3 +1,4 @@
+import { exigirFilas } from '@/servicios/escritura'
 import { supabase } from '@/servicios/supabase'
 
 /** Fila de v_contratos. */
@@ -42,6 +43,7 @@ export async function crearContrato(datos: DatosContrato): Promise<void> {
 }
 
 export async function actualizarContrato(id: number, datos: DatosContrato): Promise<void> {
-  const { error } = await supabase.from('contratos').update(datos).eq('id', id)
+  const { data, error } = await supabase.from('contratos').update(datos).eq('id', id).select('id')
   if (error) throw error
+  exigirFilas(data)
 }

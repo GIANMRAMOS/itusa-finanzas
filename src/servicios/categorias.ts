@@ -1,3 +1,4 @@
+import { exigirFilas } from '@/servicios/escritura'
 import { supabase } from '@/servicios/supabase'
 
 /** Fila de v_categorias: la subcategoría con su uso y el impacto de reclasificarla (D6). */
@@ -40,6 +41,7 @@ export async function crearSubcategoria(datos: DatosSubcategoria): Promise<void>
 }
 
 export async function actualizarSubcategoria(id: number, datos: DatosSubcategoria): Promise<void> {
-  const { error } = await supabase.from('categorias_gasto').update(datos).eq('id', id)
+  const { data, error } = await supabase.from('categorias_gasto').update(datos).eq('id', id).select('id')
   if (error) throw error
+  exigirFilas(data)
 }

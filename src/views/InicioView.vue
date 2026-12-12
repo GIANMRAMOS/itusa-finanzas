@@ -41,7 +41,7 @@ const errores = computed(() => [pendientes.error, inicio.error, clientes.error].
 
 onMounted(() => {
   void pendientes.cargar(true)
-  void inicio.cargar()
+  void inicio.cargar(puede('bitacora.ver'))
   void clientes.cargar()
 })
 </script>
@@ -77,7 +77,7 @@ onMounted(() => {
       <TarjetasKpi :items="kpis" />
       <p class="app-txt mut">{{ NOTA_KPI }}</p>
     </section>
-    <section id="ini-movimientos" class="itu-card itu-card--bordered app-sec w12">
+    <section v-if="puede('bitacora.ver')" id="ini-movimientos" class="itu-card itu-card--bordered app-sec w12">
       <div class="app-sec-head">
         <div><h2 class="itu-section-title">Últimos movimientos</h2></div>
         <RouterLink :to="{ name: 'bitacora' }" class="itu-btn itu-btn--tertiary itu-btn--s">Ver bitácora</RouterLink>

@@ -6,7 +6,7 @@
 import { NATURALEZA } from './catalogos'
 import { formatoMoneda, formatoMonedaEntera, parsearNumero, redondear2 } from './dinero'
 import { diasEntre, esFechaIso, mesDeFecha, nombreMes } from './fechas'
-import { mesCerrado, type PeriodoMes } from './periodos'
+import { antesDelInicio, FECHA_INICIO_SISTEMA, mesCerrado, type PeriodoMes } from './periodos'
 import { normalizar } from './texto'
 import { hayAdvertencias, hayErrores, type Hallazgo } from './validacion'
 
@@ -163,6 +163,9 @@ export function validarEgreso(form: FormEgreso, contexto: ContextoEgreso): Resul
 
   if (!fechaValida) {
     agregar('err', 'Fecha de pago inválida.')
+  } else if (antesDelInicio(form.fecha)) {
+    const inicio = nombreMes(FECHA_INICIO_SISTEMA.slice(0, 7)) ?? FECHA_INICIO_SISTEMA
+    agregar('err', `La fecha de pago es anterior al inicio del sistema (${inicio}).`)
   } else if (mesCerrado(form.fecha, contexto.periodos)) {
     const mes = nombreMes(mesDeFecha(form.fecha)) ?? mesDeFecha(form.fecha)
     agregar('err', `${mes} está cerrado: no admite registros.`)

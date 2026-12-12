@@ -79,6 +79,11 @@ describe('traducirError: códigos de negocio (P0001)', () => {
     ['CARGA_NUM_EN_OTRO_TIPO', 'Un número ya existe en SiFi como otro tipo de documento (factura o nota de crédito).'],
     ['CARGA_FECHA_INVALIDA', 'Un documento tiene una fecha no válida.'],
     ['CARGA_FECHA_FUTURA', 'Un documento tiene una fecha futura.'],
+    ['PRECIO_NEGATIVO', 'Solo las facturas históricas admiten líneas con precio negativo.'],
+    ['BITACORA_INMUTABLE', 'La bitácora no se puede modificar ni borrar.'],
+    ['FECHA_ANTERIOR_A_SISTEMA', 'La fecha es anterior al inicio del sistema.'],
+    ['CARGA_FECHA_ANTERIOR_A_SISTEMA', 'Un documento tiene una fecha anterior al inicio del sistema.'],
+    ['CLIENTE_ES_ALIAS_DE_OTRO', 'El nombre coincide con un alias de otro cliente.'],
     ['CARGA_MES_CERRADO', 'Un documento cae en un mes cerrado.'],
     ['CARGA_CLIENTE_INVALIDO', 'Un documento tiene un cliente que no existe o está inactivo.'],
     ['CARGA_REFERENCIA_INVALIDA', 'Un documento tiene un contrato o proyecto no válido.'],
@@ -321,5 +326,33 @@ describe('textoBloqueoReversion', () => {
     expect(textoBloqueoReversion('tipo_no_soportado', 'egresos')).toBe(MENSAJES_NEGOCIO.LOTE_TIPO_NO_SOPORTADO)
     expect(textoBloqueoReversion('mes_cerrado', '2026-10')).toContain('Oct 2026')
     expect(textoBloqueoReversion('superado', 'F:9002 (L-007)')).toContain('F:9002 (L-007)')
+  })
+})
+
+describe('traducirError: fecha anterior al inicio del sistema', () => {
+  it('FECHA_ANTERIOR_A_SISTEMA con detalle YYYY-MM nombra el mes de inicio', () => {
+    expect(traducirError({ code: 'P0001', message: 'FECHA_ANTERIOR_A_SISTEMA', details: '2025-01' })).toBe(
+      'La fecha es anterior al inicio del sistema (Ene 2025).',
+    )
+  })
+
+  it('FECHA_ANTERIOR_A_SISTEMA con detalle mal formado usa el texto general', () => {
+    expect(traducirError({ code: 'P0001', message: 'FECHA_ANTERIOR_A_SISTEMA', details: 'xx' })).toBe(
+      'La fecha es anterior al inicio del sistema.',
+    )
+  })
+
+  it('CARGA_FECHA_ANTERIOR_A_SISTEMA con F:9001|2025-01 nombra el documento y el mes', () => {
+    expect(traducirError({ code: 'P0001', message: 'CARGA_FECHA_ANTERIOR_A_SISTEMA', details: 'F:9001|2025-01' })).toBe(
+      'Factura 9001: la fecha es anterior al inicio del sistema (Ene 2025).',
+    )
+  })
+
+  it('CARGA_FECHA_ANTERIOR_A_SISTEMA con detalle mal formado usa el texto general', () => {
+    for (const details of ['basura', 'F:9001|no-es-mes', 'F:9001']) {
+      expect(traducirError({ code: 'P0001', message: 'CARGA_FECHA_ANTERIOR_A_SISTEMA', details })).toBe(
+        'Un documento tiene una fecha anterior al inicio del sistema.',
+      )
+    }
   })
 })

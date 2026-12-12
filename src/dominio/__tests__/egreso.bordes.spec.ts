@@ -122,6 +122,19 @@ describe('devoluciones (HU-02.1 Esc. 4)', () => {
 })
 
 describe('fechas límite (HU-02.1 Esc. 3)', () => {
+  it('una fecha anterior al inicio del sistema es un error; la del primer día no', () => {
+    const r = validarEgreso(form({ fecha: '2024-12-31' }), contexto())
+    expect(textos(form({ fecha: '2024-12-31' }))).toContain('La fecha de pago es anterior al inicio del sistema (Ene 2025).')
+    expect(r.errores).toBeGreaterThanOrEqual(1)
+    expect(textos(form({ fecha: '2025-01-01' })).join()).not.toContain('anterior al inicio')
+  })
+
+  it('una fecha inválida sigue dando solo «Fecha de pago inválida.»', () => {
+    const t = textos(form({ fecha: '2024-13-45' }))
+    expect(t).toContain('Fecha de pago inválida.')
+    expect(t.join()).not.toContain('anterior al inicio')
+  })
+
   it('la fecha de hoy es válida y la de mañana es futura', () => {
     expect(validarEgreso(form({ fecha: '2026-12-05' }), contexto()).errores).toBe(0)
     expect(textos(form({ fecha: '2026-12-06' }))).toContain('La fecha de pago no puede ser futura.')

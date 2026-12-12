@@ -1,3 +1,4 @@
+import { exigirFilas } from '@/servicios/escritura'
 import { supabase } from '@/servicios/supabase'
 
 export interface FilaServicio {
@@ -33,6 +34,7 @@ export async function crearServicio(codigo: string, datos: DatosServicio): Promi
 
 /** El código no se edita: es la clave y lo referencian líneas de factura y contratos. */
 export async function actualizarServicio(codigo: string, datos: DatosServicio): Promise<void> {
-  const { error } = await supabase.from('servicios').update(datos).eq('codigo', codigo)
+  const { data, error } = await supabase.from('servicios').update(datos).eq('codigo', codigo).select('codigo')
   if (error) throw error
+  exigirFilas(data)
 }

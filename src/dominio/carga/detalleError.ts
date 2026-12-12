@@ -79,6 +79,10 @@ export function enriquecerMensajeCarga(codigo: string, detalle: string | null): 
       return `${documento}: la fecha no es válida.`
     case 'CARGA_FECHA_FUTURA':
       return `${documento}: la fecha no puede ser futura.`
+    case 'CARGA_FECHA_ANTERIOR_A_SISTEMA': {
+      const mes = extra ? nombreMes(extra) : null
+      return mes ? `${documento}: la fecha es anterior al inicio del sistema (${mes}).` : null
+    }
     case 'CARGA_MES_CERRADO': {
       const mes = extra ? nombreMes(extra) : null
       return mes ? `${documento}: ${mes} está cerrado.` : null

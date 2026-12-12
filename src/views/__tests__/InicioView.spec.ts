@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { abrirInicio, datosDeInicio, desmontar, PENDIENTES, PENDIENTES_AL_DIA, textosDeAcciones } from '@/__tests__/apoyo/montarInicio'
-import { reiniciarSupabaseFalso, responderTabla } from '@/__tests__/apoyo/supabaseFalso'
+import { reiniciarSupabaseFalso, responderTabla, supabaseFalso } from '@/__tests__/apoyo/supabaseFalso'
 import { SUBTITULO_PENDIENTES, TITULO_INICIO } from '@/dominio/inicio'
 
 vi.mock('@/servicios/supabase', async () => ({
@@ -106,6 +106,30 @@ describe('Inicio: KPI del año y movimientos (Esc. 4)', () => {
     await enlace.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('bitacora')
+  })
+})
+
+describe('Inicio: últimos movimientos según bitacora.ver (QA-FUN-03)', () => {
+  it('consulta no ve la sección «Últimos movimientos» ni el enlace a la bitácora, y no se pide v_bitacora', async () => {
+    const { w } = await abrirInicio('/', ['consulta'])
+    expect(w.find('#ini-movimientos').exists()).toBe(false)
+    expect(w.text()).not.toContain('Últimos movimientos')
+    expect(w.text()).not.toContain('Ver bitácora')
+    expect(supabaseFalso.from).not.toHaveBeenCalledWith('v_bitacora')
+  })
+
+  it('consulta sigue viendo las tarjetas de pendientes y los KPI del año', async () => {
+    const { w } = await abrirInicio('/', ['consulta'])
+    expect(w.findAll('.app-pcard')).toHaveLength(6)
+    expect(w.findAll('.itu-kpi')).toHaveLength(4)
+    expect(w.get('#ini-kpi').text()).toContain('Año 2026 a la fecha')
+    expect(w.findAll('.itu-kpi')[0]!.find('.itu-kpi__value').text()).toBe('$12,500')
+  })
+
+  it.each(['admin', 'finanzas', 'operaciones', 'gerencia'])('%s sí ve los 8 movimientos y pide v_bitacora', async (rol) => {
+    const { w } = await abrirInicio('/', [rol])
+    expect(w.findAll('#ini-movimientos tbody tr')).toHaveLength(8)
+    expect(supabaseFalso.from).toHaveBeenCalledWith('v_bitacora')
   })
 })
 

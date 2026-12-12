@@ -1,3 +1,4 @@
+import { exigirFilas } from '@/servicios/escritura'
 import { supabase } from '@/servicios/supabase'
 
 /** Fila de v_proyectos (costos reales y desvío ya calculados en la base). */
@@ -53,6 +54,7 @@ export async function crearProyecto(datos: DatosProyecto): Promise<void> {
 }
 
 export async function actualizarProyecto(id: number, datos: DatosProyecto): Promise<void> {
-  const { error } = await supabase.from('proyectos').update(datos).eq('id', id)
+  const { data, error } = await supabase.from('proyectos').update(datos).eq('id', id).select('id')
   if (error) throw error
+  exigirFilas(data)
 }

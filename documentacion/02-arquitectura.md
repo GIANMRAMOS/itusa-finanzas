@@ -261,6 +261,13 @@ Los maestros simples (servicios, contratos, proyectos, técnicos y categorías) 
 ## Seguridad (resumen)
 
 - **RLS activo en todas las tablas.** No hay acceso anónimo y sin sesión no se lee nada.
+- **Lectura por rol (migración 014):** `bitacora`, `egresos`, `facturas`, `factura_lineas`, `notas_credito`, `nota_credito_lineas`, `lotes` y `lote_documentos` solo las leen `admin`, `finanzas`, `operaciones` y `gerencia`; `consulta` no las lee por API. El resto de las tablas sigue abierto a cualquier usuario activo.
+- **Excepción al patrón «toda vista es `security_invoker`» (Gate 1 de la 014, opción A1):** cuatro vistas leen con los permisos de su dueño (`security_invoker = false`): `v_periodos`, `v_resultado_mes`, `v_pendientes_inicio` y `v_reporte_clientes_mes`.
+  - **Razón:** `consulta` ve en Inicio (tarjetas y KPI), Horas y Productividad agregados que salen de egresos, facturas y notas, pero ya no puede leer ese detalle.
+  - **Lista cerrada:** una vista nueva debe ser `security_invoker = true`; `humo_correcciones_qa` falla si aparece otra sin esa opción.
+  - **Salvaguardas:** siguen filtrando por `interno.usuario_activo()` (usa `auth.uid()`, no `current_user`), `anon` no tiene `select` y nada de lo que devuelven es detalle por fila de las 8 tablas.
+  - **Riesgo aceptado:** el asesor de seguridad de Supabase las marca como 0010 (`security_definer_view`).
+  - **Cuidado al escribir estas vistas:** una vista invoker anidada (por ejemplo `v_egresos`) aplica el RLS de quien consulta, aunque la vista de arriba lea como dueño. Por eso no deben apoyarse en vistas invoker que lean tablas restringidas: se expande la consulta en línea.
 - **Escrituras:**
   - Las tablas de movimientos se escriben **solo** por RPC: se revocan los permisos directos de `insert`, `update` y `delete` al rol `authenticated`.
   - Cada RPC valida el rol con `tiene_rol()` al inicio.

@@ -6,7 +6,7 @@
  */
 import { redondear2 } from '../../dinero'
 import { mesDeFecha, nombreMes } from '../../fechas'
-import { mesCerrado } from '../../periodos'
+import { antesDelInicio, FECHA_INICIO_SISTEMA, mesCerrado } from '../../periodos'
 import type { Hallazgo } from '../../validacion'
 import { resolverClientes, resolverServicios } from './correspondencias'
 import { compararDocumento, soloCambiaDescripcion } from './diferencias'
@@ -192,6 +192,10 @@ function validarDocumento(documento: DocumentoQbo, entorno: Entorno): DocumentoV
   const hallazgos: Hallazgo[] = [...documento.hallazgos, ...hallazgosDeNumero(documento, tipo, entorno)]
   if (documento.fecha !== null && documento.fecha > entorno.contexto.hoy) {
     hallazgos.push(error('La fecha no puede ser futura'))
+  }
+  if (documento.fecha !== null && antesDelInicio(documento.fecha)) {
+    const inicio = nombreMes(FECHA_INICIO_SISTEMA.slice(0, 7)) ?? FECHA_INICIO_SISTEMA
+    hallazgos.push(error(`La fecha es anterior al inicio del sistema (${inicio})`))
   }
   const cliente = hallazgosDeCliente(documento, entorno)
   const lineas = validarLineas(documento, entorno)

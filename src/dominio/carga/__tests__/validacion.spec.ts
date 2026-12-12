@@ -98,6 +98,13 @@ describe('validarCarga · documentos nuevos y errores', () => {
     expect(textos(r).join()).toContain('ya existe en SiFi como una nota de crédito')
   })
 
+  it('fecha anterior al inicio del sistema es error; la de 2025 no lo es', () => {
+    const antes = validar([{ cliente: 'Cliente Uno SA', filas: [{ num: 1, fecha: '01/15/2024', monto: '10.00' }] }])
+    expect(textos(antes).join()).toContain('La fecha es anterior al inicio del sistema (Ene 2025)')
+    const despues = validar([{ cliente: 'Cliente Uno SA', filas: [{ num: 1, fecha: '01/15/2025', monto: '10.00' }] }])
+    expect(textos(despues).join()).not.toContain('anterior al inicio')
+  })
+
   it('fecha futura es error; fecha inválida es error', () => {
     const futura = validar([{ cliente: 'Cliente Uno SA', filas: [{ num: 1, fecha: '12/09/2026', monto: '10.00' }] }])
     expect(textos(futura).join()).toContain('futura')

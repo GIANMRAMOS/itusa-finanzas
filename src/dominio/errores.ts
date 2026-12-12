@@ -90,6 +90,11 @@ export type CodigoNegocio =
   | 'LOTE_MES_CERRADO'
   | 'LOTE_CON_NOTAS'
   | 'CARGAS_QUICKBOOKS_EXISTEN'
+  | 'PRECIO_NEGATIVO'
+  | 'BITACORA_INMUTABLE'
+  | 'FECHA_ANTERIOR_A_SISTEMA'
+  | 'CARGA_FECHA_ANTERIOR_A_SISTEMA'
+  | 'CLIENTE_ES_ALIAS_DE_OTRO'
 
 const MENSAJE_GENERICO = 'No se pudo completar la acción. Intenta de nuevo.'
 const MENSAJE_CONEXION = 'No se pudo conectar con el servidor. Revisa tu conexión.'
@@ -184,6 +189,11 @@ export const MENSAJES_NEGOCIO: Record<CodigoNegocio, string> = {
   LOTE_CON_NOTAS:
     'No se puede revertir: hay notas de crédito de otro lote que apuntan a facturas de este lote. Revierte primero el lote de esas notas.',
   CARGAS_QUICKBOOKS_EXISTEN: 'Hay cargas de QuickBooks registradas: revierte los lotes desde la aplicación antes de deshacer esta migración.',
+  PRECIO_NEGATIVO: 'Solo las facturas históricas admiten líneas con precio negativo.',
+  BITACORA_INMUTABLE: 'La bitácora no se puede modificar ni borrar.',
+  FECHA_ANTERIOR_A_SISTEMA: 'La fecha es anterior al inicio del sistema.',
+  CARGA_FECHA_ANTERIOR_A_SISTEMA: 'Un documento tiene una fecha anterior al inicio del sistema.',
+  CLIENTE_ES_ALIAS_DE_OTRO: 'El nombre coincide con un alias de otro cliente.',
 }
 
 const MENSAJES_CODIGO: Record<string, string> = {
@@ -255,6 +265,10 @@ function enriquecerMensaje(codigo: CodigoNegocio, detalles: string | undefined):
     case 'SUBCATEGORIA_OTRA_CATEGORIA': {
       const [subcategoria, categoria] = (detalle ?? '').split('|').map((t) => t.trim())
       return subcategoria && categoria ? `La subcategoría ${subcategoria} no pertenece a ${categoria}.` : null
+    }
+    case 'FECHA_ANTERIOR_A_SISTEMA': {
+      const mes = mesDeDetalle(detalle)
+      return mes ? `La fecha es anterior al inicio del sistema (${mes}).` : null
     }
     case 'SERVICIO_NO_EXISTE':
       return detalle ? `El código de servicio ${detalle} no existe.` : null

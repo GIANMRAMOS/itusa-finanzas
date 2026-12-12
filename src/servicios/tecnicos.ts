@@ -1,3 +1,4 @@
+import { exigirFilas } from '@/servicios/escritura'
 import { supabase } from '@/servicios/supabase'
 
 /** Fila de tecnicos: el técnico con el costo hora registrado por Finanzas. */
@@ -40,6 +41,7 @@ export async function crearTecnico(datos: DatosTecnico): Promise<void> {
 }
 
 export async function actualizarTecnico(id: number, datos: DatosTecnico): Promise<void> {
-  const { error } = await supabase.from('tecnicos').update(datos).eq('id', id)
+  const { data, error } = await supabase.from('tecnicos').update(datos).eq('id', id).select('id')
   if (error) throw error
+  exigirFilas(data)
 }
