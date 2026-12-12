@@ -1,13 +1,12 @@
 /**
  * Bordes y textos exactos de las reglas de egresos (EP-02) que no cubre egreso.spec.ts:
- * umbral configurable, devoluciones, fechas límite, márgenes en el borde, líneas propuestas,
+ * umbral configurable, devoluciones, fechas límite, vínculo a contrato o proyecto,
  * combinación de filtros y acciones por situación (D11).
  */
 import { describe, expect, it } from 'vitest'
 import {
   filtrarEgresos,
   formEgresoVacio,
-  lineaPropuesta,
   montoEfectivo,
   posibleDuplicado,
   quedaPendiente,
@@ -18,9 +17,7 @@ import {
   type CategoriaEgreso,
   type ContextoEgreso,
   type EgresoListado,
-  type FacturaVinculable,
   type FormEgreso,
-  type LineaVinculable,
 } from '../egreso'
 
 const categorias: CategoriaEgreso[] = [
@@ -29,13 +26,6 @@ const categorias: CategoriaEgreso[] = [
   { id: 3, categoria: 'Gastos de Proyectos', subcategoria: 'Subcontratistas', naturaleza: 'directo', grupo: 'tecnicos_subcontratistas', activo: true },
   { id: 4, categoria: 'Gastos de Proyectos', subcategoria: 'Otros directos', naturaleza: 'directo', grupo: 'otros_directos', activo: true },
 ]
-const lineas: LineaVinculable[] = [
-  { id: 11, n: 1, servicio_codigo: 'MI:MS:HW', subtotal: 300, margen: 300 },
-  { id: 12, n: 2, servicio_codigo: 'CI:MS:LA', subtotal: 500, margen: 500 },
-]
-const factura: FacturaVinculable = {
-  id: 1, num: 3884, fecha: '2026-11-20', estado: 'emitida', segmento: 'recurrente', referencia: null, total: 800, cliente_efectivo_nombre: 'Brickell',
-}
 const contexto = (extra: Partial<ContextoEgreso> = {}): ContextoEgreso => ({
   hoy: '2026-12-05',
   periodos: [{ mes: '2026-09-01', estado: 'cerrado' }],
@@ -47,9 +37,8 @@ const contexto = (extra: Partial<ContextoEgreso> = {}): ContextoEgreso => ({
     { id: 2, activo: true },
     { id: 3, activo: false },
   ],
-  contratos: [],
+  contratos: [{ codigo: 'CTR-007', cliente_id: 1 }],
   proyectos: [],
-  factura: { buscada: '3884', fila: factura, lineas },
   ...extra,
 })
 const form = (extra: Partial<FormEgreso> = {}): FormEgreso => ({
@@ -59,7 +48,9 @@ const form = (extra: Partial<FormEgreso> = {}): FormEgreso => ({
   monto: '100',
   categoria: 'Gastos de Proyectos',
   subcategoriaId: '1',
-  facturaNum: '3884',
+  modo: 'referencia',
+  clienteId: '1',
+  referencia: 'CTR-007',
   ...extra,
 })
 const textos = (f: FormEgreso, c = contexto()): string[] => validarEgreso(f, c).hallazgos.map((h) => h.texto)
@@ -89,7 +80,7 @@ describe('umbral de aprobación (HU-02.1 Esc. 1 y 2)', () => {
   })
 
   it('sin errores y sin advertencias el resumen es "Listo para registrar."; con el aviso de pendiente sigue sin ser advertencia', () => {
-    const r = validarEgreso(form({ monto: '2310' }), contexto({ factura: { buscada: '3884', fila: factura, lineas: [{ ...lineas[0]!, margen: 5000 }] } }))
+    const r = validarEgreso(form({ monto: '2310' }), contexto())
     expect(r.hallazgos[0]).toEqual({ tipo: 'ok', texto: 'Listo para registrar.' })
     expect(r.advertencias).toBe(0)
   })
@@ -159,64 +150,11 @@ describe('fechas límite (HU-02.1 Esc. 3)', () => {
   })
 })
 
-describe('vínculo a factura: bordes (HU-02.2)', () => {
-  it('margen que queda exactamente en $0 no avisa; un centavo menos sí', () => {
-    expect(textos(form({ monto: '300' })).some((t) => t.includes('margen negativo'))).toBe(false)
-    expect(textos(form({ monto: '300.01' }))).toContain('La línea 3884-1 quedaría con margen negativo (-$0.01).')
-  })
-
-  it('una factura emitida sin líneas da el error propio', () => {
-    const ctx = contexto({ factura: { buscada: '3884', fila: factura, lineas: [] } })
-    expect(textos(form(), ctx)).toContain('La factura 3884 no tiene líneas.')
-  })
-
-  it('una búsqueda vieja (otro número) cuenta como factura inexistente', () => {
-    const ctx = contexto({ factura: { buscada: '3885', fila: factura, lineas } })
-    expect(textos(form({ facturaNum: '3884' }), ctx)).toContain('La factura 3884 no existe.')
-  })
-
-  it('el costo de técnicos propone la línea LA y no avisa por tipo', () => {
-    const r = validarEgreso(form({ subcategoriaId: '3', monto: '100' }), contexto())
-    expect(r.lineaElegida?.n).toBe(2)
-    expect(r.hallazgos.some((h) => h.texto.includes('es de tipo'))).toBe(false)
-  })
-
-  it('un costo "otros directos" (sin tipo de línea) usa la primera línea y no avisa por tipo', () => {
-    const r = validarEgreso(form({ subcategoriaId: '4', monto: '100' }), contexto())
-    expect(r.lineaElegida?.n).toBe(1)
-    expect(r.hallazgos.some((h) => h.texto.includes('es de tipo'))).toBe(false)
-  })
-
-  it('el tipo distinto avisa con el nombre del grupo: Técnicos contra una línea de Hardware', () => {
-    expect(textos(form({ subcategoriaId: '3', lineaN: '1' }))).toContain(
-      'La línea 3884-1 es de tipo Hardware y el costo es de Técnicos y subcontratistas.',
-    )
-  })
-
-  it('el aviso de tipo y el de margen pueden salir juntos y ninguno bloquea', () => {
-    const r = validarEgreso(form({ subcategoriaId: '2', monto: '900', lineaN: '1' }), contexto())
-    expect(r.errores).toBe(0)
-    expect(r.advertencias).toBe(2)
-    expect(r.hallazgos[0]?.texto).toBe('Sin errores. Revisa las advertencias.')
-  })
-
-  it('lineaPropuesta elige la de mayor margen del tipo y, si empatan, la primera', () => {
-    const l = [
-      { id: 1, n: 1, servicio_codigo: 'A:B:LI', subtotal: 1, margen: 10 },
-      { id: 2, n: 2, servicio_codigo: 'A:B:LI', subtotal: 1, margen: 10 },
-      { id: 3, n: 3, servicio_codigo: 'A:B:LI', subtotal: 1, margen: 5 },
-    ]
-    expect(lineaPropuesta(l, 'licencias')?.n).toBe(1)
-    expect(lineaPropuesta([], 'licencias')).toBeNull()
-    expect(lineaPropuesta([{ id: 9, n: 1, servicio_codigo: null, subtotal: null, margen: 0 }], 'licencias')?.n).toBe(1)
-  })
-})
-
 describe('vínculo a contrato o proyecto (HU-02.2 Esc. 6)', () => {
   const ctx = contexto({ contratos: [{ codigo: 'CTR-007', cliente_id: 1 }], proyectos: [{ codigo: 'PRY-1287', cliente_id: 2 }] })
 
   it('sin cliente pero con referencia solo pide el cliente', () => {
-    const t = textos(form({ modo: 'referencia', referencia: 'CTR-007' }), ctx)
+    const t = textos(form({ modo: 'referencia', clienteId: '', referencia: 'CTR-007' }), ctx)
     expect(t).toContain('Elige el cliente del vínculo.')
     expect(t).not.toContain('Elige el contrato o proyecto.')
   })
@@ -231,10 +169,9 @@ describe('vínculo a contrato o proyecto (HU-02.2 Esc. 6)', () => {
   })
 
   it('el modo "ninguno" no pide nada del vínculo y solo advierte', () => {
-    const r = validarEgreso(form({ modo: 'ninguno', facturaNum: '' }), ctx)
+    const r = validarEgreso(form({ modo: 'ninguno', clienteId: '', referencia: '' }), ctx)
     expect(r.errores).toBe(0)
     expect(r.advertencias).toBe(1)
-    expect(r.lineaElegida).toBeNull()
   })
 })
 
@@ -244,9 +181,9 @@ describe('subcategoría (HU-02.1 Esc. 3)', () => {
   })
 
   it('sin subcategoría válida no se valida el vínculo (un error a la vez)', () => {
-    const t = textos(form({ subcategoriaId: '', facturaNum: '99999' }))
+    const t = textos(form({ subcategoriaId: '', clienteId: '', referencia: 'CTR-99999' }))
     expect(t).toContain('Elige una subcategoría.')
-    expect(t.some((x) => x.includes('99999'))).toBe(false)
+    expect(t.some((x) => x.includes('CTR-99999'))).toBe(false)
   })
 
   it('con varios errores el resumen "Listo" no aparece y el conteo es el real', () => {

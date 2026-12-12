@@ -67,3 +67,9 @@ export function sonParecidos(a: string, b: string): boolean {
 export function contarLetras(texto: string): number {
   return (texto.match(/[A-Za-zÁÉÍÓÚÑáéíóúñ]/g) ?? []).length
 }
+
+/** Texto vacío o solo espacios → null; el resto, tal cual. */
+export const textoONulo = (valor: string | null): string | null => (valor === null || valor.trim() === '' ? null : valor)
+
+/** Los formularios aceptan coma decimal (parsearNumero); la BD solo entiende el punto. */
+export const numeroParaBd = (valor: string | null): string | null => textoONulo(valor)?.trim().replace(',', '.') ?? null

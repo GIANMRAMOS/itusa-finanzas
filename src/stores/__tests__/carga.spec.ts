@@ -28,7 +28,7 @@ function archivo(texto: string, nombre = 'reporte.csv'): ArchivoLeible {
 
 const contextoBase: servicio.ContextoBaseCarga = {
   hoy: '2026-12-08',
-  clientes: [{ id: 7, nombre: 'Cliente Uno SA', estado: 'activo', unificadoEn: null, alias: [] }],
+  clientes: [{ id: 7, nombre: 'Cliente Uno SA', estado: 'activo', alias: [] }],
   servicios: [{ codigo: 'BI:OI:HW', nombre: 'Equipo', activo: true, notas: null }],
   aliasServicios: [],
   periodos: [{ mes: '2026-12-01', estado: 'abierto' }],

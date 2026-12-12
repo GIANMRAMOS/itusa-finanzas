@@ -43,7 +43,6 @@ const columnas: Columna<FilaEgreso>[] = [
   { clave: 'subcategoria', etiqueta: 'Subcategoría', valor: (f) => f.subcategoria },
   { clave: 'naturaleza', etiqueta: 'Naturaleza', valor: (f) => NATURALEZA[f.naturaleza] ?? f.naturaleza },
   { clave: 'cliente', etiqueta: 'Cliente', valor: (f) => f.cliente_efectivo_nombre ?? '—' },
-  { clave: 'linea', etiqueta: 'Línea de servicio', valor: (f) => f.linea_nombre_corto ?? '—' },
   { clave: 'vinculo', etiqueta: 'Vínculo', valor: (f) => textoVinculo(f) },
   { clave: 'estado', etiqueta: 'Estado', valor: (f) => ESTADO_EGRESO[f.estado] ?? f.estado },
   { clave: 'monto', etiqueta: 'Monto', numerica: true, valor: monto, orden: (f) => f.monto },

@@ -95,7 +95,6 @@ describe('cargar', () => {
     await store.inicializar()
     await store.cargar('contratos')
     expect(lecturas.listarContratosMes).toHaveBeenCalledWith({ desde: '2026-01-01', hasta: '2026-12-01' })
-    expect(lecturas.listarResultadoRango).not.toHaveBeenCalled()
     expect(lecturas.listarServiciosMes).not.toHaveBeenCalled()
     expect(lecturas.listarTecnicosMes).not.toHaveBeenCalled()
     expect(contratos.cargar).toHaveBeenCalled()
@@ -103,32 +102,27 @@ describe('cargar', () => {
     expect(store.estado).toBe('lista')
   })
 
-  it('resumen lee resultado, servicios, segmentos, categorías, técnicos y el maestro de técnicos', async () => {
+  it('servicio lee servicios y categorías, y nada más', async () => {
+    const { contratos, tecnicos } = preparar()
+    const store = useReportesStore()
+    await store.inicializar()
+    await store.cargar('servicio')
+    expect(lecturas.listarServiciosMes).toHaveBeenCalledTimes(1)
+    expect(lecturas.listarCategoriasMes).toHaveBeenCalledTimes(1)
+    expect(lecturas.listarContratosMes).not.toHaveBeenCalled()
+    expect(lecturas.listarTecnicosMes).not.toHaveBeenCalled()
+    expect(contratos.cargar).not.toHaveBeenCalled()
+    expect(tecnicos.cargar).not.toHaveBeenCalled()
+  })
+
+  it('productividad lee técnicos y clientes por mes y el maestro de técnicos', async () => {
     const { tecnicos } = preparar()
     const store = useReportesStore()
     await store.inicializar()
-    await store.cargar('resumen')
-    for (const leer of [
-      lecturas.listarResultadoRango,
-      lecturas.listarServiciosMes,
-      lecturas.listarSegmentosMes,
-      lecturas.listarCategoriasMes,
-      lecturas.listarTecnicosMes,
-    ]) {
-      expect(leer).toHaveBeenCalledTimes(1)
-    }
-    expect(lecturas.listarClientesMes).not.toHaveBeenCalled()
-    expect(tecnicos.cargar).toHaveBeenCalled()
-  })
-
-  it('productividad reutiliza técnicos ya leídos del resumen y lee clientes', async () => {
-    preparar()
-    const store = useReportesStore()
-    await store.inicializar()
-    await store.cargar('resumen')
     await store.cargar('productividad')
     expect(lecturas.listarTecnicosMes).toHaveBeenCalledTimes(1)
     expect(lecturas.listarClientesMes).toHaveBeenCalledTimes(1)
+    expect(tecnicos.cargar).toHaveBeenCalled()
   })
 
   it('con el mismo rango no relee; con otro rango, sí; forzar relee', async () => {
@@ -199,40 +193,36 @@ describe('cargar', () => {
   })
 })
 
-describe('pestañas que comparten conjuntos de datos', () => {
-  it('abrir Resumen y luego Por servicio con el mismo rango deja Por servicio en "lista" sin releer', async () => {
+describe('pestañas independientes', () => {
+  it('abrir una pestaña no marca como cargadas a las otras', async () => {
     preparar()
     const store = useReportesStore()
     await store.inicializar()
-    await store.cargar('resumen')
-    expect(store.estados.servicio).toBe('inicial')
     await store.cargar('servicio')
     expect(store.estados.servicio).toBe('lista')
-    expect(store.errores.servicio).toBeNull()
-    expect(store.estado).toBe('lista')
+    expect(store.estados.contratos).toBe('inicial')
+    expect(store.estados.productividad).toBe('inicial')
+  })
+
+  it('volver a una pestaña ya leída con el mismo rango no relee', async () => {
+    preparar()
+    const store = useReportesStore()
+    await store.inicializar()
+    await store.cargar('servicio')
+    await store.cargar('contratos')
+    await store.cargar('servicio')
     expect(lecturas.listarServiciosMes).toHaveBeenCalledTimes(1)
     expect(lecturas.listarCategoriasMes).toHaveBeenCalledTimes(1)
+    expect(store.estado).toBe('lista')
   })
 
-  it('una pestaña con error previo queda sin error cuando otra ya trajo sus datos', async () => {
-    preparar()
-    const store = useReportesStore()
-    await store.inicializar()
-    store.errores.servicio = 'viejo'
-    store.estados.servicio = 'error'
-    await store.cargar('resumen')
-    await store.cargar('servicio')
-    expect(store.estados.servicio).toBe('lista')
-    expect(store.errores.servicio).toBeNull()
-  })
-
-  it('si la lectura del Resumen falló, Por servicio vuelve a leer lo que falta', async () => {
+  it('si la lectura de una pestaña falló, al reintentar vuelve a leer lo que falta', async () => {
     preparar()
     lecturas.listarServiciosMes.mockRejectedValueOnce(new Error('sin red'))
     const store = useReportesStore()
     await store.inicializar()
-    await store.cargar('resumen')
-    expect(store.estados.resumen).toBe('error')
+    await store.cargar('servicio')
+    expect(store.estados.servicio).toBe('error')
     await store.cargar('servicio')
     expect(store.estados.servicio).toBe('lista')
     expect(lecturas.listarServiciosMes).toHaveBeenCalledTimes(2)
@@ -243,7 +233,7 @@ describe('pestañas que comparten conjuntos de datos', () => {
     preparar()
     const store = useReportesStore()
     await store.inicializar()
-    await store.cargar('resumen')
+    await store.cargar('servicio')
     store.cambiarHasta('06')
     await store.cargar('servicio')
     expect(lecturas.listarServiciosMes).toHaveBeenCalledTimes(2)
@@ -252,20 +242,20 @@ describe('pestañas que comparten conjuntos de datos', () => {
 })
 
 describe('respuestas viejas al cambiar rápido el rango', () => {
-  it('la respuesta lenta del rango anterior no pisa los datos ni el estado del rango nuevo (resumen)', async () => {
+  it('la respuesta lenta del rango anterior no pisa los datos ni el estado del rango nuevo (servicio)', async () => {
     preparar()
     const lenta = diferida<never[]>()
-    lecturas.listarResultadoRango.mockReturnValueOnce(lenta.promesa as never)
-    lecturas.listarResultadoRango.mockResolvedValueOnce([{ mes: '2026-03-01' }] as never)
+    lecturas.listarServiciosMes.mockReturnValueOnce(lenta.promesa as never)
+    lecturas.listarServiciosMes.mockResolvedValueOnce([{ mes: '2026-03-01' }] as never)
     const store = useReportesStore()
     await store.inicializar()
-    const primera = store.cargar('resumen')
+    const primera = store.cargar('servicio')
     store.cambiarHasta('03')
-    await store.cargar('resumen')
+    await store.cargar('servicio')
     lenta.resolver([{ mes: '2026-12-01' }] as never)
     await primera
-    expect(store.datos.resultados).toEqual([{ mes: '2026-03-01' }])
-    expect(store.estados.resumen).toBe('lista')
+    expect(store.datos.servicios).toEqual([{ mes: '2026-03-01' }])
+    expect(store.estados.servicio).toBe('lista')
   })
 
   it('un error tardío del rango anterior no marca error en el rango nuevo', async () => {

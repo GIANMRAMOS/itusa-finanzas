@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { abrirInicio, datosDeInicio, desmontar, PENDIENTES_AL_DIA, textosDeAcciones } from '@/__tests__/apoyo/montarInicio'
+import { abrirInicio, datosDeInicio, desmontar, PENDIENTES, PENDIENTES_AL_DIA, textosDeAcciones } from '@/__tests__/apoyo/montarInicio'
 import { reiniciarSupabaseFalso, responderTabla } from '@/__tests__/apoyo/supabaseFalso'
 import { SUBTITULO_PENDIENTES, TITULO_INICIO } from '@/dominio/inicio'
 
@@ -21,7 +21,7 @@ beforeEach(() => {
 afterEach(desmontar)
 
 const TITULOS = [
-  'Egresos por aprobar', 'Facturas en borrador', 'Costos directos sin vínculo en meses abiertos', 'Horas a demanda sin facturar',
+  'Egresos por aprobar', 'Costos directos sin vínculo en meses abiertos',
   'Contratos vencidos, por vencer o sin fin', 'Proyectos en curso sin presupuesto', 'Técnicos sin costo hora', 'Clientes posiblemente duplicados',
 ]
 
@@ -33,7 +33,7 @@ describe('Inicio: encabezado y pendientes', () => {
     expect(w.text()).toContain(SUBTITULO_PENDIENTES)
   })
 
-  it('muestra las 8 tarjetas en el orden del prototipo', async () => {
+  it('muestra las 6 tarjetas en el orden del prototipo', async () => {
     const { w } = await abrirInicio('/', ['gerencia'])
     expect(w.findAll('.app-pcard__l').map((t) => t.text())).toEqual(TITULOS)
   })
@@ -48,32 +48,26 @@ describe('Inicio: encabezado y pendientes', () => {
     expect(tarjeta.find('a').text()).toContain('Resolver')
   })
 
-  it('Esc. 2: con 0 borradores la tarjeta queda "Al día" con "Ver"', async () => {
+  it('Esc. 2: con 0 egresos por aprobar la tarjeta queda "Al día" con "Ver"', async () => {
+    responderTabla('v_pendientes_inicio', { ...PENDIENTES, egresos_por_aprobar_n: 0 })
     const { w } = await abrirInicio('/', ['gerencia'])
-    const tarjeta = w.findAll('.app-pcard')[1]!
+    const tarjeta = w.findAll('.app-pcard')[0]!
     expect(tarjeta.find('.app-pcard__n').text()).toBe('0')
     expect(tarjeta.classes()).toContain('ok')
     expect(tarjeta.find('.app-pcard__note').text()).toBe('Al día')
     expect(tarjeta.find('a').text()).toContain('Ver')
   })
 
-  it('la tarjeta de horas muestra las horas y los tickets por facturar', async () => {
-    const { w } = await abrirInicio('/', ['gerencia'])
-    const tarjeta = w.findAll('.app-pcard')[3]!
-    expect(tarjeta.find('.app-pcard__n').text()).toBe('2.75 h')
-    expect(tarjeta.text()).toContain('3 tickets · $178.75 por facturar')
-  })
-
   it('la tarjeta de duplicados cuenta clientes con parecidos (Reardon Yacht y Reardon Yatch)', async () => {
     const { w } = await abrirInicio('/', ['gerencia'])
-    expect(w.findAll('.app-pcard')[7]!.find('.app-pcard__n').text()).toBe('2')
+    expect(w.findAll('.app-pcard')[5]!.find('.app-pcard__n').text()).toBe('2')
   })
 
-  it('con todo al día, las 8 tarjetas dicen "Al día" y ninguna "Afecta el cierre"', async () => {
+  it('con todo al día, las 6 tarjetas dicen "Al día" y ninguna "Afecta el cierre"', async () => {
     responderTabla('v_pendientes_inicio', PENDIENTES_AL_DIA)
     responderTabla('v_clientes_listado', [])
     const { w } = await abrirInicio('/', ['gerencia'])
-    expect(w.findAll('.app-pcard.ok')).toHaveLength(8)
+    expect(w.findAll('.app-pcard.ok')).toHaveLength(6)
     expect(w.text()).not.toContain('Afecta el cierre')
     expect(w.text()).toContain('Todos los meses están cerrados')
   })
@@ -116,18 +110,23 @@ describe('Inicio: KPI del año y movimientos (Esc. 4)', () => {
 })
 
 describe('Inicio: accesos rápidos por permiso', () => {
-  it('el analista ve los cuatro accesos', async () => {
-    await abrirInicio('/', ['analista'])
+  it('finanzas ve los accesos a registrar un egreso y a la carga masiva', async () => {
+    await abrirInicio('/', ['finanzas'])
     const textos = textosDeAcciones()
-    for (const t of ['Nueva factura', 'Registrar egreso', 'Registrar horas', 'Carga masiva']) expect(textos).toContain(t)
+    for (const t of ['Registrar egreso', 'Carga masiva']) expect(textos).toContain(t)
   })
 
-  it.each(['aprobador', 'cierre', 'maestros', 'gerencia', 'admin'])('%s ve Inicio sin accesos rápidos', async (rol) => {
+  it.each(['operaciones', 'gerencia', 'consulta'])('%s ve Inicio sin accesos rápidos', async (rol) => {
     const { w } = await abrirInicio('/', [rol])
-    expect(w.findAll('.app-pcard')).toHaveLength(8)
-    const textos = textosDeAcciones()
-    for (const t of ['Nueva factura', 'Registrar egreso', 'Registrar horas']) expect(textos).not.toContain(t)
+    expect(w.findAll('.app-pcard')).toHaveLength(6)
+    expect(textosDeAcciones()).not.toContain('Registrar egreso')
     expect(w.get('.app-head').text()).not.toContain('Carga masiva')
+  })
+
+  it('Inicio ya no ofrece "Nueva factura" ni "Registrar horas"', async () => {
+    await abrirInicio('/', ['finanzas'])
+    const textos = textosDeAcciones()
+    for (const t of ['Nueva factura', 'Registrar horas']) expect(textos).not.toContain(t)
   })
 })
 
@@ -144,6 +143,6 @@ describe('Inicio: errores de carga', () => {
     responderTabla('v_bitacora', null, { message: 'Failed to fetch' })
     const { w } = await abrirInicio('/', ['gerencia'])
     expect(w.find('.itu-note--error').exists()).toBe(true)
-    expect(w.findAll('.app-pcard')).toHaveLength(8)
+    expect(w.findAll('.app-pcard')).toHaveLength(6)
   })
 })

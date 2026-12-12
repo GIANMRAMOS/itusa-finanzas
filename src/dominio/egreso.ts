@@ -3,15 +3,14 @@
  * prototipo, calcula el monto y el estado de aprobación, filtra el listado y decide qué se puede
  * hacer con un egreso. La base de datos es la autoridad: aquí solo se adelanta el aviso al usuario.
  */
-import { GRUPO, NATURALEZA, TIPOS_SERVICIO, TIPO_DE_GRUPO } from './catalogos'
+import { NATURALEZA } from './catalogos'
 import { formatoMoneda, formatoMonedaEntera, parsearNumero, redondear2 } from './dinero'
-import { diasEntre, mesDeFecha, nombreMes } from './fechas'
-import { esFechaIso, segmentoCorto } from './factura'
+import { diasEntre, esFechaIso, mesDeFecha, nombreMes } from './fechas'
 import { mesCerrado, type PeriodoMes } from './periodos'
 import { normalizar } from './texto'
 import { hayAdvertencias, hayErrores, type Hallazgo } from './validacion'
 
-export type ModoVinculo = 'factura' | 'referencia' | 'ninguno'
+export type ModoVinculo = 'referencia' | 'ninguno'
 
 export interface FormEgreso {
   fecha: string
@@ -25,9 +24,6 @@ export interface FormEgreso {
   categoria: string
   subcategoriaId: string
   modo: ModoVinculo
-  facturaNum: string
-  /** Número de línea dentro de la factura ('2'); vacío = la propuesta por el grupo. */
-  lineaN: string
   clienteId: string
   /** Código del contrato (CTR-007) o del proyecto (PRY-1287); vacío si no se eligió. */
   referencia: string
@@ -53,34 +49,6 @@ export interface EgresoResumen {
   estado: string
 }
 
-/** Factura que se puede elegir como vínculo (fila de v_facturas_listado). */
-export interface FacturaVinculable {
-  id: number
-  num: number
-  fecha: string
-  estado: string
-  segmento: string
-  referencia: string | null
-  total: number
-  cliente_efectivo_nombre: string
-}
-
-/** Línea de factura que se puede elegir como vínculo (fila de v_factura_lineas). */
-export interface LineaVinculable {
-  id: number
-  n: number
-  servicio_codigo: string | null
-  subtotal: number | null
-  margen: number
-}
-
-export interface FacturaBuscada {
-  /** Número que se buscó, tal como se escribió (sin espacios). */
-  buscada: string
-  fila: FacturaVinculable | null
-  lineas: readonly LineaVinculable[]
-}
-
 export interface ContextoEgreso {
   hoy: string
   periodos: readonly PeriodoMes[]
@@ -91,8 +59,6 @@ export interface ContextoEgreso {
   proveedores: readonly { id: number; activo: boolean }[]
   contratos: readonly { codigo: string; cliente_id: number }[]
   proyectos: readonly { codigo: string; cliente_id: number }[]
-  /** Resultado de la última búsqueda de factura; null si aún no se ha buscado ninguna. */
-  factura: FacturaBuscada | null
 }
 
 export interface ResultadoValidacionEgreso {
@@ -103,7 +69,6 @@ export interface ResultadoValidacionEgreso {
   /** Monto con signo (la devolución es negativa); null si el texto no es un número. */
   monto: number | null
   subcategoria: CategoriaEgreso | null
-  lineaElegida: LineaVinculable | null
   /** El monto llega al umbral: el egreso necesita aprobación. */
   pendiente: boolean
 }
@@ -120,7 +85,7 @@ const CHIP_SIN_VINCULO = 'Directos sin vínculo en meses abiertos'
 /** Margen de días en que dos egresos iguales se consideran un posible duplicado. */
 const DIAS_DUPLICADO = 3
 
-/** Formulario nuevo: fecha de hoy y vínculo a factura (el modo por defecto del prototipo). */
+/** Formulario nuevo: fecha de hoy y vínculo a contrato o proyecto (el modo por defecto). */
 export function formEgresoVacio(hoy: string): FormEgreso {
   return {
     fecha: hoy,
@@ -131,9 +96,7 @@ export function formEgresoVacio(hoy: string): FormEgreso {
     descripcion: '',
     categoria: '',
     subcategoriaId: '',
-    modo: 'factura',
-    facturaNum: '',
-    lineaN: '',
+    modo: 'referencia',
     clienteId: '',
     referencia: '',
   }
@@ -148,21 +111,6 @@ export function montoEfectivo(form: Pick<FormEgreso, 'monto' | 'devolucion'>): n
 
 /** Desde el umbral (≥) el egreso requiere aprobación; se compara el valor absoluto. */
 export const quedaPendiente = (monto: number, umbral: number): boolean => Math.abs(monto) >= umbral
-
-/** Tipo de línea de factura ('LI', 'HW', 'LA') que corresponde al grupo del costo; null si no tiene. */
-export function tipoDeGrupo(grupo: string | null | undefined): string | null {
-  return (grupo ? TIPO_DE_GRUPO[grupo] : undefined) ?? null
-}
-
-const tipoDeLinea = (linea: Pick<LineaVinculable, 'servicio_codigo'>): string => (linea.servicio_codigo ?? '').slice(-2)
-
-/** Entre las líneas del tipo del grupo, la de mayor margen; si no hay ninguna, la primera. */
-export function lineaPropuesta<T extends LineaVinculable>(lineas: readonly T[], grupo: string | null | undefined): T | null {
-  const tipo = tipoDeGrupo(grupo)
-  const delTipo = tipo ? lineas.filter((l) => tipoDeLinea(l) === tipo) : []
-  const mejor = delTipo.reduce<T | null>((actual, l) => (actual === null || l.margen > actual.margen ? l : actual), null)
-  return mejor ?? lineas[0] ?? null
-}
 
 /** Mismo proveedor del maestro (por id) y monto con signo, a ±3 días; ignora los rechazados y los anulados. */
 export function posibleDuplicado<T extends EgresoResumen>(
@@ -184,49 +132,6 @@ export function resumenEgreso(hallazgos: Hallazgo[]): Hallazgo[] {
   if (hayErrores(hallazgos)) return hallazgos
   const texto = hayAdvertencias(hallazgos) ? 'Sin errores. Revisa las advertencias.' : 'Listo para registrar.'
   return [{ tipo: 'ok', texto }, ...hallazgos]
-}
-
-/** Campo «Resumen de la factura» del vínculo: cliente · fecha · segmento [referencia] · total. */
-export function resumenFactura(fila: FacturaVinculable): string {
-  const segmento = segmentoCorto(fila.segmento) + (fila.referencia ? ` ${fila.referencia}` : '')
-  return `${fila.cliente_efectivo_nombre} · ${fila.fecha} · ${segmento} · ${formatoMoneda(fila.total)}`
-}
-
-/** Valida el vínculo a una factura emitida y devuelve la línea elegida (la indicada o la propuesta). */
-function validarVinculoFactura(
-  form: FormEgreso,
-  subcategoria: CategoriaEgreso,
-  monto: number | null,
-  factura: FacturaBuscada | null,
-  agregar: (tipo: Hallazgo['tipo'], texto: string) => void,
-): LineaVinculable | null {
-  const numero = form.facturaNum.trim()
-  const fila = factura && factura.buscada === numero ? factura.fila : null
-  if (!fila) {
-    agregar('err', `La factura ${numero || '(vacía)'} no existe.`)
-    return null
-  }
-  if (fila.estado !== 'emitida') {
-    agregar('err', `La factura ${fila.num} no está emitida.`)
-    return null
-  }
-  const lineas = factura?.lineas ?? []
-  const propuesta = form.lineaN ? null : lineaPropuesta(lineas, subcategoria.grupo)
-  const linea = form.lineaN ? lineas.find((l) => String(l.n) === form.lineaN) : propuesta
-  if (!linea) {
-    agregar('err', form.lineaN ? `La línea ${fila.num}-${form.lineaN} no existe en la factura ${fila.num}.` : `La factura ${fila.num} no tiene líneas.`)
-    return null
-  }
-  const idLinea = `${fila.num}-${linea.n}`
-  const tipoEsperado = tipoDeGrupo(subcategoria.grupo)
-  if (tipoEsperado && tipoDeLinea(linea) !== tipoEsperado) {
-    const tipo = TIPOS_SERVICIO[tipoDeLinea(linea)] ?? tipoDeLinea(linea)
-    const grupo = GRUPO[subcategoria.grupo ?? ''] ?? subcategoria.grupo
-    agregar('warn', `La línea ${idLinea} es de tipo ${tipo} y el costo es de ${grupo}.`)
-  }
-  const margen = redondear2(linea.margen - (monto ?? 0))
-  if (margen < 0) agregar('warn', `La línea ${idLinea} quedaría con margen negativo (${formatoMoneda(margen)}).`)
-  return linea
 }
 
 /** Valida el vínculo a un contrato o proyecto del cliente elegido. */
@@ -291,18 +196,15 @@ export function validarEgreso(form: FormEgreso, contexto: ContextoEgreso): Resul
     subcategoria = elegida
   }
 
-  let lineaElegida: LineaVinculable | null = null
   if (subcategoria?.naturaleza === 'directo') {
-    if (form.modo === 'factura') {
-      lineaElegida = validarVinculoFactura(form, subcategoria, monto, contexto.factura, agregar)
-    } else if (form.modo === 'referencia') {
+    if (form.modo === 'referencia') {
       validarVinculoReferencia(form, contexto, agregar)
     } else {
       agregar('warn', 'Quedará sin vínculo: aparecerá como observación en el cierre del mes.')
     }
   } else if (subcategoria) {
     const naturaleza = (NATURALEZA[subcategoria.naturaleza] ?? subcategoria.naturaleza).toLowerCase()
-    agregar('info', `Gasto ${naturaleza}: no se vincula a facturas.`)
+    agregar('info', `Gasto ${naturaleza}: no se vincula a contratos ni proyectos.`)
   }
 
   const duplicado =
@@ -325,7 +227,6 @@ export function validarEgreso(form: FormEgreso, contexto: ContextoEgreso): Resul
     advertencias: hallazgosSueltos.filter((h) => h.tipo === 'warn').length,
     monto,
     subcategoria,
-    lineaElegida,
     pendiente,
   }
 }
@@ -350,7 +251,7 @@ export interface EgresoListado {
   /** Id de la carga masiva de la que viene (null si se registró a mano). */
   lote_id?: number | null
   mes_cerrado: boolean
-  /** '3884-2', 'CTR-001', 'PRY-1001' o null si no tiene vínculo. */
+  /** 'CTR-001', 'PRY-1001' o null si no tiene vínculo. */
   vinculo: string | null
   registrado_por_nombre: string | null
   aprobado_por_nombre: string | null
@@ -467,7 +368,7 @@ export type AccionEgreso = 'aprobar' | 'rechazar' | 'eliminar' | 'anular' | 'vin
 export interface SituacionEgreso {
   alerta: { tipo: 'info' | 'err'; texto: string; detalle: string | null } | null
   acciones: AccionEgreso[]
-  /** 'Cambiar vínculo' si ya tiene vínculo, 'Vincular a factura' si no; null sin acción de vínculo. */
+  /** 'Cambiar vínculo' si ya tiene vínculo, 'Vincular a contrato o proyecto' si no; null sin acción de vínculo. */
   textoVincular: string | null
 }
 
@@ -482,7 +383,7 @@ export function situacionEgreso(
 ): SituacionEgreso {
   const puedeVincular = fila.origen !== 'historico' && fila.naturaleza === 'directo' && fila.estado !== 'rechazado' && fila.estado !== 'anulado'
   const accionesVinculo: AccionEgreso[] = puedeVincular ? (fila.vinculo ? ['vincular', 'quitar_vinculo'] : ['vincular']) : []
-  const textoVincular = puedeVincular ? (fila.vinculo ? 'Cambiar vínculo' : 'Vincular a factura') : null
+  const textoVincular = puedeVincular ? (fila.vinculo ? 'Cambiar vínculo' : 'Vincular a contrato o proyecto') : null
 
   // El histórico va primero: casi todo lo migrado está en meses cerrados y debe leerse como solo lectura.
   if (fila.origen === 'historico') {
@@ -516,18 +417,4 @@ export function situacionEgreso(
   if (fila.estado === 'pendiente' && !esDeCarga) acciones.push('eliminar')
   if (fila.estado === 'aprobado' && !esDeCarga) acciones.push('anular')
   return { alerta: null, acciones: [...acciones, ...accionesVinculo], textoVincular }
-}
-
-/** Panel «Vínculo a factura» del detalle: válido con factura emitida y línea elegida (HU-02.4 Esc. 2). */
-export function validarVinculoDetalle(
-  facturaNum: string,
-  lineaN: string,
-  factura: Pick<FacturaVinculable, 'num' | 'estado'> | null,
-): { valido: boolean; textoLinea: string | null } {
-  const numero = facturaNum.trim()
-  if (!numero) return { valido: false, textoLinea: 'Escribe el número' }
-  if (!factura || factura.estado !== 'emitida' || String(factura.num) !== numero) {
-    return { valido: false, textoLinea: 'La factura no existe o no está emitida' }
-  }
-  return { valido: lineaN !== '', textoLinea: null }
 }

@@ -33,7 +33,7 @@ const filasBitacora = (n: number) =>
 describe('Inicio: usuario inactivo (la vista no devuelve fila)', () => {
   it('no hay tarjetas, ni KPI, ni error, y el resto de la pantalla sigue visible', async () => {
     responderTabla('v_pendientes_inicio', null)
-    const { w } = await abrirInicio('/', ['analista'])
+    const { w } = await abrirInicio('/', ['finanzas'])
     expect(w.findAll('.app-pcard')).toHaveLength(0)
     expect(w.find('#ini-kpi').exists()).toBe(false)
     expect(w.find('.itu-note--error').exists()).toBe(false)
@@ -43,7 +43,7 @@ describe('Inicio: usuario inactivo (la vista no devuelve fila)', () => {
 
   it('el menú no muestra insignias', async () => {
     responderTabla('v_pendientes_inicio', null)
-    const { w } = await abrirInicio('/', ['analista'])
+    const { w } = await abrirInicio('/', ['finanzas'])
     expect(w.findAll('.itu-navitem').length).toBeGreaterThan(10)
     expect(w.findAll('.itu-badge')).toHaveLength(0)
   })
@@ -71,7 +71,7 @@ describe('Inicio: duplicados = clientes del chip (D19)', () => {
   it('con tres clientes parecidos (varios pares) la tarjeta dice 3 y el listado del chip tiene 3 filas', async () => {
     responderTabla('v_clientes_listado', trio)
     const { w, router } = await abrirInicio('/', ['gerencia'])
-    const tarjeta = w.findAll('.app-pcard')[7]!
+    const tarjeta = w.findAll('.app-pcard')[5]!
     expect(tarjeta.find('.app-pcard__n').text()).toBe('3')
     await tarjeta.find('a').trigger('click')
     await flushPromises()
@@ -84,7 +84,7 @@ describe('Inicio: duplicados = clientes del chip (D19)', () => {
   it('sin parecidos la tarjeta queda al día', async () => {
     responderTabla('v_clientes_listado', [CLIENTES[0]!, CLIENTES[2]!])
     const { w } = await abrirInicio('/', ['gerencia'])
-    const tarjeta = w.findAll('.app-pcard')[7]!
+    const tarjeta = w.findAll('.app-pcard')[5]!
     expect(tarjeta.find('.app-pcard__n').text()).toBe('0')
     expect(tarjeta.classes()).toContain('ok')
     expect(tarjeta.find('.app-pcard__note').text()).toBe('Al día')
@@ -92,7 +92,7 @@ describe('Inicio: duplicados = clientes del chip (D19)', () => {
 })
 
 describe('Inicio: un error en una sección no tumba las otras', () => {
-  it('si fallan los clientes se avisa y se conservan 7 tarjetas con datos, KPI y movimientos', async () => {
+  it('si fallan los clientes se avisa y se conservan 6 tarjetas con datos, KPI y movimientos', async () => {
     responderTabla('v_clientes_listado', null, { message: 'Failed to fetch' })
     const { w } = await abrirInicio('/', ['gerencia'])
     expect(w.findAll('.itu-note--error')).toHaveLength(1)
@@ -105,7 +105,7 @@ describe('Inicio: un error en una sección no tumba las otras', () => {
     responderTabla('v_resultado_mes', null, { message: 'Failed to fetch' })
     const { w } = await abrirInicio('/', ['gerencia'])
     expect(w.find('.itu-note--error').exists()).toBe(true)
-    expect(w.findAll('.app-pcard')).toHaveLength(8)
+    expect(w.findAll('.app-pcard')).toHaveLength(6)
     expect(w.findAll('#ini-movimientos tbody tr')).toHaveLength(8)
   })
 
@@ -121,31 +121,30 @@ describe('Inicio: un error en una sección no tumba las otras', () => {
 
 describe('menú: insignias al cambiar de ruta', () => {
   it('desaparecen cuando el conteo baja a 0', async () => {
-    const { w, router } = await abrirInicio('/', ['analista'])
+    const { w, router } = await abrirInicio('/', ['finanzas'])
     expect(insignia(w, 'Egresos')).toBe('3')
     expect(insignia(w, 'Inicio')).toBe('3')
-    responderTabla('v_pendientes_inicio', { ...PENDIENTES, egresos_por_aprobar_n: 0, horas_demanda_tickets: 0, meses_abiertos: [] })
+    responderTabla('v_pendientes_inicio', { ...PENDIENTES, egresos_por_aprobar_n: 0, meses_abiertos: [] })
     await router.push('/egresos')
     await flushPromises()
     expect(insignia(w, 'Egresos')).toBeNull()
     expect(insignia(w, 'Inicio')).toBeNull()
-    expect(insignia(w, 'Horas y tickets')).toBeNull()
     expect(insignia(w, 'Cierre de periodo')).toBeNull()
   })
 
   it('aparecen cuando el conteo sube de 0 a más', async () => {
-    responderTabla('v_pendientes_inicio', { ...PENDIENTES, borradores_n: 0, egresos_por_aprobar_n: 0 })
-    const { w, router } = await abrirInicio('/', ['analista'])
-    expect(insignia(w, 'Facturación')).toBeNull()
-    responderTabla('v_pendientes_inicio', { ...PENDIENTES, borradores_n: 4, egresos_por_aprobar_n: 0 })
-    await router.push('/facturacion')
+    responderTabla('v_pendientes_inicio', { ...PENDIENTES, egresos_por_aprobar_n: 0 })
+    const { w, router } = await abrirInicio('/', ['finanzas'])
+    expect(insignia(w, 'Egresos')).toBeNull()
+    responderTabla('v_pendientes_inicio', { ...PENDIENTES, egresos_por_aprobar_n: 4 })
+    await router.push('/egresos')
     await flushPromises()
-    expect(insignia(w, 'Facturación')).toBe('4')
+    expect(insignia(w, 'Egresos')).toBe('4')
     expect(insignia(w, 'Inicio')).toBe('4')
   })
 
   it('si la recarga falla, no rompe la pantalla a la que se navegó', async () => {
-    const { w, router } = await abrirInicio('/', ['analista'])
+    const { w, router } = await abrirInicio('/', ['finanzas'])
     responderTabla('v_pendientes_inicio', null, { message: 'Failed to fetch' })
     await router.push('/egresos')
     await flushPromises()
@@ -155,9 +154,9 @@ describe('menú: insignias al cambiar de ruta', () => {
 })
 
 describe('regresión: AppShell fuera de Inicio sin v_pendientes_inicio', () => {
-  it.each(['/egresos', '/facturacion', '/horas', '/bitacora'])('%s se abre con su contenido y el menú sin insignias', async (ruta) => {
+  it.each(['/egresos', '/bitacora'])('%s se abre con su contenido y el menú sin insignias', async (ruta) => {
     responderTabla('v_pendientes_inicio', null, { message: 'Failed to fetch' })
-    const { w, router } = await abrirInicio(ruta, ['analista'])
+    const { w, router } = await abrirInicio(ruta, ['finanzas'])
     expect(router.currentRoute.value.path).toBe(ruta)
     expect(w.find('h1').exists()).toBe(true)
     expect(w.findAll('.itu-navitem').length).toBeGreaterThan(10)
@@ -169,7 +168,7 @@ describe('regresión: AppShell fuera de Inicio sin v_pendientes_inicio', () => {
     datosDeInicio()
     // Quita la respuesta: el falso rechaza la promesa con un Error.
     responderTabla('v_pendientes_inicio', undefined)
-    const { w } = await abrirInicio('/egresos', ['analista'])
+    const { w } = await abrirInicio('/egresos', ['finanzas'])
     expect(w.find('h1').exists()).toBe(true)
     expect(w.findAll('.itu-badge')).toHaveLength(0)
   })

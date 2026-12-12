@@ -98,7 +98,7 @@ export function documentosDe(bloques: BloqueCsv[], o: OpcionesCsv = {}): { repor
   return { reporte, documentos: agruparDocumentos(reporte) }
 }
 
-export const CLIENTE_UNO: ClienteCarga = { id: 7, nombre: 'Cliente Uno SA', estado: 'activo', unificadoEn: null, alias: [] }
+export const CLIENTE_UNO: ClienteCarga = { id: 7, nombre: 'Cliente Uno SA', estado: 'activo', alias: [] }
 export const SERVICIO_HW: ServicioCarga = { codigo: 'BI:OI:HW', nombre: 'Equipo', activo: true, notas: null }
 
 export function contexto(parcial: Partial<ContextoValidacion> = {}): ContextoValidacion {
@@ -126,7 +126,6 @@ export function existente(parcial: Partial<DocumentoExistente> & { num: number }
     origen: 'carga',
     loteCodigo: 'LT-0001',
     total: 100,
-    vinculos: { egresos: 0, tickets: 0, excedentes: 0 },
     fecha: '2026-12-02',
     clienteId: CLIENTE_UNO.id,
     clienteNombre: CLIENTE_UNO.nombre,

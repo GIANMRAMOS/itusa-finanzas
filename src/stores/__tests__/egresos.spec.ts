@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { reiniciarSupabaseFalso, responderRpc, responderTabla, supabaseFalso } from '@/__tests__/apoyo/supabaseFalso'
 import type { FilaEgreso } from '@/servicios/egresos'
-import { useFacturacionStore } from '../facturacion'
+import { useProyectosStore } from '../maestros/proyectos'
 import { useEgresosStore } from '../egresos'
 
 vi.mock('@/servicios/supabase', async () => ({
@@ -109,15 +109,14 @@ describe('derivados', () => {
 describe('contextoValidacion', () => {
   it('es null hasta conocer el "hoy" y el umbral, y luego reúne los datos de apoyo', async () => {
     const store = useEgresosStore()
-    expect(store.contextoValidacion(null)).toBeNull()
+    expect(store.contextoValidacion()).toBeNull()
     for (const t of ['v_categorias', 'v_proveedores', 'v_clientes_listado', 'v_contratos', 'v_periodos']) responderTabla(t, [])
     responderTabla('parametros', { umbral: 1000, alerta_dias: 30 })
     responderRpc('fecha_hoy', '2026-12-05')
     await store.cargar()
     await store.cargarApoyo()
-    const factura = { buscada: '3884', fila: null, lineas: [] }
-    const contexto = store.contextoValidacion(factura)
-    expect(contexto).toMatchObject({ hoy: '2026-12-05', umbral: 1000, factura })
+    const contexto = store.contextoValidacion()
+    expect(contexto).toMatchObject({ hoy: '2026-12-05', umbral: 1000 })
     expect(contexto?.egresos).toHaveLength(4)
     expect(contexto?.proveedores).toEqual([])
     expect(tablasConsultadas()).toContain('v_proveedores')
@@ -148,28 +147,29 @@ describe('acciones', () => {
     const store = useEgresosStore()
     await store.aprobar(2)
     await store.rechazar(3, 'Duplicado de E-00004')
-    await store.vincular(3, { modo: 'factura', factura_num: '3884', linea_n: 1 })
+    await store.vincular(3, { modo: 'referencia', cliente_id: 1, contrato_id: 7, proyecto_id: null })
     await store.quitarVinculo(1)
     expect(supabaseFalso.rpc).toHaveBeenCalledWith('aprobar_egreso', { p_id: 2 })
     expect(supabaseFalso.rpc).toHaveBeenCalledWith('rechazar_egreso', { p_id: 3, p_motivo: 'Duplicado de E-00004' })
     expect(supabaseFalso.rpc).toHaveBeenCalledWith('vincular_egreso', {
       p_id: 3,
-      p_vinculo: { modo: 'factura', factura_num: '3884', linea_n: 1 },
+      p_vinculo: { modo: 'referencia', cliente_id: 1, contrato_id: 7, proyecto_id: null },
     })
     expect(supabaseFalso.rpc).toHaveBeenCalledWith('vincular_egreso', { p_id: 1, p_vinculo: { modo: 'ninguno' } })
     expect(tablasConsultadas().filter((t) => t === 'v_egresos_listado')).toHaveLength(4)
   })
 
-  it('recarga facturación y proyectos solo si ya estaban cargados', async () => {
+  it('recarga los proyectos solo si ya estaban cargados y nunca la facturación', async () => {
     responderRpc('aprobar_egreso', null)
+    responderTabla('v_proyectos', [])
     const store = useEgresosStore()
     await store.aprobar(2)
-    expect(tablasConsultadas()).not.toContain('v_facturas_listado')
     expect(tablasConsultadas()).not.toContain('v_proyectos')
 
-    await useFacturacionStore().cargar()
+    await useProyectosStore().cargar()
     await store.aprobar(2)
-    expect(tablasConsultadas().filter((t) => t === 'v_facturas_listado')).toHaveLength(2)
+    expect(tablasConsultadas().filter((t) => t === 'v_proyectos')).toHaveLength(2)
+    expect(tablasConsultadas()).not.toContain('v_facturas_listado')
   })
 
   it.each([
@@ -185,28 +185,5 @@ describe('acciones', () => {
     const store = useEgresosStore()
     await expect(accion(store)).rejects.toMatchObject({ message: 'EGRESO_NO_PENDIENTE' })
     expect(tablasConsultadas()).not.toContain('v_egresos_listado')
-  })
-})
-
-describe('buscarFactura', () => {
-  it('una factura emitida trae sus líneas', async () => {
-    responderTabla('v_facturas_listado', { id: 1, num: 3884, estado: 'emitida' })
-    responderTabla('v_factura_lineas', [{ id: 5, n: 1 }])
-    const resultado = await useEgresosStore().buscarFactura(' 3884 ')
-    expect(resultado).toEqual({ buscada: '3884', fila: { id: 1, num: 3884, estado: 'emitida' }, lineas: [{ id: 5, n: 1 }] })
-  })
-
-  it('una factura en borrador no pide líneas', async () => {
-    responderTabla('v_facturas_listado', { id: 2, num: 3890, estado: 'borrador' })
-    const resultado = await useEgresosStore().buscarFactura('3890')
-    expect(resultado.lineas).toEqual([])
-    expect(tablasConsultadas()).not.toContain('v_factura_lineas')
-  })
-
-  it('una factura inexistente o un texto no numérico no piden líneas', async () => {
-    responderTabla('v_facturas_listado', null)
-    expect(await useEgresosStore().buscarFactura('99999')).toEqual({ buscada: '99999', fila: null, lineas: [] })
-    expect(await useEgresosStore().buscarFactura('')).toEqual({ buscada: '', fila: null, lineas: [] })
-    expect(tablasConsultadas()).not.toContain('v_factura_lineas')
   })
 })

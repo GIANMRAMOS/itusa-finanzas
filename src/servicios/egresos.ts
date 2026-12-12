@@ -1,4 +1,4 @@
-import { numeroParaBd, textoONulo, type FilaFactura } from '@/servicios/facturas'
+import { numeroParaBd, textoONulo } from '@/dominio/texto'
 import { leerTodasLasFilas } from '@/servicios/paginado'
 import { supabase } from '@/servicios/supabase'
 
@@ -42,21 +42,12 @@ export interface FilaEgreso {
   cliente_origen: string | null
   observacion: string | null
   directo_sin_vinculo: boolean
-  factura_linea_id: number | null
-  factura_id: number | null
-  factura_num: number | null
-  linea_n: number | null
-  servicio_codigo: string | null
-  linea_servicio: string | null
-  linea_nombre_corto: string | null
-  tipo_linea: string | null
-  linea_descripcion: string | null
   cliente_id: number | null
   contrato_id: number | null
   proyecto_id: number | null
   contrato_codigo: string | null
   proyecto_codigo: string | null
-  /** '3884-2', 'CTR-001', 'PRY-1001' o null si no tiene vínculo. */
+  /** 'CTR-001', 'PRY-1001' o null si no tiene vínculo. */
   vinculo: string | null
   referencia: string | null
   segmento: string | null
@@ -81,11 +72,8 @@ export interface DatosEgresoRpc {
 }
 
 export type VinculoEgresoRpc =
-  | { modo: 'factura'; factura_num: string; linea_n: number | null }
   | { modo: 'referencia'; cliente_id: number | null; contrato_id: number | null; proyecto_id: number | null }
   | { modo: 'ninguno' }
-
-const NUMERO_FACTURA = /^\d{1,9}$/
 
 function prepararDatos(datos: DatosEgresoRpc): DatosEgresoRpc {
   return {
@@ -94,10 +82,6 @@ function prepararDatos(datos: DatosEgresoRpc): DatosEgresoRpc {
     monto: numeroParaBd(datos.monto) ?? '',
     categoria: textoONulo(datos.categoria),
   }
-}
-
-function prepararVinculo(vinculo: VinculoEgresoRpc): VinculoEgresoRpc {
-  return vinculo.modo === 'factura' ? { ...vinculo, factura_num: vinculo.factura_num.trim() } : vinculo
 }
 
 /** Todos los egresos, del más reciente al más antiguo; se leen por páginas porque el histórico pasa de 1,000 (H-E1). */
@@ -120,7 +104,7 @@ export async function registrarEgreso(
 ): Promise<number> {
   const { data, error } = await supabase.rpc('registrar_egreso', {
     p_datos: prepararDatos(datos),
-    p_vinculo: prepararVinculo(vinculo),
+    p_vinculo: vinculo,
     p_advertencias: [...advertencias],
   })
   if (error) throw error
@@ -151,20 +135,11 @@ export async function anularEgreso(id: number, motivo: string): Promise<void> {
 
 /** Vincula, cambia o quita (modo 'ninguno') el vínculo; también se permite en un mes cerrado (D11). */
 export async function vincularEgreso(id: number, vinculo: VinculoEgresoRpc): Promise<void> {
-  const { error } = await supabase.rpc('vincular_egreso', { p_id: id, p_vinculo: prepararVinculo(vinculo) })
+  const { error } = await supabase.rpc('vincular_egreso', { p_id: id, p_vinculo: vinculo })
   if (error) throw error
 }
 
 /** Quita el vínculo del egreso: es `vincular_egreso` con modo 'ninguno'. */
 export function quitarVinculoEgreso(id: number): Promise<void> {
   return vincularEgreso(id, { modo: 'ninguno' })
-}
-
-/** Factura emitida o no con ese número, para elegirla como vínculo; vacío o no numérico no consulta. */
-export async function buscarFacturaParaVinculo(num: string): Promise<FilaFactura | null> {
-  const numero = num.trim()
-  if (!NUMERO_FACTURA.test(numero)) return null
-  const { data, error } = await supabase.from('v_facturas_listado').select('*').eq('num', Number(numero)).maybeSingle()
-  if (error) throw error
-  return (data ?? null) as FilaFactura | null
 }

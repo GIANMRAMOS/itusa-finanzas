@@ -1,9 +1,6 @@
 import { supabase } from '@/servicios/supabase'
 
 export interface FilaParametros {
-  fraccion: number
-  minimo: number
-  tarifa: number
   umbral: number
   alerta_dias: number
   migrado_hasta: string | null
@@ -11,9 +8,6 @@ export interface FilaParametros {
 }
 
 export interface CambiosParametros {
-  fraccion: number
-  minimo: number
-  tarifa: number
   umbral: number
   alerta_dias: number
 }

@@ -24,7 +24,7 @@ const { puede } = usePermisos()
 
 const idActual = computed(() => (props.id ? Number(props.id) : null))
 const esEdicion = computed(() => idActual.value !== null)
-const soloLectura = computed(() => !puede('maestros.editar'))
+const soloLectura = computed(() => !puede('referencias.editar'))
 const proyectoActual = computed(() => store.filas.find((p) => p.id === idActual.value))
 const form = reactive(formProyectoVacio())
 const guardando = ref(false)

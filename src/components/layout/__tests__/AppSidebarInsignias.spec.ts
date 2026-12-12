@@ -27,31 +27,29 @@ function insignia(w: VueWrapper, etiqueta: string): string | null {
 }
 
 describe('menú: insignias de pendientes (CP-09.1.4)', () => {
-  it('muestra los valores de la fila en Inicio, Facturación, Egresos, Horas y Cierre', async () => {
-    responderTabla('v_pendientes_inicio', { ...PENDIENTES, borradores_n: 2 })
-    const { w } = await abrirInicio('/', ['analista'])
-    expect(insignia(w, 'Inicio')).toBe('5')
-    expect(insignia(w, 'Facturación')).toBe('2')
+  it('muestra los valores de la fila en Inicio, Egresos y Cierre', async () => {
+    const { w } = await abrirInicio('/', ['finanzas'])
+    expect(insignia(w, 'Inicio')).toBe('3')
     expect(insignia(w, 'Egresos')).toBe('3')
-    expect(insignia(w, 'Horas y tickets')).toBe('3')
     expect(insignia(w, 'Cierre de periodo')).toBe('3')
   })
 
-  it('no muestra insignia donde el conteo es 0 ni en Carga masiva', async () => {
-    const { w } = await abrirInicio('/', ['analista'])
+  it('no muestra insignia en Facturación, Horas ni Carga masiva', async () => {
+    const { w } = await abrirInicio('/', ['finanzas'])
     expect(insignia(w, 'Facturación')).toBeNull()
+    expect(insignia(w, 'Horas y tickets')).toBeNull()
     expect(insignia(w, 'Carga masiva')).toBeNull()
     expect(insignia(w, 'Clientes')).toBeNull()
   })
 
   it('la insignia tiene aria-label con la cantidad', async () => {
-    const { w } = await abrirInicio('/', ['analista'])
+    const { w } = await abrirInicio('/', ['finanzas'])
     const egresos = w.findAll('.itu-navitem').find((b) => b.text().startsWith('Egresos'))!
     expect(egresos.get('.itu-badge').attributes('aria-label')).toBe('3 pendientes')
   })
 
   it('se recargan al cambiar de pantalla', async () => {
-    const { w, router } = await abrirInicio('/', ['analista'])
+    const { w, router } = await abrirInicio('/', ['finanzas'])
     expect(insignia(w, 'Egresos')).toBe('3')
     responderTabla('v_pendientes_inicio', { ...PENDIENTES, egresos_por_aprobar_n: 1 })
     await router.push('/egresos')
@@ -61,13 +59,13 @@ describe('menú: insignias de pendientes (CP-09.1.4)', () => {
 
   it('sin respuesta de pendientes el menú se muestra sin insignias', async () => {
     responderTabla('v_pendientes_inicio', null, { message: 'Failed to fetch' })
-    const { w } = await abrirInicio('/', ['analista'])
+    const { w } = await abrirInicio('/', ['finanzas'])
     expect(w.findAll('.itu-navitem').length).toBeGreaterThan(10)
     expect(w.findAll('.itu-badge')).toHaveLength(0)
   })
 
   it('el menú y el Inicio comparten una sola lectura al montar', async () => {
-    await abrirInicio('/', ['analista'])
+    await abrirInicio('/', ['finanzas'])
     const lecturas = supabaseFalso.from.mock.calls.filter((c) => c[0] === 'v_pendientes_inicio')
     expect(lecturas).toHaveLength(1)
   })

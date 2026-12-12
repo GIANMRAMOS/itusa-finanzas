@@ -6,12 +6,8 @@ export interface FilaPendientesInicio {
   hoy: string
   umbral: number
   egresos_por_aprobar_n: number
-  borradores_n: number
   directos_sin_vinculo_n: number
   directos_sin_vinculo_monto: number
-  horas_demanda_tickets: number
-  horas_demanda_horas: number
-  horas_demanda_monto: number
   contratos_atencion_n: number
   proyectos_sin_presupuesto_n: number
   tecnicos_sin_costo_n: number

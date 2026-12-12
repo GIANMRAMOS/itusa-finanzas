@@ -3,10 +3,10 @@
  * registrar sobre el umbral → por aprobar → aprobar, y directo sin vínculo → vincular → sale del chip.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DOMWrapper, flushPromises } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { avisoActual, clic, el, elegirProveedor, escribir, llamadas } from '@/__tests__/apoyo/interaccion'
-import { abrirEgresos, datosDeEgresos, desmontar, EGRESOS, esperarBusqueda } from '@/__tests__/apoyo/montarEgresos'
+import { abrirEgresos, datosDeEgresos, desmontar, EGRESOS } from '@/__tests__/apoyo/montarEgresos'
 import { reiniciarSupabaseFalso, responderRpc, responderTabla } from '@/__tests__/apoyo/supabaseFalso'
 import type { FilaEgreso } from '@/servicios/egresos'
 
@@ -33,7 +33,7 @@ describe('Flujos de egresos', () => {
     }
     responderRpc('registrar_egreso', 50)
     responderRpc('aprobar_egreso', null)
-    const { router } = await abrirEgresos('/egresos', ['analista', 'aprobador'])
+    const { router } = await abrirEgresos('/egresos', ['finanzas'])
     expect(tituloPorAprobar()).toBe('Por aprobar (2)')
 
     await router.push('/egresos/nuevo')
@@ -42,12 +42,10 @@ describe('Flujos de egresos', () => {
     await escribir('#egr-monto', '1500')
     await escribir('#egr-categoria', 'Gastos de Proyectos')
     await escribir('#egr-subcategoria', '2')
-    await escribir('#egr-factura', '3884')
-    await esperarBusqueda()
+    await escribir('#egr-cliente', '1')
+    await escribir('#egr-referencia', 'CTR-007')
     // Tras registrar, el servidor ya devuelve el nuevo egreso pendiente.
     responderTabla('v_egresos_listado', [...EGRESOS, nuevo])
-    // La línea elegida (LI de $1,000) queda con margen negativo: advertencia que se confirma.
-    await new DOMWrapper(el('.app-valid input[type=checkbox]')).setValue(true)
     await clic('Registrar egreso')
     expect(avisoActual()).toBe('Egreso registrado: pendiente de aprobación.')
     expect(router.currentRoute.value.name).toBe('egresos')
@@ -67,20 +65,22 @@ describe('Flujos de egresos', () => {
 
   it('directo sin vínculo → vincular → desaparece del chip "Directos sin vínculo en meses abiertos"', async () => {
     responderRpc('vincular_egreso', null)
-    const { w, router } = await abrirEgresos('/egresos', ['analista'])
+    const { w, router } = await abrirEgresos('/egresos', ['finanzas'])
     await w.findAll('.itu-chip').find((c) => c.text() === 'Directos sin vínculo en meses abiertos')!.trigger('click')
     expect(filasRegistro().some((f) => f.includes('Graybar'))).toBe(true)
 
     await w.findAll('#egr-registro tbody tr').find((f) => f.text().includes('Graybar'))!.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe('/egresos/4')
-    await clic('Vincular a factura')
-    await escribir('#egr-det-factura', '3884')
-    await esperarBusqueda()
-    await escribir('#egr-det-linea', '1')
-    responderTabla('v_egresos_listado', EGRESOS.map((e) => (e.id === 4 ? { ...e, vinculo: '3884-1', directo_sin_vinculo: false } : e)))
+    await clic('Vincular a contrato o proyecto')
+    await escribir('#egr-det-cliente', '1')
+    await escribir('#egr-det-referencia', 'CTR-007')
+    responderTabla('v_egresos_listado', EGRESOS.map((e) => (e.id === 4 ? { ...e, vinculo: 'CTR-007', directo_sin_vinculo: false } : e)))
     await clic('Guardar vínculo')
-    expect(llamadas('vincular_egreso')[0]?.[1]).toEqual({ p_id: 4, p_vinculo: { modo: 'factura', factura_num: '3884', linea_n: 1 } })
+    expect(llamadas('vincular_egreso')[0]?.[1]).toEqual({
+      p_id: 4,
+      p_vinculo: { modo: 'referencia', cliente_id: 1, contrato_id: 1, proyecto_id: null },
+    })
     expect(router.currentRoute.value.name).toBe('egresos')
     expect(filasRegistro().some((f) => f.includes('Graybar'))).toBe(false)
     expect(filasRegistro().some((f) => f.includes('Ingram Micro'))).toBe(true)
@@ -88,8 +88,8 @@ describe('Flujos de egresos', () => {
 
   it('quitar el vínculo devuelve el egreso al chip de directos sin vínculo', async () => {
     responderRpc('vincular_egreso', null)
-    const { w, router } = await abrirEgresos('/egresos/1', ['analista'])
-    responderTabla('v_egresos_listado', EGRESOS.map((e) => (e.id === 1 ? { ...e, vinculo: null, factura_num: null, linea_n: null, directo_sin_vinculo: true } : e)))
+    const { w, router } = await abrirEgresos('/egresos/1', ['finanzas'])
+    responderTabla('v_egresos_listado', EGRESOS.map((e) => (e.id === 1 ? { ...e, vinculo: null, directo_sin_vinculo: true } : e)))
     await clic('Quitar vínculo')
     await clic('Confirmar quitar vínculo')
     expect(router.currentRoute.value.name).toBe('egresos')

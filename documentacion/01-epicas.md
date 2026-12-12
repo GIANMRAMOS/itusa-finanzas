@@ -29,6 +29,8 @@ El cierre (EP-07) depende de que existan facturas, egresos y horas, y los report
 
 ## EP-01 · Facturación
 
+> **Reducido / retirado por la limpieza de alcance 2026-12-11 (X1).** Ya no se emiten, editan ni anulan facturas en SiFi (se quitan borradores, `emitir_factura`, `guardar_borrador`, `eliminar_borrador` y `anular_factura`); las facturas entran por la carga de QuickBooks (EP-04) y el estado es siempre `emitida`. Las historias de emisión quedan obsoletas.
+
 - **Objetivo:** registrar facturas que cumplan las reglas (mes abierto, cliente activo, referencia válida y sin duplicados) y ver el margen de cada una.
 - **Prioridad:** Must.
 - **Alcance:**
@@ -41,6 +43,8 @@ El cierre (EP-07) depende de que existan facturas, egresos y horas, y los report
 - **Done cuando:** una factura válida se emite y cuenta como ingreso; una inválida no se puede emitir; un borrador no cuenta; y una anulación deja su motivo en la bitácora y libera los tickets asociados.
 
 ## EP-02 · Egresos y aprobación
+
+> **Reducido / retirado por la limpieza de alcance 2026-12-11 (X5, X9).** El egreso ya no se vincula a una línea de factura: solo a un contrato o proyecto. Los roles analista y aprobador pasan a `finanzas` y `admin`.
 
 - **Objetivo:** registrar gastos, aprobar los que superan el umbral y vincular cada costo directo a lo que se facturó.
 - **Prioridad:** Must.
@@ -55,6 +59,8 @@ El cierre (EP-07) depende de que existan facturas, egresos y horas, y los report
 - **Done cuando:** un egreso bajo el umbral queda aprobado al registrarse; uno desde el umbral queda pendiente y no afecta el resultado hasta que se aprueba; y un costo directo sin vínculo aparece como observación del cierre.
 
 ## EP-03 · Horas y tickets
+
+> **Reducido / retirado por la limpieza de alcance 2026-12-11 (X2, X3, X4, X10).** Retirados el cobro de horas, las bolsas y excedentes, las reglas de cobro (fracción, mínimo, tarifa, ajuste), el registro manual de tickets y el cálculo automático del costo hora. Queda el costeo de las horas con el `costo_hora` que registra Finanzas; las horas incluidas del contrato son referenciales.
 
 - **Objetivo:** registrar las horas por ticket, calcular cuánto se cobra y cuánto cuestan, y convertir en facturas las horas a demanda y los excedentes de bolsa.
 - **Prioridad:** Must.
@@ -83,6 +89,8 @@ El cierre (EP-07) depende de que existan facturas, egresos y horas, y los report
 
 ## EP-05 · Maestros comerciales
 
+> **Reducido / retirado por la limpieza de alcance 2026-12-11 (X8, X9).** Retirada la unificación de clientes (`unificado_en`); los alias cubren el caso. Los maestros los administra `admin`; contratos y proyectos también `operaciones`.
+
 - **Objetivo:** mantener completos y sin duplicados los clientes, servicios, contratos y proyectos.
 - **Prioridad:** Must.
 - **Alcance:**
@@ -95,6 +103,8 @@ El cierre (EP-07) depende de que existan facturas, egresos y horas, y los report
 - **Done cuando:** no se pueden crear duplicados exactos; los parecidos piden confirmación; unificar traspasa el historial al cliente destino; y contratos y proyectos muestran su estado y sus alertas.
 
 ## EP-06 · Maestros de costos y parámetros
+
+> **Reducido / retirado por la limpieza de alcance 2026-12-11 (X3, X10).** Retirados los parámetros de cobro (fracción, mínimo, tarifa) y el cálculo del costo hora (pago, cargas, otros): `tecnicos.costo_hora` lo registra Finanzas y `horas_disponibles` se conserva.
 
 - **Objetivo:** que el sistema conozca el costo hora de cada técnico y la naturaleza de cada gasto, y que las reglas de cálculo se puedan configurar.
 - **Prioridad:** Must.
@@ -123,6 +133,8 @@ El cierre (EP-07) depende de que existan facturas, egresos y horas, y los report
 
 ## EP-08 · Reportes de rentabilidad
 
+> **Reducido / retirado por la limpieza de alcance 2026-12-11 (X7).** Retirada la pestaña Resumen y `v_reporte_segmentos_mes`; se conserva `v_resultado_mes` (lo usan Cierre e Inicio). Las pestañas dependen del rol.
+
 - **Objetivo:** ver el resultado y los márgenes calculados desde lo registrado.
 - **Prioridad:** Should.
 - **Alcance:**
@@ -149,6 +161,8 @@ El cierre (EP-07) depende de que existan facturas, egresos y horas, y los report
 
 ## EP-10 · Migración del histórico
 
+> **Reducido / retirado por la limpieza de alcance 2026-12-11 (X6).** Retirados el generador SQL, el cuadre, `migracion_controles` y la pestaña Cuadre. Los datos históricos ya cargados se conservan, de solo lectura.
+
 - **Objetivo:** traer el histórico de QuickBooks (enero 2025 a octubre 2026, Excel v3) de solo lectura y cuadrado contra la fuente.
 - **Prioridad:** Must.
 - **Alcance:**
@@ -160,6 +174,8 @@ El cierre (EP-07) depende de que existan facturas, egresos y horas, y los report
 - **Done cuando:** el reporte de cuadre muestra diferencia cero en conteos y montos, y ningún registro histórico se puede editar.
 
 ## EP-11 · Acceso y roles
+
+> **Reducido / retirado por la limpieza de alcance 2026-12-11 (X9).** Los roles analista, aprobador, cierre y maestros se reemplazan por `admin`, `finanzas`, `operaciones`, `gerencia` y `consulta`. Solo `admin` reabre un mes.
 
 - **Objetivo:** que cada persona entre con su usuario y solo haga lo que le corresponde según su rol.
 - **Prioridad:** Must.

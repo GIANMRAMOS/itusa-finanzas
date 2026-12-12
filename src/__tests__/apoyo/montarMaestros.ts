@@ -28,9 +28,9 @@ import ProyectoFormPanel from '@/views/maestros/proyectos/ProyectoFormPanel.vue'
 import ServicioPanel from '@/views/maestros/servicios/ServicioPanel.vue'
 
 export const CLIENTES = [
-  { id: 1, codigo: 'C001', nombre: 'Reardon Yacht', tipo: 'recurrente', estado: 'activo', industria: null, contacto: null, correo: null, notas: null, unificado_en: null, migrado: false, unificado_en_nombre: null, alias: [], facturas: 4, facturado: 8000 },
-  { id: 2, codigo: 'C002', nombre: 'Reardon Yatch', tipo: null, estado: 'activo', industria: null, contacto: null, correo: null, notas: null, unificado_en: null, migrado: false, unificado_en_nombre: null, alias: [], facturas: 1, facturado: 1200 },
-  { id: 3, codigo: 'C003', nombre: 'Wynwood Design Co', tipo: 'nuevo', estado: 'activo', industria: null, contacto: null, correo: null, notas: null, unificado_en: null, migrado: false, unificado_en_nombre: null, alias: ['Wynwood'], facturas: 0, facturado: 0 },
+  { id: 1, codigo: 'C001', nombre: 'Reardon Yacht', tipo: 'recurrente', estado: 'activo', industria: null, contacto: null, correo: null, notas: null, migrado: false, alias: [], facturas: 4, facturado: 8000 },
+  { id: 2, codigo: 'C002', nombre: 'Reardon Yatch', tipo: null, estado: 'activo', industria: null, contacto: null, correo: null, notas: null, migrado: false, alias: [], facturas: 1, facturado: 1200 },
+  { id: 3, codigo: 'C003', nombre: 'Wynwood Design Co', tipo: 'nuevo', estado: 'activo', industria: null, contacto: null, correo: null, notas: null, migrado: false, alias: ['Wynwood'], facturas: 0, facturado: 0 },
 ]
 
 export const SERVICIOS = [
@@ -39,7 +39,7 @@ export const SERVICIOS = [
 ]
 
 export const CONTRATOS = [
-  { id: 1, codigo: 'CTR-001', cliente_id: 3, servicio_codigo: 'MI:HD:LA', inicio: '2026-01-01', fin: null, fee: 1200, horas_incluidas: null, tarifa_extra: null, notas: null, migrado: true, cliente_efectivo_id: 3, cliente_nombre: 'Wynwood Design Co', servicio_nombre: 'Mesa de ayuda', valor_anual: 14400, estado: 'sin_fecha_fin', incompleto: true },
+  { id: 1, codigo: 'CTR-001', cliente_id: 3, servicio_codigo: 'MI:HD:LA', inicio: '2026-01-01', fin: null, fee: 1200, horas_referenciales: null, notas: null, migrado: true, cliente_efectivo_id: 3, cliente_nombre: 'Wynwood Design Co', servicio_nombre: 'Mesa de ayuda', valor_anual: 14400, estado: 'sin_fecha_fin', incompleto: true },
 ]
 
 export const PROYECTOS = [
@@ -47,15 +47,15 @@ export const PROYECTOS = [
 ]
 
 export const TECNICOS = [
-  { id: 1, codigo: 'T001', nombre: 'Carlos Ruiz', puesto: 'Técnico N2', tipo: 'planilla', pago: 4000, cargas_pct: 20, otros: 100, horas_productivas: 160, notas: null, activo: true, migrado: false, costo_hora: 30.63 },
-  { id: 2, codigo: 'T002', nombre: 'Lucía Gómez', puesto: null, tipo: 'subcontratado', pago: 2000, cargas_pct: 0, otros: 0, horas_productivas: null, notas: null, activo: true, migrado: false, costo_hora: null },
+  { id: 1, codigo: 'T001', nombre: 'Carlos Ruiz', puesto: 'Técnico N2', tipo: 'planilla', costo_hora: 30.63, horas_disponibles: 160, notas: null, activo: true, migrado: false },
+  { id: 2, codigo: 'T002', nombre: 'Lucía Gómez', puesto: null, tipo: 'subcontratado', costo_hora: 0, horas_disponibles: null, notas: null, activo: true, migrado: false },
 ]
 
 export const CATEGORIAS = [
   { id: 1, categoria: 'Compras', subcategoria: 'Hardware', naturaleza: 'directo', grupo: 'hardware_materiales', activo: true, registros: 3, monto_aprobado: 4500, abiertos_n: 2, abiertos_monto: 1500, abiertos_vinculados: 1 },
 ]
 
-export const PARAMETROS = { fraccion: 0.25, minimo: 0.5, tarifa: 85, umbral: 1000, alerta_dias: 30, migrado_hasta: '2026-08-01', actualizado_en: '2026-12-01T00:00:00Z' }
+export const PARAMETROS = { umbral: 1000, alerta_dias: 30, migrado_hasta: '2026-08-01', actualizado_en: '2026-12-01T00:00:00Z' }
 
 /** Deja el Supabase falso con datos de ejemplo en todas las tablas y vistas de maestros. */
 export function datosDeMaestros(): void {
@@ -63,7 +63,7 @@ export function datosDeMaestros(): void {
   responderTabla('servicios', SERVICIOS)
   responderTabla('v_contratos', CONTRATOS)
   responderTabla('v_proyectos', PROYECTOS)
-  responderTabla('v_costo_hora', TECNICOS)
+  responderTabla('tecnicos', TECNICOS)
   responderTabla('v_categorias', CATEGORIAS)
   responderTabla('parametros', PARAMETROS)
   responderTabla('v_proveedores', PROVEEDORES)
@@ -71,7 +71,6 @@ export function datosDeMaestros(): void {
   responderTabla('v_facturas', [])
   responderTabla('contratos', [])
   // Escrituras directas: sin datos de vuelta (la lista se recarga desde su vista).
-  responderTabla('tecnicos', null)
   responderTabla('categorias_gasto', null)
   responderTabla('proyectos', null)
   responderRpc('fecha_hoy', '2026-12-06')

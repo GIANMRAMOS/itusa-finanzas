@@ -2,34 +2,37 @@ import { describe, expect, it } from 'vitest'
 import {
   ajustarRango,
   aniosDisponibles,
-  aviso2025,
   avisoCsv,
   esPestana,
   mesesDeVigencia,
   nombreArchivoCsv,
   notaFuente,
+  pestanasVisibles,
   periodoInicial,
   PESTANAS,
   rangoDe,
   subtituloReportes,
   SUBTITULO_REPORTES,
   textoPeriodo,
-  usaPeriodo,
 } from '../periodo'
 
 describe('pestañas', () => {
-  it('son las 4 de EP-08 más el cuadre de migración (EP-10) y reconoce solo esas', () => {
-    expect(PESTANAS.map(([clave]) => clave)).toEqual(['resumen', 'servicio', 'contratos', 'productividad', 'cuadre'])
-    expect(PESTANAS.at(-1)).toEqual(['cuadre', 'Cuadre de migración'])
+  it('son las 3 de EP-08 y reconoce solo esas: ya no hay Resumen ni Cuadre de migración', () => {
+    expect(PESTANAS.map(([clave]) => clave)).toEqual(['servicio', 'contratos', 'productividad'])
     expect(esPestana('contratos')).toBe(true)
-    expect(esPestana('cuadre')).toBe(true)
+    expect(esPestana('resumen')).toBe(false)
+    expect(esPestana('cuadre')).toBe(false)
     expect(esPestana('xyz')).toBe(false)
     expect(esPestana(undefined)).toBe(false)
   })
 
-  it('solo el cuadre queda sin filtro de periodo (D-5) y su CSV no lleva rango', () => {
-    expect(PESTANAS.filter(([clave]) => !usaPeriodo(clave)).map(([clave]) => clave)).toEqual(['cuadre'])
-    expect(nombreArchivoCsv('cuadre', rangoDe('2026', '01', '10'))).toBe('reporte_cuadre.csv')
+  it('con el permiso de reportes financieros se ven las 3 pestañas; sin él, solo Productividad (P9)', () => {
+    expect(pestanasVisibles(true)).toEqual(['servicio', 'contratos', 'productividad'])
+    expect(pestanasVisibles(false)).toEqual(['productividad'])
+  })
+
+  it('el CSV de cualquier pestaña lleva el rango en el nombre', () => {
+    expect(nombreArchivoCsv('productividad', rangoDe('2026', '01', '10'))).toBe('reporte_productividad_2026-01_2026-10.csv')
   })
 })
 
@@ -77,16 +80,7 @@ describe('rangoDe y textos del periodo (CP-08.5.1)', () => {
   })
 })
 
-describe('avisos y notas fijas', () => {
-  it('aviso2025 solo en el Resumen de 2025 (CP-08.1.4)', () => {
-    expect(aviso2025('2025', 'resumen')).toEqual({
-      titulo: 'En 2025 casi todo figura como «IT Services» (A demanda).',
-      detalle: 'La clasificación por segmento solo es comparable desde 2026.',
-    })
-    expect(aviso2025('2026', 'resumen')).toBeNull()
-    expect(aviso2025('2025', 'servicio')).toBeNull()
-  })
-
+describe('notas fijas', () => {
   it('notaFuente cuando el rango incluye octubre de 2026', () => {
     expect(notaFuente(rangoDe('2026', '01', '10'))).toBe('Octubre 2026 viene incompleto en la fuente de QuickBooks.')
     expect(notaFuente(rangoDe('2026', '01', '09'))).toBeNull()
@@ -97,9 +91,9 @@ describe('avisos y notas fijas', () => {
 
 describe('archivo CSV (HU-08.5 Esc. 2)', () => {
   it('nombre y aviso', () => {
-    const nombre = nombreArchivoCsv('resumen', rangoDe('2026', '01', '10'))
-    expect(nombre).toBe('reporte_resumen_2026-01_2026-10.csv')
-    expect(avisoCsv(nombre)).toBe('CSV generado: reporte_resumen_2026-01_2026-10.csv')
+    const nombre = nombreArchivoCsv('servicio', rangoDe('2026', '01', '10'))
+    expect(nombre).toBe('reporte_servicio_2026-01_2026-10.csv')
+    expect(avisoCsv(nombre)).toBe('CSV generado: reporte_servicio_2026-01_2026-10.csv')
   })
 })
 

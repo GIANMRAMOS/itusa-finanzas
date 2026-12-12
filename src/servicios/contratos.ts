@@ -9,8 +9,7 @@ export interface FilaContrato {
   inicio: string
   fin: string | null
   fee: number
-  horas_incluidas: number | null
-  tarifa_extra: number | null
+  horas_referenciales: number | null
   notas: string | null
   migrado: boolean
   cliente_efectivo_id: number
@@ -27,8 +26,7 @@ export interface DatosContrato {
   inicio: string
   fin: string | null
   fee: number
-  horas_incluidas: number | null
-  tarifa_extra: number | null
+  horas_referenciales: number | null
   notas: string | null
 }
 

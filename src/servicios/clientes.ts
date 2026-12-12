@@ -11,9 +11,7 @@ export interface FilaCliente {
   contacto: string | null
   correo: string | null
   notas: string | null
-  unificado_en: number | null
   migrado: boolean
-  unificado_en_nombre: string | null
   alias: string[]
   facturas: number
   facturado: number
@@ -23,7 +21,6 @@ export interface FilaFacturaDeCliente {
   num: number
   fecha: string
   segmento: string
-  estado: string
   total: number
 }
 
@@ -35,11 +32,6 @@ export interface DatosCliente {
   contacto: string
   correo: string
   notas: string
-}
-
-export interface ResultadoUnificacion {
-  facturas: number
-  monto: number
 }
 
 export async function listarClientes(): Promise<FilaCliente[]> {
@@ -65,16 +57,10 @@ export async function guardarCliente(
   return data as number
 }
 
-export async function unificarClientes(origen: number, destino: number): Promise<ResultadoUnificacion> {
-  const { data, error } = await supabase.rpc('unificar_clientes', { p_origen: origen, p_destino: destino })
-  if (error) throw error
-  return data as ResultadoUnificacion
-}
-
 export async function listarFacturasDeCliente(id: number): Promise<FilaFacturaDeCliente[]> {
   const { data, error } = await supabase
     .from('v_facturas')
-    .select('num, fecha, segmento, estado, total')
+    .select('num, fecha, segmento, total')
     .eq('cliente_efectivo_id', id)
     .order('num', { ascending: false })
   if (error) throw error

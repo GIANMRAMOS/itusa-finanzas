@@ -46,7 +46,7 @@ const clic = async (texto: string) => {
 describe('cliente: eliminar desde su ficha (CP-05.7.1, 05.7.3)', () => {
   it('en uso: "Eliminar" queda deshabilitado con la explicación y la acción equivalente', async () => {
     responderRpc('uso_maestro', uso({ referencias: { facturas: 2, tickets: 1 }, total: 3, eliminable: false, motivo: 'MAESTRO_EN_USO' }))
-    await abrirMaestro('/maestros/clientes/1', ['maestros'])
+    await abrirMaestro('/maestros/clientes/1', ['admin'])
     expect(boton('Eliminar')?.disabled).toBe(true)
     expect(document.body.textContent).toContain('No se puede eliminar: tiene 2 facturas y 1 ticket.')
     expect(document.body.textContent).toContain('Márcalo Inactivo')
@@ -54,7 +54,7 @@ describe('cliente: eliminar desde su ficha (CP-05.7.1, 05.7.3)', () => {
 
   it('sin uso: confirma, elimina, recarga el listado y vuelve a él', async () => {
     responderRpc('eliminar_maestro', null)
-    const { router } = await abrirMaestro('/maestros/clientes/3', ['maestros'])
+    const { router } = await abrirMaestro('/maestros/clientes/3', ['admin'])
     await clic('Eliminar')
     await clic('Sí, eliminar')
     expect(supabaseFalso.rpc).toHaveBeenCalledWith('eliminar_maestro', { p_tipo: 'cliente', p_clave: '3' })
@@ -67,7 +67,7 @@ describe('servicio: eliminar y desactivar (CP-05.7.1, 05.7.6)', () => {
   it('sin uso: elimina por código, avisa y vuelve al listado', async () => {
     responderRpc('uso_maestro', uso({ tipo: 'servicio', clave: 'NC:CB:LA' }))
     responderRpc('eliminar_maestro', null)
-    const { router } = await abrirMaestro('/maestros/servicios/NC:CB:LA', ['maestros'])
+    const { router } = await abrirMaestro('/maestros/servicios/NC:CB:LA', ['admin'])
     await clic('Eliminar')
     await clic('Sí, eliminar')
     expect(supabaseFalso.rpc).toHaveBeenCalledWith('eliminar_maestro', { p_tipo: 'servicio', p_clave: 'NC:CB:LA' })
@@ -76,7 +76,7 @@ describe('servicio: eliminar y desactivar (CP-05.7.1, 05.7.6)', () => {
   })
 
   it('el campo Estado guarda activo = false al desactivar', async () => {
-    await abrirMaestro('/maestros/servicios/NC:CB:LA', ['maestros'])
+    await abrirMaestro('/maestros/servicios/NC:CB:LA', ['admin'])
     const estado = document.body.querySelector<HTMLSelectElement>('#srv-estado')!
     expect(estado.value).toBe('activo')
     await new DOMWrapper(estado).setValue('inactivo')
@@ -85,14 +85,14 @@ describe('servicio: eliminar y desactivar (CP-05.7.1, 05.7.6)', () => {
   })
 
   it('un servicio nuevo no muestra Estado ni Eliminar', async () => {
-    await abrirMaestro('/maestros/servicios/nuevo', ['maestros'])
+    await abrirMaestro('/maestros/servicios/nuevo', ['admin'])
     expect(document.body.querySelector('#srv-estado')).toBeNull()
     expect(boton('Eliminar')).toBeUndefined()
   })
 
   it('el listado muestra la columna Estado y el chip Inactivos filtra', async () => {
     responderTabla('servicios', [SERVICIOS[0], { ...SERVICIOS[1], activo: false }])
-    const { w } = await abrirMaestro('/maestros/servicios', ['maestros'])
+    const { w } = await abrirMaestro('/maestros/servicios', ['admin'])
     expect(w.text()).toContain('inactivo')
     await w.findAll('.itu-chip').find((c) => c.text() === 'Inactivos')!.trigger('click')
     const filas = w.findAll('tbody tr').map((f) => f.text())
@@ -104,21 +104,21 @@ describe('servicio: eliminar y desactivar (CP-05.7.1, 05.7.6)', () => {
 describe('contrato: eliminar y selector de servicios (CP-05.7.3, 05.7.4)', () => {
   it('migrado: "Eliminar" deshabilitado con la explicación de migrado', async () => {
     responderRpc('uso_maestro', uso({ tipo: 'contrato', migrado: true, eliminable: false, motivo: 'MAESTRO_MIGRADO' }))
-    await abrirMaestro('/maestros/contratos/1', ['maestros'])
+    await abrirMaestro('/maestros/contratos/1', ['admin'])
     expect(boton('Eliminar')?.disabled).toBe(true)
     expect(document.body.textContent).toContain('Registro migrado de QuickBooks: no se elimina.')
   })
 
   it('el selector de servicio ofrece solo activos, más el actual marcado como inactivo', async () => {
     responderTabla('servicios', [SERVICIOS[0], { ...SERVICIOS[1], activo: false }])
-    await abrirMaestro('/maestros/contratos/nuevo', ['maestros'])
+    await abrirMaestro('/maestros/contratos/nuevo', ['admin'])
     const textos = (): string[] =>
       Array.from(document.body.querySelectorAll('#ctr-servicio option')).map((o) => o.textContent ?? '')
     expect(textos()).toEqual(['Elige un servicio', 'MI:HD:LA · Mesa de ayuda'])
     desmontarMaestro()
     setActivePinia(createPinia())
     responderTabla('servicios', [{ ...SERVICIOS[0], activo: false }, SERVICIOS[1]])
-    await abrirMaestro('/maestros/contratos/1', ['maestros'])
+    await abrirMaestro('/maestros/contratos/1', ['admin'])
     expect(textos()).toContain('MI:HD:LA · Mesa de ayuda (inactivo)')
   })
 })
@@ -126,7 +126,7 @@ describe('contrato: eliminar y selector de servicios (CP-05.7.3, 05.7.4)', () =>
 describe('proyecto: eliminar desde su ficha (CP-05.7.1)', () => {
   it('sin uso: elimina y vuelve al listado', async () => {
     responderRpc('eliminar_maestro', null)
-    const { router } = await abrirMaestro('/maestros/proyectos/1', ['maestros'])
+    const { router } = await abrirMaestro('/maestros/proyectos/1', ['admin'])
     await clic('Eliminar')
     await clic('Sí, eliminar')
     expect(supabaseFalso.rpc).toHaveBeenCalledWith('eliminar_maestro', { p_tipo: 'proyecto', p_clave: '1' })
@@ -140,8 +140,8 @@ describe('sin permiso (CP-05.7.7)', () => {
     ['servicios', '/maestros/servicios/NC:CB:LA'],
     ['contratos', '/maestros/contratos/1'],
     ['proyectos', '/maestros/proyectos/1'],
-  ])('%s: analista no ve "Eliminar" ni consulta el uso', async (_n, ruta) => {
-    await abrirMaestro(ruta, ['analista'])
+  ])('%s: finanzas no ve "Eliminar" ni consulta el uso', async (_n, ruta) => {
+    await abrirMaestro(ruta, ['finanzas'])
     expect(textosDeAcciones()).not.toContain('Eliminar')
     expect(supabaseFalso.rpc).not.toHaveBeenCalledWith('uso_maestro', expect.anything())
   })

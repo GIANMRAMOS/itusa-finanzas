@@ -95,7 +95,7 @@ describe('pantalla de ingreso', () => {
 
   it('CP-11.1.1: ingreso correcto sin redirect lleva a Inicio', async () => {
     loginCorrecto()
-    configurarUsuario({ roles: ['analista'] })
+    configurarUsuario({ roles: ['finanzas'] })
     const w = await abrirIngreso()
     await enviar(w, 'ana@itusa.com', 'clave')
     expect(router.currentRoute.value.name).toBe('inicio')
@@ -104,7 +104,7 @@ describe('pantalla de ingreso', () => {
 
   it('CP-11.1.4: ingreso correcto con ?redirect=/egresos aterriza en Egresos', async () => {
     loginCorrecto()
-    configurarUsuario({ roles: ['analista'] })
+    configurarUsuario({ roles: ['finanzas'] })
     const w = await abrirIngreso('/ingresar?redirect=/egresos')
     await enviar(w, 'ana@itusa.com', 'clave')
     expect(router.currentRoute.value.fullPath).toBe('/egresos')
@@ -112,7 +112,7 @@ describe('pantalla de ingreso', () => {
 
   it('un redirect externo se ignora y aterriza en Inicio', async () => {
     loginCorrecto()
-    configurarUsuario({ roles: ['analista'] })
+    configurarUsuario({ roles: ['finanzas'] })
     const w = await abrirIngreso('/ingresar?redirect=//evil.com')
     await enviar(w, 'ana@itusa.com', 'clave')
     expect(router.currentRoute.value.fullPath).toBe('/')

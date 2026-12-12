@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { CategoriaMes, ServicioMes } from '../resumen'
-import { egresosPorCategoria, identidadEgresos, notaSinCodigo, rentabilidadPorCodigo } from '../servicio'
+import {
+  egresosPorCategoria,
+  identidadEgresos,
+  notaSinCodigo,
+  rentabilidadPorCodigo,
+  type CategoriaMes,
+  type ServicioMes,
+} from '../servicio'
 
 function servicio(parcial: Partial<ServicioMes>): ServicioMes {
   return {
@@ -12,9 +18,7 @@ function servicio(parcial: Partial<ServicioMes>): ServicioMes {
     mano_obra: 0,
     costo_directo: 0,
     horas_invertidas: 0,
-    horas_cobrar: 0,
     tickets: 0,
-    valor_tarifa: 0,
     ...parcial,
   }
 }

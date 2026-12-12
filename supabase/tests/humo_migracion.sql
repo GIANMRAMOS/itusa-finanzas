@@ -501,7 +501,7 @@ insert into public.egresos (fecha, proveedor, proveedor_id, descripcion, monto, 
     from public.categorias_gasto where subcategoria = 'Licencias software';
 -- Un psql hijo con la misma base: ON_ERROR_STOP del script lo hace salir con código distinto de 0.
 \setenv HUMO_BASE :DBNAME
-\set codigo_revertir `psql -X -q -d "$HUMO_BASE" -f scripts/migracion/revertir.sql >/dev/null 2>&1; echo $?`
+\set codigo_revertir `psql -X -q -d "$HUMO_BASE" -f supabase/tests/fixtures/revertir_migracion.sql >/dev/null 2>&1; echo $?`
 insert into memo values ('codigo_revertir', :codigo_revertir);
 select pg_temp.afirmar('20a. La reversión aborta (psql sale con código distinto de 0)', null,
   $$select v <> 0 from memo where k = 'codigo_revertir'$$);
@@ -517,7 +517,7 @@ delete from public.egresos where proveedor = 'Egreso del sistema sobre línea hi
 
 -- ---------- Caso 19: reversión ----------
 insert into memo values ('bitacora_antes', (select count(*) from public.bitacora));
-\i scripts/migracion/revertir.sql
+\i supabase/tests/fixtures/revertir_migracion.sql
 \set ON_ERROR_STOP off
 select pg_temp.afirmar('19a. Tras revertir: 0 facturas, líneas y egresos históricos; 0 maestros y 0 proveedores migrados (el no migrado queda); 0 alias y 0 controles', null,
   $$select (select count(*) from public.facturas where origen = 'historico') = 0

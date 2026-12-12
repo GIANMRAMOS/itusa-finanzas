@@ -51,7 +51,7 @@ describe('servicios', () => {
 describe('contratos', () => {
   const datos = {
     cliente_id: 7, servicio_codigo: 'MI:HD:LA', inicio: '2026-12-01', fin: '2027-11-30',
-    fee: 1200, horas_incluidas: 10, tarifa_extra: 70, notas: null,
+    fee: 1200, horas_referenciales: 10, notas: null,
   }
   it('crear inserta en contratos', async () => {
     await crearContrato(datos)
@@ -88,17 +88,20 @@ describe('proyectos', () => {
 })
 
 describe('técnicos', () => {
-  const datos = { nombre: 'Marta Díaz', puesto: null, tipo: 'planilla', pago: 4000, cargas_pct: 20, otros: 100, horas_productivas: 160, notas: null, activo: true }
+  const datos = { nombre: 'Marta Díaz', puesto: null, tipo: 'planilla', costo_hora: 30.63, horas_disponibles: 160, notas: null, activo: true }
   it('crear y actualizar', async () => {
     await crearTecnico(datos)
     expect(ultimaEscritura('tecnicos')).toMatchObject({ tipo: 'insert', payload: datos })
-    await actualizarTecnico(2, { ...datos, tipo: 'subcontratado', horas_productivas: null })
-    expect(ultimaEscritura('tecnicos')).toMatchObject({ tipo: 'update', payload: { horas_productivas: null }, filtros: [['id', 2]] })
+    await actualizarTecnico(2, { ...datos, tipo: 'subcontratado', costo_hora: 0, horas_disponibles: null })
+    expect(ultimaEscritura('tecnicos')).toMatchObject({ tipo: 'update', payload: { costo_hora: 0, horas_disponibles: null }, filtros: [['id', 2]] })
   })
-  it('listar lee v_costo_hora', async () => {
-    responderTabla('v_costo_hora', [{ id: 1, costo_hora: 30.63 }])
-    expect((await listarTecnicos())[0]?.costo_hora).toBe(30.63)
-    expect(supabaseFalso.from).toHaveBeenCalledWith('v_costo_hora')
+  it('listar lee la tabla tecnicos con el costo hora registrado', async () => {
+    responderTabla('tecnicos', [{ id: 1, costo_hora: 30.63, horas_disponibles: 160 }])
+    const fila = (await listarTecnicos())[0]
+    expect(fila?.costo_hora).toBe(30.63)
+    expect(fila?.horas_disponibles).toBe(160)
+    expect(supabaseFalso.from).toHaveBeenCalledWith('tecnicos')
+    expect(supabaseFalso.from).not.toHaveBeenCalledWith('v_costo_hora')
   })
 })
 
@@ -117,7 +120,7 @@ describe('categorías de gasto', () => {
 })
 
 describe('parámetros (CP-06.3.1)', () => {
-  const cambios = { fraccion: 0.25, minimo: 0.5, tarifa: 85, umbral: 1500, alerta_dias: 30 }
+  const cambios = { umbral: 1500, alerta_dias: 30 }
   it('guardar actualiza la fila 1 con los cambios y la marca de tiempo', async () => {
     await guardarParametros(cambios)
     const w = ultimaEscritura('parametros')

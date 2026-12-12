@@ -9,8 +9,6 @@ import {
   listarCategoriasMes,
   listarClientesMes,
   listarContratosMes,
-  listarResultadoRango,
-  listarSegmentosMes,
   listarServiciosMes,
   listarTecnicosMes,
 } from '../reportes'
@@ -24,44 +22,6 @@ type Constructor = Record<string, ReturnType<typeof vi.fn>>
 const constructorDe = (i: number) => supabaseFalso.from.mock.results[i]?.value as Constructor
 
 beforeEach(() => reiniciarSupabaseFalso())
-
-describe('listarResultadoRango', () => {
-  it('lee v_resultado_mes filtrado por el rango y ordenado por mes', async () => {
-    responderTabla('v_resultado_mes', [{ mes: '2026-07-01', ingresos: 100 }])
-    const filas = await listarResultadoRango(rango)
-    expect(filas).toEqual([{ mes: '2026-07-01', ingresos: 100 }])
-    const c = constructorDe(0)!
-    expect(supabaseFalso.from).toHaveBeenCalledWith('v_resultado_mes')
-    expect(c.select).toHaveBeenCalledWith('*')
-    expect(c.gte).toHaveBeenCalledWith('mes', '2026-07-01')
-    expect(c.lte).toHaveBeenCalledWith('mes', '2026-09-01')
-    expect(c.order).toHaveBeenCalledWith('mes')
-  })
-
-  it('devuelve lista vacía si no hay datos y propaga el error', async () => {
-    responderTabla('v_resultado_mes', null)
-    expect(await listarResultadoRango(rango)).toEqual([])
-    responderTabla('v_resultado_mes', null, { message: 'falló' })
-    await expect(listarResultadoRango(rango)).rejects.toMatchObject({ message: 'falló' })
-  })
-})
-
-describe('listarSegmentosMes', () => {
-  it('lee v_reporte_segmentos_mes con el filtro del rango', async () => {
-    responderTabla('v_reporte_segmentos_mes', [{ mes: '2026-07-01', segmento: null }])
-    expect(await listarSegmentosMes(rango)).toHaveLength(1)
-    const c = constructorDe(0)!
-    expect(supabaseFalso.from).toHaveBeenCalledWith('v_reporte_segmentos_mes')
-    expect(c.gte).toHaveBeenCalledWith('mes', '2026-07-01')
-    expect(c.lte).toHaveBeenCalledWith('mes', '2026-09-01')
-    expect(c.order).toHaveBeenCalledWith('segmento', { nullsFirst: true })
-  })
-
-  it('propaga el error', async () => {
-    responderTabla('v_reporte_segmentos_mes', null, { message: 'sin permiso' })
-    await expect(listarSegmentosMes(rango)).rejects.toMatchObject({ message: 'sin permiso' })
-  })
-})
 
 const PAGINADAS = [
   ['v_reporte_servicios_mes', listarServiciosMes],

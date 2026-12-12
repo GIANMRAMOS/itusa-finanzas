@@ -15,8 +15,6 @@ export interface FilaMesCierre {
   nota: string | null
   ingresos: number
   utilidad_operativa: number
-  borradores_n: number
-  borradores_monto: number
   pendientes_n: number
   pendientes_monto: number
   anterior_abierto: boolean
@@ -24,10 +22,6 @@ export interface FilaMesCierre {
   primer_abierto: string | null
   directos_sin_vinculo_n: number
   directos_sin_vinculo_monto: number
-  horas_demanda_n: number
-  horas_demanda_monto: number
-  excedentes_n: number
-  excedentes_monto: number
   /** null si el mes está cerrado. */
   bloqueos: number | null
   /** null si el mes está cerrado. */

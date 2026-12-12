@@ -36,7 +36,7 @@ beforeEach(() => {
 describe('ingresar', () => {
   it('CP-11.1.1: usuario activo con rol entra y expone nombre, iniciales y roles', async () => {
     loginCorrecto('u-1')
-    configurarUsuario({ nombre: 'Ana Pérez', roles: ['analista'] })
+    configurarUsuario({ nombre: 'Ana Pérez', roles: ['finanzas'] })
     const sesion = useSesionStore()
 
     expect(await sesion.ingresar('ana@itusa.com', 'clave-larga-123')).toBeNull()
@@ -45,7 +45,7 @@ describe('ingresar', () => {
     expect(sesion.usuarioId).toBe('u-1')
     expect(sesion.nombre).toBe('Ana Pérez')
     expect(sesion.iniciales).toBe('AP')
-    expect(sesion.roles).toEqual(['analista'])
+    expect(sesion.roles).toEqual(['finanzas'])
     expect(supabaseFalso.auth.signInWithPassword).toHaveBeenCalledWith({
       email: 'ana@itusa.com',
       password: 'clave-larga-123',
@@ -54,11 +54,11 @@ describe('ingresar', () => {
 
   it('recorta espacios del correo y filtra roles desconocidos que devuelva la BD', async () => {
     loginCorrecto()
-    configurarUsuario({ roles: ['aprobador', 'rol_raro'] })
+    configurarUsuario({ roles: ['finanzas', 'rol_raro'] })
     const sesion = useSesionStore()
     await sesion.ingresar('  ana@itusa.com  ', 'x')
     expect(supabaseFalso.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'ana@itusa.com', password: 'x' })
-    expect(sesion.roles).toEqual(['aprobador'])
+    expect(sesion.roles).toEqual(['finanzas'])
   })
 
   it('CP-11.1.2: credenciales inválidas dan mensaje genérico, no entra y no consulta perfiles', async () => {
@@ -82,7 +82,7 @@ describe('ingresar', () => {
 
   it('CP-11.1.3: perfil no visible (RLS) cierra la sesión una vez y avisa', async () => {
     loginCorrecto()
-    configurarUsuario({ sinPerfil: true, roles: ['analista'] })
+    configurarUsuario({ sinPerfil: true, roles: ['finanzas'] })
     const sesion = useSesionStore()
 
     expect(await sesion.ingresar('ana@itusa.com', 'x')).toBe(MENSAJE_NO_HABILITADO)
@@ -94,7 +94,7 @@ describe('ingresar', () => {
 
   it('CP-11.1.3: perfil con activo = false se trata igual', async () => {
     loginCorrecto()
-    configurarUsuario({ activo: false, roles: ['analista'] })
+    configurarUsuario({ activo: false, roles: ['finanzas'] })
     const sesion = useSesionStore()
 
     expect(await sesion.ingresar('ana@itusa.com', 'x')).toBe(MENSAJE_NO_HABILITADO)
@@ -136,7 +136,7 @@ describe('ingresar', () => {
   it('error de red al leer perfiles cierra la sesión y devuelve el mensaje de conexión', async () => {
     loginCorrecto()
     responderTabla('perfiles', null, new TypeError('Failed to fetch'))
-    responderTabla('usuario_roles', [{ rol: 'analista' }])
+    responderTabla('usuario_roles', [{ rol: 'finanzas' }])
     const sesion = useSesionStore()
 
     const mensaje = await sesion.ingresar('ana@itusa.com', 'x')
@@ -165,7 +165,7 @@ describe('ingresar', () => {
 describe('salir (CP-11.1.4)', () => {
   it('llama a signOut y limpia usuario, nombre y roles', async () => {
     loginCorrecto()
-    configurarUsuario({ nombre: 'Ana Pérez', roles: ['analista', 'aprobador'] })
+    configurarUsuario({ nombre: 'Ana Pérez', roles: ['finanzas'] })
     const sesion = useSesionStore()
     await sesion.ingresar('a@b.c', 'x')
     expect(sesion.autenticado).toBe(true)
@@ -263,10 +263,10 @@ describe('aviso', () => {
 describe('permisos derivados del store', () => {
   it('puede y tieneRol reflejan los roles cargados', async () => {
     loginCorrecto()
-    configurarUsuario({ roles: ['analista', 'aprobador'] })
+    configurarUsuario({ roles: ['finanzas'] })
     const sesion = useSesionStore()
     await sesion.ingresar('a@b.c', 'x')
-    expect(sesion.tieneRol('aprobador')).toBe(true)
+    expect(sesion.tieneRol('finanzas')).toBe(true)
     expect(sesion.tieneRol('admin')).toBe(false)
     expect(sesion.puede('egreso.aprobar')).toBe(true)
     expect(sesion.puede('mes.reabrir')).toBe(false)
@@ -318,18 +318,18 @@ describe('escucharCambios', () => {
   it('TOKEN_REFRESHED con el usuario habilitado no redirige y refresca los roles', async () => {
     vi.useFakeTimers()
     loginCorrecto('u-1')
-    configurarUsuario({ roles: ['analista'] })
+    configurarUsuario({ roles: ['finanzas'] })
     const sesion = useSesionStore()
     await sesion.ingresar('a@b.c', 'x')
     const router = routerFalso()
     sesion.escucharCambios(router)
-    configurarUsuario({ roles: ['analista', 'cierre'] })
+    configurarUsuario({ roles: ['finanzas'] })
 
     dispararEventoAuth('TOKEN_REFRESHED', 'u-1')
     await vi.runAllTimersAsync()
 
     expect(router.replace).not.toHaveBeenCalled()
-    expect(sesion.roles).toEqual(['analista', 'cierre'])
+    expect(sesion.roles).toEqual(['finanzas'])
   })
 
   it('SIGNED_IN del mismo usuario ya cargado no vuelve a consultar la BD', async () => {

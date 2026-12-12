@@ -19,25 +19,10 @@ function nombresNormalizados(cliente: ClienteCarga): string[] {
   return [cliente.nombre, ...cliente.alias].map((texto) => normalizarComoBd(texto))
 }
 
-/** El cliente al que se factura: el destino si está unificado en otro (con su advertencia), o él mismo. */
-function clienteEfectivo(
-  cliente: ClienteCarga,
-  clientes: readonly ClienteCarga[],
-): { cliente: ClienteCarga; advertencia: string | null } {
-  if (cliente.unificadoEn === null) return { cliente, advertencia: null }
-  const destino = clientes.find((c) => c.id === cliente.unificadoEn)
-  if (!destino) return { cliente, advertencia: null }
-  return {
-    cliente: destino,
-    advertencia: `«${cliente.nombre}» fue unificado en «${destino.nombre}»: se factura al cliente destino.`,
-  }
-}
-
 function sugerirClientes(nombreQbo: string, clientes: readonly ClienteCarga[]): ClienteCarga[] {
   const sinSignos = normalizar(nombreQbo)
-  const candidatos = clientes.filter((c) => c.unificadoEn === null)
-  const exactos = candidatos.filter((c) => [c.nombre, ...c.alias].some((texto) => normalizar(texto) === sinSignos))
-  const parecidos = candidatos.filter(
+    const exactos = clientes.filter((c) => [c.nombre, ...c.alias].some((texto) => normalizar(texto) === sinSignos))
+  const parecidos = clientes.filter(
     (c) => !exactos.includes(c) && [c.nombre, ...c.alias].some((texto) => sonParecidos(nombreQbo, texto)),
   )
   return [...exactos, ...parecidos]
@@ -58,21 +43,18 @@ export function resolverClientes(
     const porAlias = porNombre ? undefined : clientes.find((c) => nombresNormalizados(c).includes(normalizado))
     const automatico = porNombre ?? porAlias
     if (automatico) {
-      const { cliente, advertencia } = clienteEfectivo(automatico, clientes)
-      return { nombreQbo, estado: 'automatica', cliente, via: porNombre ? 'nombre' : 'alias', advertencia, sugerencias: [] }
+      return { nombreQbo, estado: 'automatica', cliente: automatico, via: porNombre ? 'nombre' : 'alias', sugerencias: [] }
     }
     const idElegido = elegidos[nombreQbo]
     const elegido = idElegido === undefined ? undefined : clientes.find((c) => c.id === idElegido)
     if (elegido) {
-      const { cliente, advertencia } = clienteEfectivo(elegido, clientes)
-      return { nombreQbo, estado: 'elegida', cliente, via: 'elegido', advertencia, sugerencias: [] }
+      return { nombreQbo, estado: 'elegida', cliente: elegido, via: 'elegido', sugerencias: [] }
     }
     return {
       nombreQbo,
       estado: 'pendiente',
       cliente: null,
       via: null,
-      advertencia: null,
       sugerencias: sugerirClientes(nombreQbo, clientes),
     }
   })

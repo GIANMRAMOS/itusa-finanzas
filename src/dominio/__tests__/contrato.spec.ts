@@ -69,13 +69,12 @@ const valido: FormContrato = {
   fin: '2027-11-30',
   fee: '1200',
   horas: '10',
-  extra: '70',
 }
 const f = (c: Partial<FormContrato>): FormContrato => ({ ...valido, ...c })
 const textos = (form: FormContrato, ctx = contexto()) => validarContrato(form, ctx).map((h) => `${h.tipo}:${h.texto}`)
 
 describe('validarContrato', () => {
-  it('Wynwood, MI:HD:LA, 2026-12-01 a 2027-11-30, fee 1200, 10 h, extra 70: sin hallazgos (CP-05.4.1)', () => {
+  it('Wynwood, MI:HD:LA, 2026-12-01 a 2027-11-30, fee 1200, 10 h: sin hallazgos (CP-05.4.1)', () => {
     expect(validarContrato(valido, contexto())).toEqual([])
   })
 
@@ -91,7 +90,7 @@ describe('validarContrato', () => {
     expect(t).toContain('err:Indica la fecha de inicio.')
   })
 
-  it('un cliente fuera de los elegibles (inactivo o unificado) no vale (HU-05.2 esc. 3)', () => {
+  it('un cliente fuera de los elegibles (inactivo) no vale (HU-05.2 esc. 3)', () => {
     expect(textos(f({ clienteId: '99' }))).toContain('err:Elige un cliente.')
   })
 
@@ -111,17 +110,17 @@ describe('validarContrato', () => {
     expect(textos(f({ fee: '' }))).toEqual(['err:El fee mensual debe ser mayor que $0.'])
   })
 
-  it('horas incluidas sin tarifa extra es error (CP-05.4.2)', () => {
-    expect(textos(f({ horas: '10', extra: '' }))).toEqual(['err:Con horas incluidas, indica la tarifa por hora extra.'])
+  it('horas referenciales positivas son válidas (CP-05.4.2)', () => {
+    expect(textos(f({ horas: '10' }))).toEqual([])
   })
 
-  it('horas incluidas en 0 o negativas es error', () => {
-    expect(textos(f({ horas: '0' }))).toContain('err:Las horas incluidas deben ser mayores que 0.')
-    expect(textos(f({ horas: '-3' }))).toContain('err:Las horas incluidas deben ser mayores que 0.')
+  it('horas referenciales en 0 o negativas es error', () => {
+    expect(textos(f({ horas: '0' }))).toContain('err:Las horas referenciales deben ser mayores que 0.')
+    expect(textos(f({ horas: '-3' }))).toContain('err:Las horas referenciales deben ser mayores que 0.')
   })
 
-  it('sin horas no se pide tarifa extra', () => {
-    expect(textos(f({ horas: '', extra: '' }))).toEqual([])
+  it('sin horas referenciales no hay hallazgos: son informativas', () => {
+    expect(textos(f({ horas: '' }))).toEqual([])
   })
 
   it('superposición con otro contrato del cliente: advertencia con el texto exacto (CP-05.4.3)', () => {
@@ -165,23 +164,23 @@ describe('filtrarContratos (CP-05.4.5)', () => {
 
 describe('opcionesCliente (HU-05.2 esc. 3)', () => {
   const clientes = [
-    { id: 1, nombre: 'Reardon Yacht', estado: 'activo', unificado_en: null },
-    { id: 2, nombre: 'Reardon Yatch', estado: 'inactivo', unificado_en: 1 },
-    { id: 3, nombre: 'Beta Corp', estado: 'inactivo', unificado_en: null },
-    { id: 4, nombre: 'Alfa SA', estado: 'activo', unificado_en: null },
+    { id: 1, nombre: 'Reardon Yacht', estado: 'activo' },
+    { id: 2, nombre: 'Reardon Yatch', estado: 'inactivo' },
+    { id: 3, nombre: 'Beta Corp', estado: 'inactivo' },
+    { id: 4, nombre: 'Alfa SA', estado: 'activo' },
   ]
-  it('solo ofrece activos no unificados, ordenados, tras "Elige un cliente"', () => {
+  it('solo ofrece activos, ordenados, tras "Elige un cliente"', () => {
     expect(opcionesCliente(clientes, '')).toEqual([
       { valor: '', texto: 'Elige un cliente' },
       { valor: '4', texto: 'Alfa SA' },
       { valor: '1', texto: 'Reardon Yacht' },
     ])
   })
-  it('un cliente unificado no aparece como opción activa', () => {
+  it('un cliente inactivo no aparece como opción activa', () => {
     expect(opcionesCliente(clientes, '').map((o) => o.valor)).not.toContain('2')
   })
-  it('si el contrato ya tiene un cliente unificado o inactivo, se antepone con su motivo', () => {
-    expect(opcionesCliente(clientes, '2')[1]).toEqual({ valor: '2', texto: 'Reardon Yatch (unificado)' })
+  it('si el contrato ya tiene un cliente inactivo, se antepone con su motivo', () => {
+    expect(opcionesCliente(clientes, '2')[1]).toEqual({ valor: '2', texto: 'Reardon Yatch (inactivo)' })
     expect(opcionesCliente(clientes, '3')[1]).toEqual({ valor: '3', texto: 'Beta Corp (inactivo)' })
     expect(opcionesCliente(clientes, '4').filter((o) => o.valor === '4')).toHaveLength(1)
   })

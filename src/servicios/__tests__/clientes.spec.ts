@@ -1,4 +1,4 @@
-/** Cubre CP-05.1.1, CP-05.1.5, CP-05.2.2 (llamadas a las RPC) y los errores traducidos. Nunca toca Supabase real. */
+/** Cubre CP-05.1.1 y CP-05.1.5 (llamadas a las RPC) y los errores traducidos. Nunca toca Supabase real. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   reiniciarSupabaseFalso,
@@ -12,7 +12,6 @@ import {
   listarClientes,
   listarContratosDeCliente,
   listarFacturasDeCliente,
-  unificarClientes,
   type DatosCliente,
 } from '../clientes'
 
@@ -74,30 +73,6 @@ describe('guardarCliente', () => {
     expect(traducirError(await guardarCliente(null, datos, [], []).catch((e: unknown) => e))).toBe(
       'Ya existe un registro con ese dato.',
     )
-  })
-})
-
-describe('unificarClientes', () => {
-  it('llama a unificar_clientes con origen y destino y devuelve facturas y monto', async () => {
-    responderRpc('unificar_clientes', { facturas: 3, monto: 1200 })
-    const r = await unificarClientes(2, 1)
-    expect(r).toEqual({ facturas: 3, monto: 1200 })
-    expect(supabaseFalso.rpc).toHaveBeenCalledWith('unificar_clientes', { p_origen: 2, p_destino: 1 })
-  })
-
-  it.each([
-    ['UNIFICAR_MISMO_CLIENTE', 'Elige un cliente distinto para unificar.'],
-    ['CLIENTE_YA_UNIFICADO', 'Ese cliente ya fue unificado en otro.'],
-    ['UNIFICACION_EN_CADENA', 'No se puede unificar: el cliente destino ya está unificado en otro, o hay clientes unificados en este.'],
-    ['SIN_PERMISO', 'No tienes permiso para esta acción.'],
-  ])('error %s se propaga y se traduce', async (codigo, texto) => {
-    responderRpc('unificar_clientes', null, { code: 'P0001', message: codigo })
-    expect(traducirError(await unificarClientes(1, 2).catch((e: unknown) => e))).toBe(texto)
-  })
-
-  it('42501 (RLS) se traduce como falta de permiso', async () => {
-    responderRpc('unificar_clientes', null, { code: '42501', message: 'permission denied' })
-    expect(traducirError(await unificarClientes(1, 2).catch((e: unknown) => e))).toBe('No tienes permiso para esta acción.')
   })
 })
 

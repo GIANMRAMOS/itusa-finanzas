@@ -12,7 +12,6 @@ import {
   anularEgreso,
   aprobarEgreso,
   eliminarEgreso,
-  buscarFacturaParaVinculo,
   listarEgresos,
   quitarVinculoEgreso,
   rechazarEgreso,
@@ -70,11 +69,11 @@ describe('listarEgresos', () => {
 describe('RPC de escritura', () => {
   it('registrarEgreso envía p_datos, p_vinculo y p_advertencias con "" a null y la coma a punto', async () => {
     responderRpc('registrar_egreso', 41)
-    const vinculo = { modo: 'factura', factura_num: ' 3884 ', linea_n: 2 } as const
+    const vinculo = { modo: 'referencia', cliente_id: 1, contrato_id: 7, proyecto_id: null } as const
     expect(await registrarEgreso(datos, vinculo, ['Posible duplicado'])).toBe(41)
     expect(supabaseFalso.rpc).toHaveBeenCalledWith('registrar_egreso', {
       p_datos: { ...datos, descripcion: null, monto: '186.50', categoria: null },
-      p_vinculo: { modo: 'factura', factura_num: '3884', linea_n: 2 },
+      p_vinculo: vinculo,
       p_advertencias: ['Posible duplicado'],
     })
   })
@@ -99,12 +98,12 @@ describe('RPC de escritura', () => {
     responderRpc('vincular_egreso', null)
     await aprobarEgreso(5)
     await rechazarEgreso(6, 'Duplicado de E-00004')
-    await vincularEgreso(7, { modo: 'factura', factura_num: '3884', linea_n: 2 })
+    await vincularEgreso(7, { modo: 'referencia', cliente_id: 1, contrato_id: 7, proyecto_id: null })
     expect(supabaseFalso.rpc).toHaveBeenCalledWith('aprobar_egreso', { p_id: 5 })
     expect(supabaseFalso.rpc).toHaveBeenCalledWith('rechazar_egreso', { p_id: 6, p_motivo: 'Duplicado de E-00004' })
     expect(supabaseFalso.rpc).toHaveBeenCalledWith('vincular_egreso', {
       p_id: 7,
-      p_vinculo: { modo: 'factura', factura_num: '3884', linea_n: 2 },
+      p_vinculo: { modo: 'referencia', cliente_id: 1, contrato_id: 7, proyecto_id: null },
     })
   })
 
@@ -135,30 +134,5 @@ describe('RPC de escritura', () => {
     responderRpc(rpc, null, { code: 'P0001', message: 'EGRESO_NO_PENDIENTE' })
     const e = await llamar().catch((x: unknown) => x)
     expect(traducirError(e)).toBe('El egreso ya no está pendiente. Recarga la lista.')
-  })
-})
-
-describe('buscarFacturaParaVinculo', () => {
-  it('vacío o no numérico devuelve null sin consultar', async () => {
-    expect(await buscarFacturaParaVinculo('')).toBeNull()
-    expect(await buscarFacturaParaVinculo('  ')).toBeNull()
-    expect(await buscarFacturaParaVinculo('38a4')).toBeNull()
-    expect(await buscarFacturaParaVinculo('1234567890')).toBeNull()
-    expect(supabaseFalso.from).not.toHaveBeenCalled()
-  })
-
-  it('con un número consulta v_facturas_listado por num', async () => {
-    responderTabla('v_facturas_listado', { id: 1, num: 3884 })
-    expect(await buscarFacturaParaVinculo(' 3884 ')).toEqual({ id: 1, num: 3884 })
-    expect(supabaseFalso.from).toHaveBeenCalledWith('v_facturas_listado')
-    expect(constructorDe().eq).toHaveBeenCalledWith('num', 3884)
-    expect(constructorDe().maybeSingle).toHaveBeenCalled()
-  })
-
-  it('una factura que no existe da null y un error se propaga', async () => {
-    responderTabla('v_facturas_listado', null)
-    expect(await buscarFacturaParaVinculo('99999')).toBeNull()
-    responderTabla('v_facturas_listado', null, { code: 'PGRST301', message: 'jwt expired' })
-    await expect(buscarFacturaParaVinculo('3884')).rejects.toMatchObject({ code: 'PGRST301' })
   })
 })

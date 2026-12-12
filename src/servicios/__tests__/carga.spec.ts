@@ -54,7 +54,7 @@ describe('documentosExistentes', () => {
     expect(consultas.filter((t) => t === 'v_notas_credito')).toHaveLength(3)
   })
 
-  it('arma facturas con líneas y vínculos, y notas con líneas', async () => {
+  it('arma facturas con sus líneas y notas con sus líneas', async () => {
     responderTabla('v_facturas_listado', [
       { id: 1, num: 9001, fecha: '2026-12-02', cliente_id: 7, cliente_nombre: 'Cliente Uno', estado: 'emitida', origen: 'carga', lote_codigo: 'L-001', total: 100 },
     ])
@@ -62,9 +62,6 @@ describe('documentosExistentes', () => {
       { id: 10, factura_id: 1, n: 2, servicio_codigo: 'BI:OI:HW', descripcion: 'B', cantidad: 1, precio: 40 },
       { id: 11, factura_id: 1, n: 1, servicio_codigo: 'BI:OI:HW', descripcion: 'A', cantidad: 1, precio: 60 },
     ])
-    responderTabla('egresos', [{ id: 1, factura_linea_id: 10 }])
-    responderTabla('tickets', [{ id: 1, factura_linea_id: 11 }, { id: 2, factura_linea_id: 11 }])
-    responderTabla('excedentes_facturados', [{ contrato_id: 1, mes: '2026-11-01', factura_id: 1 }])
     responderTabla('v_notas_credito', [
       { id: 3, num: 9003, fecha: '2026-12-03', cliente_id: 7, cliente_nombre: 'Cliente Uno', origen: 'carga', lote_codigo: 'L-001', total: 40 },
     ])
@@ -74,9 +71,8 @@ describe('documentosExistentes', () => {
     const { facturas, notas } = await documentosExistentes([9001, 9003])
     expect(facturas).toHaveLength(1)
     expect(facturas[0]?.lineas.map((l) => l.descripcion)).toEqual(['A', 'B'])
-    expect(facturas[0]?.vinculos).toEqual({ egresos: 1, tickets: 2, excedentes: 1 })
     expect(facturas[0]?.loteCodigo).toBe('L-001')
-    expect(notas[0]).toMatchObject({ tipo: 'nota_credito', num: 9003, estado: 'emitida', vinculos: { egresos: 0, tickets: 0, excedentes: 0 } })
+    expect(notas[0]).toMatchObject({ tipo: 'nota_credito', num: 9003, estado: 'emitida' })
     expect(notas[0]?.lineas).toHaveLength(1)
   })
 

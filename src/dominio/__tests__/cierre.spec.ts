@@ -27,18 +27,12 @@ function mes(parcial: Partial<MesCierre> = {}): MesCierre {
     nota: null,
     ingresos: 10_000,
     utilidad_operativa: 2_500,
-    borradores_n: 0,
-    borradores_monto: 0,
     pendientes_n: 0,
     pendientes_monto: 0,
     anterior_abierto: false,
     primer_abierto: '2026-10-01',
     directos_sin_vinculo_n: 0,
     directos_sin_vinculo_monto: 0,
-    horas_demanda_n: 0,
-    horas_demanda_monto: 0,
-    excedentes_n: 0,
-    excedentes_monto: 0,
     posterior_cerrado: false,
     ...parcial,
   }
@@ -47,17 +41,11 @@ function mes(parcial: Partial<MesCierre> = {}): MesCierre {
 const OCTUBRE = mes()
 const NOVIEMBRE = mes({
   mes: '2026-11-01',
-  borradores_n: 1,
-  borradores_monto: 150,
   pendientes_n: 3,
   pendientes_monto: 4_500,
   anterior_abierto: true,
   directos_sin_vinculo_n: 2,
   directos_sin_vinculo_monto: 800,
-  horas_demanda_n: 1,
-  horas_demanda_monto: 130,
-  excedentes_n: 1,
-  excedentes_monto: 245,
 })
 const SEPTIEMBRE = mes({
   mes: '2026-09-01',
@@ -119,24 +107,19 @@ describe('celdaConteo y claseConteo', () => {
 })
 
 describe('itemsCierre (CP-07.1.2)', () => {
-  it('devuelve los 6 ítems en el orden del prototipo', () => {
+  it('devuelve los 3 ítems en el orden del prototipo', () => {
     expect(itemsCierre(NOVIEMBRE).map((i) => i.texto)).toEqual([
-      'Facturas en borrador',
       'Egresos pendientes de aprobación',
       'Hay un mes anterior abierto: ciérralo primero',
       'Costos directos sin vínculo',
-      'Horas a demanda sin facturar',
-      'Contratos con horas excedentes sin facturar',
     ])
   })
 
   it('marca los bloqueos con rerr y las observaciones con rwarn', () => {
     const items = itemsCierre(NOVIEMBRE)
-    expect(items[0]).toMatchObject({ clave: 'borradores', tipo: 'Bloqueo', etiqueta: 'Bloqueo', conteo: 1, monto: 150, claseFila: 'rerr' })
-    expect(items[1]).toMatchObject({ conteo: 3, monto: 4_500, claseFila: 'rerr' })
-    expect(items[2]).toMatchObject({ clave: 'mes-anterior', conteo: 1, monto: null, claseFila: 'rerr' })
-    expect(items[3]).toMatchObject({ tipo: 'Observación', etiqueta: 'Observación', conteo: 2, monto: 800, claseFila: 'rwarn' })
-    expect(items[5]).toMatchObject({ clave: 'excedentes', monto: 245, claseFila: 'rwarn' })
+    expect(items[0]).toMatchObject({ clave: 'pendientes', tipo: 'Bloqueo', etiqueta: 'Bloqueo', conteo: 3, monto: 4_500, claseFila: 'rerr' })
+    expect(items[1]).toMatchObject({ clave: 'mes-anterior', conteo: 1, monto: null, claseFila: 'rerr' })
+    expect(items[2]).toMatchObject({ clave: 'directos-sin-vinculo', tipo: 'Observación', etiqueta: 'Observación', conteo: 2, monto: 800, claseFila: 'rwarn' })
   })
 
   it('un ítem sin conteo queda "Al día" y sin clase', () => {
@@ -145,21 +128,18 @@ describe('itemsCierre (CP-07.1.2)', () => {
       expect(item.claseFila).toBe('')
       expect(item.conteo).toBe(0)
     }
-    expect(itemsCierre(OCTUBRE)[2]?.monto).toBeNull()
+    expect(itemsCierre(OCTUBRE)[1]?.monto).toBeNull()
   })
 })
 
 describe('destinoItem (CP-07.1.3)', () => {
   it('lleva cada ítem a su pantalla', () => {
-    expect(destinoItem('borradores', NOVIEMBRE)).toEqual({ name: 'facturacion', query: { chip: 'Borrador', anio: 'Todos' } })
     expect(destinoItem('pendientes', NOVIEMBRE)).toEqual({ name: 'egresos', query: { chip: 'Por aprobar' } })
     expect(destinoItem('mes-anterior', NOVIEMBRE)).toEqual({ name: 'cierre-mes', params: { ym: '2026-10' } })
     expect(destinoItem('directos-sin-vinculo', NOVIEMBRE)).toEqual({
       name: 'egresos',
       query: { chip: 'Directos sin vínculo en meses abiertos' },
     })
-    expect(destinoItem('horas-demanda', NOVIEMBRE)).toEqual({ name: 'horas' })
-    expect(destinoItem('excedentes', NOVIEMBRE)).toEqual({ name: 'horas' })
   })
 
   it('sin primer mes abierto el mes anterior vuelve a la lista', () => {
@@ -184,12 +164,12 @@ describe('estadoCierre', () => {
     })
   })
 
-  const conObservaciones = mes({ directos_sin_vinculo_n: 2, horas_demanda_n: 1, excedentes_n: 1 })
+  const conObservaciones = mes({ directos_sin_vinculo_n: 2 })
 
   it('CP-07.2.2: con observaciones y justificación suficiente se cierra', () => {
     const e = estadoCierre(conObservaciones, 'Costos de Pax8 sin factura aún, se vinculan en Dic', SIN_EN_CURSO)
     expect(e.exigeJustificacion).toBe(true)
-    expect(e.observaciones).toBe(4)
+    expect(e.observaciones).toBe(2)
     expect(e.etiquetaJustificacion).toBe('Justificación de observaciones (mínimo 10 caracteres)')
     expect(e.puedeCerrar).toBe(true)
   })
@@ -214,16 +194,16 @@ describe('estadoCierre', () => {
     expect(estadoCierre(OCTUBRE, 'ok', SIN_EN_CURSO)).toMatchObject({ exigeJustificacion: false, faltan: 0, puedeCerrar: true })
   })
 
-  it('CP-07.2.4: un borrador bloquea aunque haya justificación', () => {
-    const e = estadoCierre(mes({ borradores_n: 1, directos_sin_vinculo_n: 1 }), 'Justificación suficiente', SIN_EN_CURSO)
+  it('CP-07.2.4: un egreso pendiente bloquea aunque haya justificación', () => {
+    const e = estadoCierre(mes({ pendientes_n: 1, directos_sin_vinculo_n: 1 }), 'Justificación suficiente', SIN_EN_CURSO)
     expect(e.alertaBloqueos).toBe('No se puede cerrar: hay 1 bloqueos.')
     expect(e.puedeCerrar).toBe(false)
   })
 
   it('CP-07.2.5: el mes anterior abierto cuenta como bloqueo', () => {
     const e = estadoCierre(NOVIEMBRE, 'Justificación suficiente', SIN_EN_CURSO)
-    expect(e.bloqueos).toBe(5)
-    expect(e.alertaBloqueos).toBe('No se puede cerrar: hay 5 bloqueos.')
+    expect(e.bloqueos).toBe(4)
+    expect(e.alertaBloqueos).toBe('No se puede cerrar: hay 4 bloqueos.')
     expect(e.puedeCerrar).toBe(false)
     expect(estadoCierre(mes({ anterior_abierto: true }), '', SIN_EN_CURSO)).toMatchObject({ bloqueos: 1, puedeCerrar: false })
   })
@@ -290,8 +270,8 @@ describe('kpisMes', () => {
     expect(kpisMes(NOVIEMBRE)).toEqual([
       { etiqueta: 'ingresos', valor: 10_000 },
       { etiqueta: 'utilidad operativa', valor: 2_500, nota: 'margen 25.0%' },
-      { etiqueta: 'bloqueos', valor: 5, nota: 'impiden cerrar' },
-      { etiqueta: 'observaciones', valor: 4, nota: 'requieren justificación' },
+      { etiqueta: 'bloqueos', valor: 4, nota: 'impiden cerrar' },
+      { etiqueta: 'observaciones', valor: 2, nota: 'requieren justificación' },
     ])
   })
 

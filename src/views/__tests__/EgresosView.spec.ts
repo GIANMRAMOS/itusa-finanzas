@@ -25,18 +25,18 @@ const filasPorAprobar = (w: VueWrapper): string[] => w.findAll('#egr-por-aprobar
 const chip = (w: VueWrapper, texto: string) => w.findAll('.itu-chip').find((c) => c.text() === texto)!
 
 describe('Egresos: botón "Registrar egreso" según rol', () => {
-  it('analista lo ve y apunta al panel', async () => {
-    const { w } = await abrirEgresos('/egresos', ['analista'])
+  it('finanzas lo ve y apunta al panel', async () => {
+    const { w } = await abrirEgresos('/egresos', ['finanzas'])
     expect(botonRegistrar(w)?.attributes('href')).toBe('/egresos/nuevo')
   })
 
-  it.each(['gerencia', 'aprobador', 'cierre', 'maestros', 'admin'])('el rol %s no lo ve (no se renderiza)', async (rol) => {
+  it.each(['gerencia', 'operaciones'])('el rol %s no lo ve (no se renderiza)', async (rol) => {
     const { w } = await abrirEgresos('/egresos', [rol])
     expect(botonRegistrar(w)).toBeUndefined()
     expect(w.text()).not.toContain('Registrar egreso')
   })
 
-  it.each(['gerencia', 'aprobador', 'cierre', 'maestros', 'admin'])('el rol %s ve el listado completo', async (rol) => {
+  it.each(['gerencia', 'finanzas', 'admin', 'operaciones'])('el rol %s ve el listado completo', async (rol) => {
     const { w } = await abrirEgresos('/egresos', [rol])
     expect(filasRegistro(w)).toHaveLength(EGRESOS.length)
   })
@@ -44,12 +44,12 @@ describe('Egresos: botón "Registrar egreso" según rol', () => {
 
 describe('Egresos: encabezado y "Por aprobar" (CP-02.5.1 y CP-02.5.4)', () => {
   it('el subtítulo usa el umbral de los parámetros', async () => {
-    const { w } = await abrirEgresos('/egresos', ['analista'])
+    const { w } = await abrirEgresos('/egresos', ['finanzas'])
     expect(w.text()).toContain('Desde $1,000 requiere aprobación; solo los aprobados afectan el resultado.')
   })
 
   it('muestra "Por aprobar (2)" con la clase attn y sus filas, incluido el histórico', async () => {
-    const { w } = await abrirEgresos('/egresos', ['aprobador'])
+    const { w } = await abrirEgresos('/egresos', ['finanzas'])
     const seccion = w.find('#egr-por-aprobar')
     expect(seccion.find('h2').text()).toBe('Por aprobar (2)')
     expect(seccion.classes()).toContain('attn')
@@ -60,7 +60,7 @@ describe('Egresos: encabezado y "Por aprobar" (CP-02.5.1 y CP-02.5.4)', () => {
 
   it('sin pendientes muestra el estado vacío y quita la clase attn', async () => {
     responderTabla('v_egresos_listado', EGRESOS.filter((e) => e.estado !== 'pendiente'))
-    const { w } = await abrirEgresos('/egresos', ['aprobador'])
+    const { w } = await abrirEgresos('/egresos', ['finanzas'])
     const seccion = w.find('#egr-por-aprobar')
     expect(seccion.find('h2').text()).toBe('Por aprobar (0)')
     expect(seccion.classes()).not.toContain('attn')
@@ -71,9 +71,9 @@ describe('Egresos: encabezado y "Por aprobar" (CP-02.5.1 y CP-02.5.4)', () => {
 
 describe('Egresos: registro, columnas y pie', () => {
   it('muestra las columnas, la etiqueta "sin vínculo" solo en directos y el pie con el total aprobado', async () => {
-    const { w } = await abrirEgresos('/egresos', ['analista'])
+    const { w } = await abrirEgresos('/egresos', ['finanzas'])
     const encabezados = w.findAll('#egr-registro thead th').map((t) => t.text())
-    expect(encabezados).toEqual(['Fecha', 'Proveedor', 'Categoría', 'Subcategoría', 'Naturaleza', 'Cliente', 'Línea de servicio', 'Vínculo', 'Estado', 'Monto'])
+    expect(encabezados).toEqual(['Fecha', 'Proveedor', 'Categoría', 'Subcategoría', 'Naturaleza', 'Cliente', 'Vínculo', 'Estado', 'Monto'])
     expect(w.find('#egr-registro').text()).toContain('9 egresos')
     const graybar = filasRegistro(w).find((f) => f.includes('Graybar'))!
     expect(graybar).toContain('sin vínculo')
@@ -85,7 +85,7 @@ describe('Egresos: registro, columnas y pie', () => {
   })
 
   it('ordena por fecha descendente', async () => {
-    const { w } = await abrirEgresos('/egresos', ['analista'])
+    const { w } = await abrirEgresos('/egresos', ['finanzas'])
     expect(filasRegistro(w)[0]).toContain('Pax8')
     expect(filasRegistro(w).at(-1)).toContain('Insight')
   })
@@ -93,7 +93,7 @@ describe('Egresos: registro, columnas y pie', () => {
 
 describe('Egresos: chips, naturaleza y búsqueda (CP-02.5.2 y CP-02.5.3)', () => {
   it('"Por aprobar" y "Rechazados" filtran por estado', async () => {
-    const { w } = await abrirEgresos('/egresos', ['analista'])
+    const { w } = await abrirEgresos('/egresos', ['finanzas'])
     await chip(w, 'Por aprobar').trigger('click')
     expect(filasRegistro(w)).toHaveLength(2)
     expect(w.find('#egr-registro tfoot').text()).toContain('$0.00')
@@ -103,7 +103,7 @@ describe('Egresos: chips, naturaleza y búsqueda (CP-02.5.2 y CP-02.5.3)', () =>
   })
 
   it('"Anulados" muestra solo los anulados con la etiqueta de estado y sin sumarlos al total', async () => {
-    const { w } = await abrirEgresos('/egresos', ['analista'])
+    const { w } = await abrirEgresos('/egresos', ['finanzas'])
     await chip(w, 'Anulados').trigger('click')
     expect(filasRegistro(w)).toHaveLength(1)
     expect(filasRegistro(w)[0]).toContain('Anulado SA')
@@ -112,7 +112,7 @@ describe('Egresos: chips, naturaleza y búsqueda (CP-02.5.2 y CP-02.5.3)', () =>
   })
 
   it('"Directos sin vínculo en meses abiertos" excluye el de mes cerrado, el rechazado y el vinculado, y recalcula el pie', async () => {
-    const { w } = await abrirEgresos('/egresos', ['analista'])
+    const { w } = await abrirEgresos('/egresos', ['finanzas'])
     await chip(w, 'Directos sin vínculo en meses abiertos').trigger('click')
     const proveedores = filasRegistro(w).join(' ')
     expect(filasRegistro(w)).toHaveLength(2)
@@ -123,7 +123,7 @@ describe('Egresos: chips, naturaleza y búsqueda (CP-02.5.2 y CP-02.5.3)', () =>
   })
 
   it('el selector de naturaleza combina con el chip', async () => {
-    const { w } = await abrirEgresos('/egresos', ['analista'])
+    const { w } = await abrirEgresos('/egresos', ['finanzas'])
     await w.find('#egr-registro select').setValue('General')
     expect(filasRegistro(w)).toHaveLength(1)
     expect(filasRegistro(w)[0]).toContain('Office Depot')
@@ -132,7 +132,7 @@ describe('Egresos: chips, naturaleza y búsqueda (CP-02.5.2 y CP-02.5.3)', () =>
   })
 
   it('la búsqueda por código no distingue mayúsculas; también busca por proveedor sin tildes', async () => {
-    const { w } = await abrirEgresos('/egresos', ['analista'])
+    const { w } = await abrirEgresos('/egresos', ['finanzas'])
     await w.find('input[type=search]').setValue('e-00001')
     expect(filasRegistro(w)).toHaveLength(1)
     expect(filasRegistro(w)[0]).toContain('CDW')
@@ -141,34 +141,34 @@ describe('Egresos: chips, naturaleza y búsqueda (CP-02.5.2 y CP-02.5.3)', () =>
   })
 
   it('sin coincidencias muestra el vacío con su sugerencia', async () => {
-    const { w } = await abrirEgresos('/egresos', ['analista'])
+    const { w } = await abrirEgresos('/egresos', ['finanzas'])
     await w.find('input[type=search]').setValue('zzzz')
     expect(w.find('#egr-registro').text()).toContain('No hay egresos con estos filtros')
     expect(w.find('#egr-registro').text()).toContain('Prueba con otra naturaleza o limpia la búsqueda.')
   })
 
   it('?chip=Por aprobar preselecciona el chip al montar', async () => {
-    const { w } = await abrirEgresos('/egresos?chip=Por aprobar', ['analista'])
+    const { w } = await abrirEgresos('/egresos?chip=Por aprobar', ['finanzas'])
     expect(chip(w, 'Por aprobar').classes()).toContain('itu-chip--on')
     expect(filasRegistro(w)).toHaveLength(2)
   })
 
   it('un chip desconocido en la ruta se ignora', async () => {
-    const { w } = await abrirEgresos('/egresos?chip=Otro', ['analista'])
+    const { w } = await abrirEgresos('/egresos?chip=Otro', ['finanzas'])
     expect(chip(w, 'Todos').classes()).toContain('itu-chip--on')
   })
 })
 
 describe('Egresos: apertura del detalle y errores', () => {
   it('pulsar una fila del registro abre /egresos/:id', async () => {
-    const { w, router } = await abrirEgresos('/egresos', ['analista'])
+    const { w, router } = await abrirEgresos('/egresos', ['finanzas'])
     await w.findAll('#egr-registro tbody tr').find((f) => f.text().includes('Graybar'))!.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe('/egresos/4')
   })
 
   it('pulsar una fila de "Por aprobar" abre el detalle', async () => {
-    const { w, router } = await abrirEgresos('/egresos', ['aprobador'])
+    const { w, router } = await abrirEgresos('/egresos', ['finanzas'])
     await w.findAll('#egr-por-aprobar tbody tr').find((f) => f.text().includes('Pax8'))!.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe('/egresos/2')
@@ -176,7 +176,7 @@ describe('Egresos: apertura del detalle y errores', () => {
 
   it('un error de lectura se muestra traducido', async () => {
     responderTabla('v_egresos_listado', null, { code: '42501' })
-    const { w } = await abrirEgresos('/egresos', ['analista'])
+    const { w } = await abrirEgresos('/egresos', ['finanzas'])
     expect(w.find('.itu-note--error').text()).toBe('No tienes permiso para esta acción.')
   })
 })

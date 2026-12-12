@@ -35,18 +35,9 @@ const [DIC, NOV, , , AGO] = FILAS_CIERRE
 const filasMeses = (w: { findAll: (s: string) => { text: () => string }[] }): string[] => w.findAll('#cie-meses tbody tr').map((f) => f.text())
 
 describe('"ir a resolver" abre la pantalla con el filtro aplicado (CP-07.1.3)', () => {
-  it('borradores → Facturación con el chip "Borrador" y el año "Todos"', async () => {
-    const { w, router } = await abrirCierre('/cierre/2026-11', ['analista'])
-    const enlace = document.querySelector<HTMLAnchorElement>('#cie-lista tbody tr a')!
-    enlace.click()
-    await flushPromises()
-    expect(router.currentRoute.value.name).toBe('facturacion')
-    expect(w.findAll('.itu-chip').find((c) => c.text() === 'Borrador')!.classes()).toContain('itu-chip--on')
-  })
-
   it('egresos pendientes → Egresos con "Por aprobar" aplicado', async () => {
-    const { w, router } = await abrirCierre('/cierre/2026-11', ['analista'])
-    document.querySelectorAll<HTMLAnchorElement>('#cie-lista tbody tr')[1]!.querySelector('a')!.click()
+    const { w, router } = await abrirCierre('/cierre/2026-11', ['finanzas'])
+    document.querySelectorAll<HTMLAnchorElement>('#cie-lista tbody tr')[0]!.querySelector('a')!.click()
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('egresos')
     expect(w.findAll('.itu-chip').find((c) => c.text().startsWith('Por aprobar'))!.classes()).toContain('itu-chip--on')
@@ -55,7 +46,7 @@ describe('"ir a resolver" abre la pantalla con el filtro aplicado (CP-07.1.3)', 
 
 describe('Cerrar y reabrir meses', () => {
   it('cerrar Oct → la lista lo muestra cerrado', async () => {
-    const { w } = await abrirCierre('/cierre/2026-10', ['cierre'])
+    const { w } = await abrirCierre('/cierre/2026-10', ['finanzas'])
     responderTabla('v_estado_cierre', [DIC, NOV, MES_OCT_CERRADO, MES_SEP, AGO])
     await clic('Cerrar Oct 2026')
     const oct = filasMeses(w).find((f) => f.startsWith('Oct 2026'))!
@@ -65,7 +56,7 @@ describe('Cerrar y reabrir meses', () => {
   })
 
   it('reabrir Sep → vuelve a abierto con la nota del motivo', async () => {
-    const { w } = await abrirCierre('/cierre/2026-09', ['cierre'])
+    const { w } = await abrirCierre('/cierre/2026-09', ['admin'])
     await escribir('#cie-motivo', 'Ajuste de ingresos')
     responderTabla('v_estado_cierre', [DIC, NOV, MES_OCT, MES_SEP_REABIERTO, AGO])
     await clic('Reabrir mes')
@@ -84,7 +75,7 @@ describe('Inmutabilidad de un mes cerrado (CP-07.2.6 y CP-07.2.7)', () => {
 
   it('un cierre rechazado por el servidor no cambia la lista de meses', async () => {
     responderRpc('cerrar_mes', null, { code: 'P0001', message: 'MES_CERRADO', details: 'mes 2026-10' })
-    const { w } = await abrirCierre('/cierre/2026-10', ['cierre'])
+    const { w } = await abrirCierre('/cierre/2026-10', ['finanzas'])
     await clic('Cerrar Oct 2026')
     expect(document.querySelector('.app-drawer .itu-note--error')?.textContent).toContain('Oct 2026 está cerrado')
     expect(filasMeses(w).find((f) => f.startsWith('Oct 2026'))).toContain('Abierto')

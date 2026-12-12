@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import EtiquetaEstado from '@/components/datos/EtiquetaEstado.vue'
 import TablaDatos from '@/components/datos/TablaDatos.vue'
@@ -7,15 +7,18 @@ import TarjetasKpi from '@/components/datos/TarjetasKpi.vue'
 import type { Columna, OpcionCampo } from '@/components/datos/tipos'
 import Campo from '@/components/form/Campo.vue'
 import PanelLateral from '@/components/layout/PanelLateral.vue'
-import { useBusquedaFactura } from '@/composables/useBusquedaFactura'
 import { usePermisos } from '@/composables/usePermisos'
-import { ESTADO_EGRESO, GRUPO, NATURALEZA } from '@/dominio/catalogos'
+import { ESTADO_CONTRATO, ESTADO_EGRESO, GRUPO, NATURALEZA } from '@/dominio/catalogos'
 import { formatoMoneda } from '@/dominio/dinero'
-import { situacionEgreso, textoValidacion, textoVinculo, validarVinculoDetalle } from '@/dominio/egreso'
+import { situacionEgreso, textoValidacion, textoVinculo } from '@/dominio/egreso'
 import { traducirError } from '@/dominio/errores'
-import { segmentoCorto, textoOrigen, validarMotivo } from '@/dominio/factura'
+import { segmentoCorto, textoOrigen } from '@/dominio/factura'
+import { validarMotivo } from '@/dominio/validacion'
 import { useAvisosStore } from '@/stores/avisos'
 import { useEgresosStore } from '@/stores/egresos'
+import { useClientesStore } from '@/stores/maestros/clientes'
+import { useContratosStore } from '@/stores/maestros/contratos'
+import { useProyectosStore } from '@/stores/maestros/proyectos'
 
 const props = defineProps<{ id: string }>()
 
@@ -24,16 +27,17 @@ type Seccion = 'rechazar' | 'eliminar' | 'anular' | 'vincular' | 'quitar'
 const router = useRouter()
 const store = useEgresosStore()
 const avisos = useAvisosStore()
+const clientes = useClientesStore()
+const contratos = useContratosStore()
+const proyectos = useProyectosStore()
 const { puede } = usePermisos()
 
 const seccion = ref<Seccion | null>(null)
 const motivo = ref('')
-const facturaNum = ref('')
-const lineaN = ref('')
+const clienteId = ref('')
+const referencia = ref('')
 const errorServidor = ref<string | null>(null)
 const trabajando = ref(false)
-
-const busqueda = useBusquedaFactura((numero) => store.buscarFactura(numero))
 
 const egreso = computed(() => store.filas.find((f) => f.id === Number(props.id)))
 const noExiste = computed(() => !egreso.value && (store.estado === 'lista' || store.estado === 'error'))
@@ -53,10 +57,9 @@ const hayAcciones = computed(
 const kpis = computed(() => {
   const f = egreso.value
   if (!f) return []
-  const nota = [f.servicio_codigo, f.linea_descripcion].filter(Boolean).join(' · ')
   return [
     { etiqueta: 'monto', valor: formatoMoneda(f.monto), nota: f.fecha, clave: true },
-    { etiqueta: 'vínculo', valor: textoVinculo(f, 'no aplica'), nota },
+    { etiqueta: 'vínculo', valor: textoVinculo(f, 'no aplica'), nota: '' },
     { etiqueta: 'cliente', valor: f.cliente_efectivo_nombre ?? '—', nota: f.segmento ? segmentoCorto(f.segmento) : '' },
   ]
 })
@@ -72,9 +75,6 @@ const filasAtributos = computed(() => {
     { atributo: 'Naturaleza · grupo', valor: [NATURALEZA[f.naturaleza] ?? f.naturaleza, grupo].filter(Boolean).join(' · ') },
     { atributo: 'Cliente', valor: f.cliente_efectivo_nombre ?? '—' },
     { atributo: 'Referencia', valor: f.referencia ?? '—' },
-    { atributo: 'Línea de factura', valor: f.factura_num !== null ? `${f.factura_num}-${f.linea_n}` : '—' },
-    { atributo: 'Código', valor: f.servicio_codigo ?? '—' },
-    { atributo: 'Línea de servicio', valor: f.linea_nombre_corto ?? f.linea_servicio ?? '—' },
     { atributo: 'Segmento', valor: f.segmento ? segmentoCorto(f.segmento) : '—' },
     { atributo: 'Validación', valor: textoValidacion(f) },
     { atributo: 'Descripción', valor: f.descripcion ?? '—' },
@@ -99,33 +99,33 @@ const columnasAtributos: Columna<{ atributo: string; valor: string }>[] = [
   { clave: 'valor', etiqueta: 'Valor', valor: (f) => f.valor },
 ]
 
-// --- Vincular a factura ---
-const buscada = computed(() => {
-  const actual = busqueda.resultado.value
-  return actual && actual.buscada === facturaNum.value.trim() ? actual : null
-})
-const estadoVinculo = computed(() => validarVinculoDetalle(facturaNum.value, lineaN.value, buscada.value?.fila ?? null))
-const facturaEmitida = computed(() => (buscada.value?.fila?.estado === 'emitida' ? buscada.value.fila : null))
-const opcionesLinea = computed<OpcionCampo[]>(() => {
-  const fila = facturaEmitida.value
-  if (!fila) return []
+// --- Vincular a un contrato o proyecto ---
+const opcionesCliente = computed<OpcionCampo[]>(() => [
+  { valor: '', texto: 'Elige un cliente' },
+  ...clientes.filas
+    .filter((c) => c.estado === 'activo')
+    .sort((a, b) => a.nombre.localeCompare(b.nombre))
+    .map((c) => ({ valor: String(c.id), texto: c.nombre })),
+])
+const opcionesReferencia = computed<OpcionCampo[]>(() => {
+  const cliente = Number(clienteId.value)
   return [
-    { valor: '', texto: 'Elige la línea' },
-    ...(buscada.value?.lineas ?? []).map((l) => ({
-      valor: String(l.n),
-      texto: `${fila.num}-${l.n} · ${l.servicio_codigo ?? 'sin código'} · ${formatoMoneda(l.subtotal ?? 0)}`,
-    })),
+    { valor: '', texto: 'Elige una referencia' },
+    ...contratos.filas
+      .filter((k) => k.cliente_id === cliente)
+      .map((k) => ({ valor: k.codigo, texto: `${k.codigo} · ${ESTADO_CONTRATO[k.estado] ?? k.estado}` })),
+    ...proyectos.filas
+      .filter((p) => p.cliente_id === cliente && p.estado !== 'cerrado')
+      .map((p) => ({ valor: p.codigo, texto: `${p.codigo} · ${p.nombre}` })),
   ]
 })
-const hayCambioDeVinculo = computed(() => `${facturaNum.value.trim()}-${lineaN.value}` !== (egreso.value?.vinculo ?? ''))
-const guardarVinculoHabilitado = computed(() => estadoVinculo.value.valido && hayCambioDeVinculo.value && !trabajando.value)
+const hayCambioDeVinculo = computed(() => referencia.value !== (egreso.value?.vinculo ?? ''))
+const guardarVinculoHabilitado = computed(() => clienteId.value !== '' && referencia.value !== '' && hayCambioDeVinculo.value && !trabajando.value)
 
-watch(facturaNum, (numero) => busqueda.programar(numero))
-
-/** Al cambiar el número de factura, la línea anterior ya no aplica. */
-function cambiarFactura(numero: string): void {
-  facturaNum.value = numero
-  lineaN.value = ''
+/** Al cambiar de cliente, la referencia anterior ya no aplica. */
+function cambiarCliente(id: string): void {
+  clienteId.value = id
+  referencia.value = ''
 }
 
 function abrir(destino: Seccion): void {
@@ -136,8 +136,8 @@ function abrir(destino: Seccion): void {
 function cancelarSeccion(): void {
   seccion.value = null
   motivo.value = ''
-  facturaNum.value = ''
-  lineaN.value = ''
+  clienteId.value = ''
+  referencia.value = ''
 }
 
 function cerrar(): void {
@@ -186,8 +186,16 @@ async function confirmarAnulacion(): Promise<void> {
 async function guardarVinculo(): Promise<void> {
   const f = egreso.value
   if (!f || !guardarVinculoHabilitado.value) return
+  const contrato = referencia.value.startsWith('CTR') ? contratos.filas.find((k) => k.codigo === referencia.value) : undefined
+  const proyecto = referencia.value.startsWith('PRY') ? proyectos.filas.find((p) => p.codigo === referencia.value) : undefined
   await ejecutar(
-    () => store.vincular(f.id, { modo: 'factura', factura_num: facturaNum.value.trim(), linea_n: Number(lineaN.value) }),
+    () =>
+      store.vincular(f.id, {
+        modo: 'referencia',
+        cliente_id: Number(clienteId.value),
+        contrato_id: contrato?.id ?? null,
+        proyecto_id: proyecto?.id ?? null,
+      }),
     'Vínculo actualizado.',
   )
 }
@@ -198,7 +206,7 @@ async function confirmarQuitarVinculo(): Promise<void> {
   await ejecutar(() => store.quitarVinculo(f.id), 'Vínculo quitado.')
 }
 
-onMounted(() => store.cargar())
+onMounted(() => Promise.all([store.cargar(), clientes.cargar(), contratos.cargar(), proyectos.cargar()]))
 </script>
 
 <template>
@@ -313,26 +321,25 @@ onMounted(() => store.cargar())
       </section>
 
       <section v-if="seccion === 'vincular' && puedeVincular" class="itu-card itu-card--bordered app-sec w12">
-        <div class="app-sec-head"><div><h2 class="itu-section-title">Vínculo a factura</h2></div></div>
+        <div class="app-sec-head"><div><h2 class="itu-section-title">Vínculo a contrato o proyecto</h2></div></div>
         <div class="app-form">
           <Campo
-            id="egr-det-factura"
-            :model-value="facturaNum"
-            etiqueta="N° de factura emitida"
+            id="egr-det-cliente"
+            :model-value="clienteId"
+            etiqueta="Cliente"
+            tipo="select"
+            :opciones="opcionesCliente"
             requerido
-            :error="busqueda.error.value ?? undefined"
-            @update:model-value="cambiarFactura"
+            @update:model-value="cambiarCliente"
           />
           <Campo
-            v-if="facturaEmitida"
-            id="egr-det-linea"
-            v-model="lineaN"
-            etiqueta="Línea"
+            id="egr-det-referencia"
+            v-model="referencia"
+            etiqueta="Contrato o proyecto"
             tipo="select"
-            :opciones="opcionesLinea"
+            :opciones="opcionesReferencia"
             requerido
           />
-          <Campo v-else id="egr-det-linea-lectura" :model-value="estadoVinculo.textoLinea ?? ''" etiqueta="Línea" tipo="lectura" />
         </div>
         <div class="app-acts">
           <button type="button" class="itu-btn" :disabled="!guardarVinculoHabilitado" @click="guardarVinculo">Guardar vínculo</button>

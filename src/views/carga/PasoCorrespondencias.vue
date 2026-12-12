@@ -29,10 +29,10 @@ const porPendiente = <T extends { estado: string }>(a: T, b: T): number =>
 const clientes = computed(() => [...(store.validacion?.clientes ?? [])].sort(porPendiente))
 const servicios = computed(() => [...(store.validacion?.servicios ?? [])].sort(porPendiente))
 
-/** Clientes elegibles: activos y no unificados; las sugerencias van primero. */
+/** Clientes elegibles: activos; las sugerencias van primero. */
 function opcionesCliente(fila: CorrespondenciaCliente): { valor: string; texto: string }[] {
   const sugeridos = new Set(fila.sugerencias.map((c) => c.id))
-  const elegibles = (store.contexto?.clientes ?? []).filter((c) => c.estado === 'activo' && c.unificadoEn === null)
+  const elegibles = (store.contexto?.clientes ?? []).filter((c) => c.estado === 'activo')
   const ordenados: ClienteCarga[] = [...fila.sugerencias, ...elegibles.filter((c) => !sugeridos.has(c.id))]
   return [
     { valor: '', texto: 'Elegir cliente de SiFi…' },
@@ -103,7 +103,6 @@ const columnasServicios: Columna<CorrespondenciaServicio>[] = [
       <template #celda-sifi="{ fila }">
         <template v-if="fila.estado === 'automatica'">
           <span class="ct">{{ fila.cliente?.nombre }}</span>
-          <span v-if="fila.advertencia" class="csub">{{ fila.advertencia }}</span>
         </template>
         <template v-else>
           <Campo

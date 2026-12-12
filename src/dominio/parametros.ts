@@ -16,27 +16,18 @@ import type { Hallazgo } from './validacion'
 
 /** Valores del formulario tal como los escribe la persona. */
 export interface FormParametros {
-  fraccion: string
-  minimo: string
-  tarifa: string
   umbral: string
   alertaDias: string
 }
 
 /** Valores numéricos que se guardan. */
 export interface ValoresParametros {
-  fraccion: number
-  minimo: number
-  tarifa: number
   umbral: number
   alerta_dias: number
 }
 
 export function formDesdeValores(valores: ValoresParametros): FormParametros {
   return {
-    fraccion: String(valores.fraccion),
-    minimo: String(valores.minimo),
-    tarifa: String(valores.tarifa),
     umbral: String(valores.umbral),
     alertaDias: String(valores.alerta_dias),
   }
@@ -45,22 +36,9 @@ export function formDesdeValores(valores: ValoresParametros): FormParametros {
 /** Hallazgos de la pantalla; si no hay ninguno devuelve 'Parámetros válidos.' */
 export function validarParametros(form: FormParametros): Hallazgo[] {
   const hallazgos: Hallazgo[] = []
-  const fraccion = parsearNumero(form.fraccion)
-  const minimo = parsearNumero(form.minimo)
-  const tarifa = parsearNumero(form.tarifa)
   const umbral = parsearNumero(form.umbral)
   const alerta = parsearNumero(form.alertaDias)
 
-  if (!(fraccion >= 0.01 && fraccion <= 1)) {
-    hallazgos.push({ tipo: 'err', texto: 'La fracción facturable debe estar entre 0.01 y 1 h.' })
-  }
-  if (!(minimo >= 0 && minimo <= 4)) {
-    hallazgos.push({ tipo: 'err', texto: 'El mínimo por ticket debe estar entre 0 y 4 h.' })
-  }
-  if (minimo > 0 && fraccion > 0 && Math.abs(minimo / fraccion - Math.round(minimo / fraccion)) > 1e-9) {
-    hallazgos.push({ tipo: 'warn', texto: 'El mínimo no es múltiplo de la fracción: habrá redondeos irregulares.' })
-  }
-  if (!(tarifa > 0)) hallazgos.push({ tipo: 'err', texto: 'La tarifa estándar debe ser mayor que $0.' })
   if (!(Number.isFinite(umbral) && umbral >= 0)) {
     hallazgos.push({ tipo: 'err', texto: 'El umbral de aprobación debe ser un monto válido.' })
   }
@@ -74,9 +52,6 @@ export function validarParametros(form: FormParametros): Hallazgo[] {
 /** Valores listos para guardar (la alerta en días se redondea al entero). */
 export function aPayload(form: FormParametros): ValoresParametros {
   return {
-    fraccion: parsearNumero(form.fraccion),
-    minimo: parsearNumero(form.minimo),
-    tarifa: parsearNumero(form.tarifa),
     umbral: parsearNumero(form.umbral),
     alerta_dias: Math.round(parsearNumero(form.alertaDias)),
   }

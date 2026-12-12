@@ -3,7 +3,6 @@
  * alias y filtros del listado. Los parecidos son advertencias (viven solo aquí);
  * la unicidad exacta la garantiza además la BD.
  */
-import { formatoMoneda } from './dinero'
 import { contarLetras, normalizar, sonParecidos } from './texto'
 import type { Hallazgo } from './validacion'
 
@@ -22,7 +21,6 @@ export interface FormCliente {
 export interface ClienteExistente {
   id: number
   nombre: string
-  unificado_en: number | null
 }
 
 export const CHIPS_CLIENTE = ['Todos', 'Activos', 'Inactivos', 'Posibles duplicados', 'Sin tipo'] as const
@@ -42,12 +40,12 @@ export function parsearAlias(texto: string): string[] {
     .filter(Boolean)
 }
 
-/** Clientes vigentes (no unificados, distintos del actual) con nombre parecido; máximo 4. */
+/** Clientes distintos del actual con nombre parecido; máximo 4. */
 export function parecidosDe<T extends ClienteExistente>(nombre: string, existentes: readonly T[], idActual?: number | null): T[] {
   const recortado = nombre.trim()
   if (recortado.length < 3) return []
   return existentes
-    .filter((c) => c.id !== idActual && !c.unificado_en && sonParecidos(c.nombre, recortado))
+    .filter((c) => c.id !== idActual && sonParecidos(c.nombre, recortado))
     .slice(0, MAXIMO_PARECIDOS)
 }
 
@@ -77,20 +75,19 @@ export function validarCliente(
   return hallazgos
 }
 
-/** Pares de clientes vigentes con nombre parecido y, por cliente, sus parecidos. */
+/** Pares de clientes con nombre parecido y, por cliente, sus parecidos. */
 export function detectarDuplicados<T extends ClienteExistente>(
   clientes: readonly T[],
 ): { pares: Array<[T, T]>; porId: Map<number, T[]> } {
-  const vigentes = clientes.filter((c) => !c.unificado_en)
   const pares: Array<[T, T]> = []
   const porId = new Map<number, T[]>()
   const agregar = (id: number, otro: T): void => {
     porId.set(id, [...(porId.get(id) ?? []), otro])
   }
-  for (let i = 0; i < vigentes.length; i++) {
-    for (let j = i + 1; j < vigentes.length; j++) {
-      const a = vigentes[i]
-      const b = vigentes[j]
+  for (let i = 0; i < clientes.length; i++) {
+    for (let j = i + 1; j < clientes.length; j++) {
+      const a = clientes[i]
+      const b = clientes[j]
       if (a && b && sonParecidos(a.nombre, b.nombre)) {
         pares.push([a, b])
         agregar(a.id, b)
@@ -119,11 +116,11 @@ export function filtrarClientes<T extends ClienteFiltrable>(
     .filter((c) => {
       switch (chip) {
         case 'Activos':
-          return c.estado === 'activo' && !c.unificado_en
+          return c.estado === 'activo'
         case 'Inactivos':
-          return c.estado === 'inactivo' || !!c.unificado_en
+          return c.estado === 'inactivo'
         case 'Posibles duplicados':
-          return !c.unificado_en && (porId.get(c.id)?.length ?? 0) > 0
+          return (porId.get(c.id)?.length ?? 0) > 0
         case 'Sin tipo':
           return !c.tipo
         default:
@@ -132,9 +129,4 @@ export function filtrarClientes<T extends ClienteFiltrable>(
     })
     .filter((c) => !q || normalizar(`${c.nombre} ${c.alias.join(' ')}`).includes(q))
     .sort((a, b) => a.nombre.localeCompare(b.nombre))
-}
-
-/** Lo que pasa al destino al unificar (mismo texto que queda en la bitácora). */
-export function textoUnificacion(origen: string, facturas: number, monto: number): string {
-  return `${facturas} facturas y ${formatoMoneda(monto)} pasan al destino; «${origen}» queda como alias`
 }

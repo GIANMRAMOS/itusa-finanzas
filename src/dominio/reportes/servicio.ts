@@ -3,7 +3,6 @@
  */
 import { NATURALEZA } from '../catalogos'
 import { formatoMoneda, redondear2 } from '../dinero'
-import type { CategoriaMes, ServicioMes } from './resumen'
 import { sumarCampos, sumarPor } from './sumas'
 import {
   armarPie,
@@ -21,6 +20,30 @@ import {
   type ColumnaReporte,
   type TablaReporte,
 } from './tabla'
+
+/** Subconjunto de v_reporte_servicios_mes. */
+export interface ServicioMes {
+  mes: string
+  servicio_codigo: string | null
+  servicio_nombre: string | null
+  linea: string | null
+  ingresos: number
+  mano_obra: number
+  costo_directo: number
+  horas_invertidas: number
+  tickets: number
+}
+
+/** Subconjunto de v_reporte_categorias_mes. */
+export interface CategoriaMes {
+  mes: string
+  categoria: string
+  subcategoria: string
+  naturaleza: 'directo' | 'general' | 'no_operativo'
+  grupo: string | null
+  monto: number
+  registros: number
+}
 
 export interface FilaPorCodigo {
   codigo: string

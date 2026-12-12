@@ -11,7 +11,7 @@ import {
 
 type EstadoCarga = 'inicial' | 'cargando' | 'lista' | 'error'
 
-/** Personal con su costo hora: lo comparten el listado y su panel. */
+/** Personal con su costo hora registrado: lo comparten el listado y su panel. */
 export const useTecnicosStore = defineStore('tecnicos', () => {
   const filas = ref<FilaTecnico[]>([])
   const estado = ref<EstadoCarga>('inicial')

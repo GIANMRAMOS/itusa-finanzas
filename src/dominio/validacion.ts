@@ -26,3 +26,12 @@ export function puedeGuardar(hallazgos: readonly Hallazgo[], confirmado: boolean
   if (hayErrores(hallazgos)) return false
   return !hayAdvertencias(hallazgos) || confirmado
 }
+
+const MOTIVO_MINIMO = 5
+
+/** Un motivo (rechazo, anulación, reversión) exige 5 caracteres; el error solo aparece si ya se escribió algo. */
+export function validarMotivo(motivo: string): { valido: boolean; error: string | null } {
+  const largo = motivo.trim().length
+  if (largo >= MOTIVO_MINIMO) return { valido: true, error: null }
+  return { valido: false, error: largo > 0 ? 'Mínimo 5 caracteres' : null }
+}

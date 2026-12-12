@@ -3,7 +3,7 @@
  * textos del prototipo, las insignias del menú y los KPI del año en curso.
  * Cada conteo usa el mismo criterio que el listado al que lleva su tarjeta (CP-09.1.1).
  */
-import { formatoHoras, formatoMoneda, formatoMonedaEntera, formatoPorcentaje, redondear2 } from './dinero'
+import { formatoMoneda, formatoMonedaEntera, formatoPorcentaje, redondear2 } from './dinero'
 import { etiquetaMes } from './cierre'
 
 export const TITULO_INICIO = 'Qué hay que hacer hoy'
@@ -18,12 +18,8 @@ export interface PendientesInicio {
   hoy: string
   umbral: number
   egresos_por_aprobar_n: number
-  borradores_n: number
   directos_sin_vinculo_n: number
   directos_sin_vinculo_monto: number
-  horas_demanda_tickets: number
-  horas_demanda_horas: number
-  horas_demanda_monto: number
   contratos_atencion_n: number
   proyectos_sin_presupuesto_n: number
   tecnicos_sin_costo_n: number
@@ -50,9 +46,7 @@ export interface DestinoRuta {
 
 export type ClaveTarjetaPendiente =
   | 'por_aprobar'
-  | 'borradores'
   | 'sin_vinculo'
-  | 'horas_demanda'
   | 'contratos'
   | 'proyectos'
   | 'tecnicos'
@@ -123,10 +117,8 @@ function armarTarjeta(d: DefinicionTarjeta): TarjetaPendiente {
   }
 }
 
-/** Las 8 tarjetas de pendientes en el orden del prototipo; `duplicados` ya viene contado (contarDuplicados). */
+/** Las 6 tarjetas de pendientes; `duplicados` ya viene contado (contarDuplicados). */
 export function tarjetasPendientes(p: PendientesInicio, duplicados: number): TarjetaPendiente[] {
-  const tickets = p.horas_demanda_tickets
-  const palabraTickets = tickets === 1 ? 'ticket' : 'tickets'
   return [
     armarTarjeta({
       clave: 'por_aprobar',
@@ -137,35 +129,18 @@ export function tarjetasPendientes(p: PendientesInicio, duplicados: number): Tar
       destino: { name: 'egresos', query: { chip: 'Por aprobar' } },
     }),
     armarTarjeta({
-      clave: 'borradores',
-      titulo: 'Facturas en borrador',
-      conteoNumerico: p.borradores_n,
-      nota: 'No cuentan en el resultado hasta emitirse',
-      critica: true,
-      destino: { name: 'facturacion', query: { chip: 'Borrador', anio: 'Todos' } },
-    }),
-    armarTarjeta({
       clave: 'sin_vinculo',
       titulo: 'Costos directos sin vínculo en meses abiertos',
       conteoNumerico: p.directos_sin_vinculo_n,
-      nota: `${formatoMoneda(p.directos_sin_vinculo_monto)} sin factura asociada`,
+      nota: `${formatoMoneda(p.directos_sin_vinculo_monto)} sin contrato ni proyecto asociado`,
       critica: true,
       destino: { name: 'egresos', query: { chip: 'Directos sin vínculo en meses abiertos' } },
-    }),
-    armarTarjeta({
-      clave: 'horas_demanda',
-      titulo: 'Horas a demanda sin facturar',
-      conteoNumerico: tickets,
-      conteoTexto: `${formatoHoras(p.horas_demanda_horas)} h`,
-      nota: `${tickets} ${palabraTickets} · ${formatoMoneda(p.horas_demanda_monto)} por facturar`,
-      critica: true,
-      destino: { name: 'horas' },
     }),
     armarTarjeta({
       clave: 'contratos',
       titulo: 'Contratos vencidos, por vencer o sin fin',
       conteoNumerico: p.contratos_atencion_n,
-      nota: 'Completa fechas de fin y bolsas de horas',
+      nota: 'Completa fechas de fin',
       critica: false,
       destino: { name: 'contratos', query: { chip: 'Requieren atención' } },
     }),
@@ -181,7 +156,7 @@ export function tarjetasPendientes(p: PendientesInicio, duplicados: number): Tar
       clave: 'tecnicos',
       titulo: 'Técnicos sin costo hora',
       conteoNumerico: p.tecnicos_sin_costo_n,
-      nota: 'Faltan horas productivas en Personal',
+      nota: 'Falta registrar el costo hora en Personal',
       critica: false,
       destino: { name: 'personal' },
     }),
@@ -189,7 +164,7 @@ export function tarjetasPendientes(p: PendientesInicio, duplicados: number): Tar
       clave: 'duplicados',
       titulo: 'Clientes posiblemente duplicados',
       conteoNumerico: duplicados,
-      nota: 'Revisa y unifica para no partir el historial',
+      nota: 'Revisa si son el mismo cliente',
       critica: false,
       destino: { name: 'clientes', query: { chip: 'Posibles duplicados' } },
     }),
@@ -200,10 +175,8 @@ export function tarjetasPendientes(p: PendientesInicio, duplicados: number): Tar
 export function insigniasMenu(p: PendientesInicio | null): Record<string, number> {
   if (!p) return {}
   return {
-    inicio: p.egresos_por_aprobar_n + p.borradores_n,
-    facturacion: p.borradores_n,
+    inicio: p.egresos_por_aprobar_n,
     egresos: p.egresos_por_aprobar_n,
-    horas: p.horas_demanda_tickets,
     cierre: p.meses_abiertos.length,
   }
 }

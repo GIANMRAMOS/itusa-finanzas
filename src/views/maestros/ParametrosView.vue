@@ -22,7 +22,7 @@ const store = useParametrosStore()
 const avisos = useAvisosStore()
 const { puede } = usePermisos()
 
-const form = reactive<FormParametros>({ fraccion: '', minimo: '', tarifa: '', umbral: '', alertaDias: '' })
+const form = reactive<FormParametros>({ umbral: '', alertaDias: '' })
 const guardando = ref(false)
 const errorServidor = ref<string | null>(null)
 
@@ -67,28 +67,11 @@ onMounted(async () => {
   />
   <div class="app-grid">
     <section class="itu-card itu-card--bordered app-sec w6">
-      <div class="app-sec-head"><div><h2 class="itu-section-title">Reglas de cálculo</h2></div></div>
+      <div class="app-sec-head"><div><h2 class="itu-section-title">Reglas de validación</h2></div></div>
       <div v-if="store.error" class="itu-note itu-note--error" role="alert">
         <div>{{ store.error }}</div>
       </div>
       <div class="app-form">
-        <Campo
-          id="par-fraccion"
-          v-model="form.fraccion"
-          etiqueta="Fracción facturable (h)"
-          tipo="numero"
-          ayuda="Las horas a cobrar se redondean hacia arriba a esta fracción"
-          :deshabilitado="soloLectura"
-        />
-        <Campo id="par-minimo" v-model="form.minimo" etiqueta="Mínimo por ticket (h)" tipo="numero" :deshabilitado="soloLectura" />
-        <Campo
-          id="par-tarifa"
-          v-model="form.tarifa"
-          etiqueta="Tarifa estándar ($/h)"
-          tipo="numero"
-          ayuda="Se usa si el contrato no tiene tarifa extra"
-          :deshabilitado="soloLectura"
-        />
         <Campo
           id="par-umbral"
           v-model="form.umbral"

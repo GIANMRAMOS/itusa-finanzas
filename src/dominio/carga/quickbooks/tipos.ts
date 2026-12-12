@@ -127,23 +127,16 @@ export type Diferencia =
   | { tipo: 'linea_cambiada'; n: number; campo: CampoLineaCambiada; antes: string | number; despues: string | number }
   | { tipo: 'total'; antes: number; despues: number }
 
-export interface VinculosDocumento {
-  egresos: number
-  tickets: number
-  excedentes: number
-}
-
 /** Factura o nota de crédito que ya existe en SiFi con el mismo número. */
 export interface DocumentoExistente extends DocumentoComparable {
   tipo: TipoDocumentoSifi
   id: number
   num: number
-  /** 'borrador', 'emitida' o 'anulada' (las notas siempre 'emitida'). */
+  /** Siempre 'emitida' (las facturas y notas existentes en SiFi están emitidas). */
   estado: string
   origen: string
   loteCodigo: string | null
   total: number
-  vinculos: VinculosDocumento
 }
 
 /** Factura o nota importada de QuickBooks (origen carga, lote no revertido): sirve para avisar de las faltantes. */
@@ -160,7 +153,6 @@ export interface ClienteCarga {
   id: number
   nombre: string
   estado: string
-  unificadoEn: number | null
   alias: string[]
 }
 
@@ -181,11 +173,9 @@ export type EstadoCorrespondencia = 'automatica' | 'elegida' | 'pendiente'
 export interface CorrespondenciaCliente {
   nombreQbo: string
   estado: EstadoCorrespondencia
-  /** Cliente de SiFi al que se factura (el destino si el original está unificado); null si está pendiente. */
+  /** Cliente de SiFi al que se factura ; null si está pendiente. */
   cliente: ClienteCarga | null
   via: 'nombre' | 'alias' | 'elegido' | null
-  /** Aviso cuando el cliente fue unificado en otro. */
-  advertencia: string | null
   /** Clientes parecidos, con la coincidencia sin signos primero (solo si está pendiente). */
   sugerencias: ClienteCarga[]
 }

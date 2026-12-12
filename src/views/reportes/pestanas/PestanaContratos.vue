@@ -2,7 +2,7 @@
 import type { PestanaArmada } from '@/dominio/reportes/pestanas'
 import TablaDeReporte from '../TablaDeReporte.vue'
 
-/** Contratos: rentabilidad por contrato; la nota de excedentes va dentro de la tabla (encima). */
+/** Contratos: rentabilidad por contrato con las horas referenciales informativas. */
 defineProps<{ armado: PestanaArmada; cargando: boolean }>()
 </script>
 

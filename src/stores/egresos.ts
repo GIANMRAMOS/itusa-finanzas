@@ -1,11 +1,10 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { filtrarEgresos, pendientes, totalAprobado, type ContextoEgreso, type FacturaBuscada } from '@/dominio/egreso'
+import { filtrarEgresos, pendientes, totalAprobado, type ContextoEgreso } from '@/dominio/egreso'
 import { traducirError } from '@/dominio/errores'
 import {
   anularEgreso,
   aprobarEgreso,
-  buscarFacturaParaVinculo,
   eliminarEgreso,
   listarEgresos,
   quitarVinculoEgreso,
@@ -16,14 +15,12 @@ import {
   type FilaEgreso,
   type VinculoEgresoRpc,
 } from '@/servicios/egresos'
-import { listarLineas } from '@/servicios/facturas'
 import { useCategoriasStore } from './maestros/categorias'
 import { useClientesStore } from './maestros/clientes'
 import { useContratosStore } from './maestros/contratos'
 import { useParametrosStore } from './maestros/parametros'
 import { useProveedoresStore } from './maestros/proveedores'
 import { useProyectosStore } from './maestros/proyectos'
-import { useFacturacionStore } from './facturacion'
 import { usePeriodosStore } from './periodos'
 
 type EstadoCarga = 'inicial' | 'cargando' | 'lista' | 'error'
@@ -44,7 +41,6 @@ export const useEgresosStore = defineStore('egresos', () => {
   const parametros = useParametrosStore()
   const proveedores = useProveedoresStore()
   const periodos = usePeriodosStore()
-  const facturacion = useFacturacionStore()
 
   const porAprobar = computed(() => pendientes(filas.value))
   const visibles = computed(() => filtrarEgresos(filas.value, chip.value, naturaleza.value, busqueda.value))
@@ -81,7 +77,7 @@ export const useEgresosStore = defineStore('egresos', () => {
    * Contexto de la validación en vivo; null mientras no se conozcan el "hoy" del servidor y el umbral
    * (sin ellos no se puede decidir si una fecha es futura ni si el egreso queda pendiente).
    */
-  function contextoValidacion(factura: FacturaBuscada | null): ContextoEgreso | null {
+  function contextoValidacion(): ContextoEgreso | null {
     const hoy = parametros.hoy
     const umbral = parametros.valores?.umbral
     if (hoy === null || umbral === undefined) return null
@@ -94,17 +90,12 @@ export const useEgresosStore = defineStore('egresos', () => {
       proveedores: proveedores.filas,
       contratos: contratos.filas,
       proyectos: proyectos.filas,
-      factura,
     }
   }
 
-  /**
-   * Recarga el listado y, si ya estaban cargados, facturación y proyectos: cambian el costo
-   * vinculado de las facturas y los pendientes de los proyectos.
-   */
+  /** Recarga el listado y, si ya estaban cargados, los proyectos: cambian sus pendientes. */
   async function recargarTrasCambio(): Promise<void> {
     const pendientesDeRecargar: Promise<void>[] = [cargar(true)]
-    if (facturacion.estado === 'lista') pendientesDeRecargar.push(facturacion.cargar(true))
     if (proyectos.estado === 'lista') pendientesDeRecargar.push(proyectos.cargar(true))
     await Promise.all(pendientesDeRecargar)
   }
@@ -151,14 +142,6 @@ export const useEgresosStore = defineStore('egresos', () => {
     await recargarTrasCambio()
   }
 
-  /** Busca la factura y, solo si existe y está emitida, sus líneas con el margen. */
-  async function buscarFactura(num: string): Promise<FacturaBuscada> {
-    const buscada = num.trim()
-    const fila = await buscarFacturaParaVinculo(buscada)
-    const lineas = fila && fila.estado === 'emitida' ? await listarLineas(fila.id) : []
-    return { buscada, fila, lineas }
-  }
-
   return {
     filas,
     estado,
@@ -179,6 +162,5 @@ export const useEgresosStore = defineStore('egresos', () => {
     anular,
     vincular,
     quitarVinculo,
-    buscarFactura,
   }
 })

@@ -5,11 +5,9 @@
 import { etiquetaMes } from '../cierre'
 
 export const PESTANAS = [
-  ['resumen', 'Resumen'],
   ['servicio', 'Por servicio'],
   ['contratos', 'Contratos'],
   ['productividad', 'Productividad'],
-  ['cuadre', 'Cuadre de migración'],
 ] as const
 
 export type Pestana = (typeof PESTANAS)[number][0]
@@ -18,9 +16,9 @@ export function esPestana(valor: unknown): valor is Pestana {
   return PESTANAS.some(([clave]) => clave === valor)
 }
 
-/** El cuadre de migración compara el histórico completo: no usa el filtro de periodo (D-5). */
-export function usaPeriodo(pestana: Pestana): boolean {
-  return pestana !== 'cuadre'
+/** Pestañas que ve quien puede ver los reportes financieros; el resto solo ve Productividad (P9). */
+export function pestanasVisibles(puedeFinancieros: boolean): Pestana[] {
+  return PESTANAS.map(([clave]) => clave).filter((clave) => puedeFinancieros || clave === 'productividad')
 }
 
 export const MESES_OPCIONES: readonly { valor: string; texto: string }[] = [
@@ -106,28 +104,13 @@ export function subtituloReportes(r: RangoReporte): string {
   return `${SUBTITULO_REPORTES} · ${textoPeriodo(r)}`
 }
 
-export interface AvisoReporte {
-  titulo: string
-  detalle: string
-}
-
-/** Alerta de 2025: solo en el Resumen (HU-08.1 Esc. 3). */
-export function aviso2025(anio: string, pestana: Pestana): AvisoReporte | null {
-  if (anio !== '2025' || pestana !== 'resumen') return null
-  return {
-    titulo: 'En 2025 casi todo figura como «IT Services» (A demanda).',
-    detalle: 'La clasificación por segmento solo es comparable desde 2026.',
-  }
-}
-
 /** Nota de la fuente incompleta cuando el rango llega al mes marcado. */
 export function notaFuente(r: RangoReporte): string | null {
   return r.ym1 <= MES_FUENTE_INCOMPLETA && r.ym2 >= MES_FUENTE_INCOMPLETA ? NOTA_FUENTE : null
 }
 
-/** 'reporte_resumen_2026-01_2026-10.csv'; el cuadre no lleva rango: 'reporte_cuadre.csv'. */
+/** 'reporte_servicio_2026-01_2026-10.csv'. */
 export function nombreArchivoCsv(pestana: Pestana, r: RangoReporte): string {
-  if (!usaPeriodo(pestana)) return `reporte_${pestana}.csv`
   return `reporte_${pestana}_${r.ym1}_${r.ym2}.csv`
 }
 

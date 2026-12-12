@@ -8,8 +8,7 @@
     "preview": "vite preview",
     "typecheck": "vue-tsc -b --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "migracion": "node scripts/migracion/migrar.ts"
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

@@ -24,13 +24,13 @@ beforeEach(() => {
 
 describe('usePermisos', () => {
   it('puede, tieneRol y roles reflejan la sesión', async () => {
-    await conRoles(['analista', 'aprobador'])
+    await conRoles(['finanzas'])
     const { puede, tieneRol, roles } = usePermisos()
     expect(puede('egreso.aprobar')).toBe(true)
     expect(puede('mes.reabrir')).toBe(false)
-    expect(tieneRol('analista')).toBe(true)
+    expect(tieneRol('finanzas')).toBe(true)
     expect(tieneRol('admin')).toBe(false)
-    expect(roles.value).toEqual(['analista', 'aprobador'])
+    expect(roles.value).toEqual(['finanzas'])
   })
 
   it('sin sesión no puede nada', () => {
@@ -40,7 +40,7 @@ describe('usePermisos', () => {
   })
 
   it('es reactivo: al salir, la acción deja de estar permitida', async () => {
-    await conRoles(['cierre'])
+    await conRoles(['admin'])
     const { puede } = usePermisos()
     expect(puede('mes.reabrir')).toBe(true)
     await useSesionStore().salir()
@@ -57,17 +57,17 @@ describe('directiva v-permiso', () => {
   }
 
   it('oculta el elemento sin el permiso', async () => {
-    await conRoles(['analista'])
+    await conRoles(['finanzas'])
     expect(montarConDirectiva('mes.reabrir').get('button').element.hidden).toBe(true)
   })
 
   it('muestra el elemento con el permiso', async () => {
-    await conRoles(['cierre'])
+    await conRoles(['admin'])
     expect(montarConDirectiva('mes.reabrir').get('button').element.hidden).toBe(false)
   })
 
   it('se actualiza al cambiar el valor de la directiva', async () => {
-    await conRoles(['analista'])
+    await conRoles(['finanzas'])
     const accion = { valor: 'mes.reabrir' as Accion }
     const Comp = defineComponent({
       props: { a: { type: String, required: true } },
@@ -77,7 +77,7 @@ describe('directiva v-permiso', () => {
     })
     const w = mount(Comp, { props: { a: accion.valor } })
     expect(w.get('button').element.hidden).toBe(true)
-    await w.setProps({ a: 'factura.registrar' })
+    await w.setProps({ a: 'egreso.registrar' })
     await nextTick()
     expect(w.get('button').element.hidden).toBe(false)
   })

@@ -40,8 +40,6 @@ export const ETIQUETA_REFERENCIA: Readonly<Record<string, EtiquetaPlural>> = {
   tickets: { singular: 'ticket', plural: 'tickets' },
   contratos: { singular: 'contrato', plural: 'contratos' },
   proyectos: { singular: 'proyecto', plural: 'proyectos' },
-  excedentes: { singular: 'excedente facturado', plural: 'excedentes facturados' },
-  clientes_unificados: { singular: 'cliente unificado en él', plural: 'clientes unificados en él' },
 }
 
 /** Orden en que se listan las referencias en los mensajes. */
@@ -52,12 +50,7 @@ const ORDEN_REFERENCIAS = [
   'tickets',
   'contratos',
   'proyectos',
-  'excedentes',
-  'clientes_unificados',
 ] as const
-
-const CLAVE_UNIFICADO_EN_OTRO = 'unificado_en_otro'
-const TEXTO_UNIFICADO_EN_OTRO = 'está unificado en otro cliente'
 
 /** Nombre del tipo y aviso que se muestra al eliminarlo. */
 export const ENTIDAD_MAESTRO: Readonly<Record<TipoMaestro, { nombre: string; aviso: string }>> = {
@@ -99,7 +92,7 @@ function unirConY(partes: string[]): string {
 }
 
 /**
- * Frase de lo que usa al registro: «tiene 2 facturas y 1 ticket» o «está unificado en otro cliente».
+ * Frase de lo que usa al registro: «tiene 2 facturas y 1 ticket».
  * Cadena vacía si no hay referencias.
  */
 export function textoUso(referencias: ReferenciasUso): string {
@@ -109,10 +102,7 @@ export function textoUso(referencias: ReferenciasUso): string {
     if (cantidad <= 0 || !etiqueta) return []
     return [`${cantidad} ${cantidad === 1 ? etiqueta.singular : etiqueta.plural}`]
   })
-  const frases: string[] = []
-  if (items.length > 0) frases.push(`tiene ${unirConY(items)}`)
-  if ((referencias[CLAVE_UNIFICADO_EN_OTRO] ?? 0) > 0) frases.push(TEXTO_UNIFICADO_EN_OTRO)
-  return frases.join(' y ')
+  return items.length > 0 ? `tiene ${unirConY(items)}` : ''
 }
 
 /** Explicación de por qué no se puede eliminar, con la acción equivalente; null si se puede eliminar. */

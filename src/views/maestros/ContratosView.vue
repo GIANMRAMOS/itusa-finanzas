@@ -28,14 +28,7 @@ const columnas: Columna<FilaContrato>[] = [
   { clave: 'fin', etiqueta: 'Fin', valor: (k) => k.fin ?? '' },
   { clave: 'fee', etiqueta: 'Fee mensual', numerica: true, valor: (k) => formatoMoneda(k.fee), orden: (k) => k.fee },
   { clave: 'anual', etiqueta: 'Valor anual', numerica: true, valor: (k) => formatoMoneda(k.valor_anual), orden: (k) => k.valor_anual },
-  { clave: 'horas', etiqueta: 'Horas/mes', numerica: true, valor: (k) => (k.horas_incluidas ?? '').toString(), orden: (k) => k.horas_incluidas ?? 0 },
-  {
-    clave: 'extra',
-    etiqueta: 'Tarifa extra',
-    numerica: true,
-    valor: (k) => (k.tarifa_extra ? formatoMoneda(k.tarifa_extra) : '—'),
-    orden: (k) => k.tarifa_extra ?? 0,
-  },
+  { clave: 'horas', etiqueta: 'Horas referenciales/mes', numerica: true, valor: (k) => (k.horas_referenciales ?? '').toString(), orden: (k) => k.horas_referenciales ?? 0 },
   { clave: 'estado', etiqueta: 'Estado', valor: (k) => ESTADO_CONTRATO[k.estado] ?? k.estado },
   { clave: 'notas', etiqueta: 'Notas', valor: (k) => k.notas ?? '' },
 ]
@@ -62,10 +55,10 @@ onMounted(() => {
   <EncabezadoPantalla
     kicker="Maestros"
     :titulo="titulo"
-    subtitulo="Los contratos migrados traen el fee derivado de QuickBooks, sin fecha fin ni bolsa de horas."
+    subtitulo="Los contratos migrados traen el fee derivado de QuickBooks, sin fecha fin."
   >
     <template #acciones>
-      <RouterLink v-if="puede('maestros.editar')" :to="{ name: 'contratos-nuevo' }" class="itu-btn">
+      <RouterLink v-if="puede('referencias.editar')" :to="{ name: 'contratos-nuevo' }" class="itu-btn">
         Nuevo contrato
       </RouterLink>
     </template>
@@ -93,10 +86,6 @@ onMounted(() => {
         <template #celda-fin="{ fila }">
           <EtiquetaEstado v-if="!fila.fin" texto="falta" />
           <span v-else class="ct">{{ fila.fin }}</span>
-        </template>
-        <template #celda-horas="{ fila }">
-          <EtiquetaEstado v-if="fila.horas_incluidas === null" texto="falta" />
-          <span v-else class="ct">{{ fila.horas_incluidas.toFixed(2) }}</span>
         </template>
         <template #celda-estado="{ fila }">
           <EtiquetaEstado :texto="ESTADO_CONTRATO[fila.estado] ?? fila.estado" />

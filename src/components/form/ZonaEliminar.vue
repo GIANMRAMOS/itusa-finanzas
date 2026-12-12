@@ -16,7 +16,8 @@ const props = defineProps<{
 const emit = defineEmits<{ eliminado: [] }>()
 
 const { puede } = usePermisos()
-const permitido = computed(() => puede('maestros.eliminar'))
+/** Contratos y proyectos los eliminan también operaciones; el resto, solo administración. */
+const permitido = computed(() => puede(props.tipo === 'contrato' || props.tipo === 'proyecto' ? 'referencias.editar' : 'maestros.eliminar'))
 const visible = computed(() => permitido.value && props.clave !== null && props.clave !== undefined && props.clave !== '')
 
 const { cargando, eliminando, confirmando, error, eliminable, explicacion, pedirConfirmacion, cancelar, eliminar } =

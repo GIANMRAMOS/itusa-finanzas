@@ -49,9 +49,7 @@ onMounted(() => {
 <template>
   <EncabezadoPantalla kicker="Operación" :titulo="TITULO_INICIO" :subtitulo="subtitulo">
     <template #acciones>
-      <RouterLink v-if="puede('factura.registrar')" :to="{ name: 'facturacion-nueva' }" class="itu-btn">Nueva factura</RouterLink>
-      <RouterLink v-if="puede('egreso.registrar')" :to="{ name: 'egresos-nuevo' }" class="itu-btn itu-btn--secondary">Registrar egreso</RouterLink>
-      <RouterLink v-if="puede('horas.registrar')" :to="{ name: 'horas-nuevo' }" class="itu-btn itu-btn--secondary">Registrar horas</RouterLink>
+      <RouterLink v-if="puede('egreso.registrar')" :to="{ name: 'egresos-nuevo' }" class="itu-btn">Registrar egreso</RouterLink>
       <RouterLink v-if="puede('carga.contabilizar')" :to="{ name: 'carga' }" class="itu-btn itu-btn--secondary">Carga masiva</RouterLink>
     </template>
   </EncabezadoPantalla>

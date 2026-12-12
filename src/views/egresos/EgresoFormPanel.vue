@@ -10,7 +10,7 @@ import PanelLateral from '@/components/layout/PanelLateral.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import { GRUPO, NATURALEZA } from '@/dominio/catalogos'
 import { formatoMoneda } from '@/dominio/dinero'
-import { formEgresoVacio, validarEgreso, type FacturaBuscada, type FormEgreso } from '@/dominio/egreso'
+import { formEgresoVacio, validarEgreso, type FormEgreso } from '@/dominio/egreso'
 import { traducirError } from '@/dominio/errores'
 import {
   buscarProveedores,
@@ -39,7 +39,6 @@ const { puede } = usePermisos()
 const avisos = useAvisosStore()
 
 const form = reactive<FormEgreso>(formEgresoVacio(''))
-const factura = ref<FacturaBuscada | null>(null)
 const proveedorElegido = ref<FilaProveedor | null>(null)
 const listo = ref(false)
 const confirmado = ref(false)
@@ -53,7 +52,7 @@ const vinculo = computed<VinculoForm>({
 })
 
 const resultado = computed(() => {
-  const contexto = store.contextoValidacion(factura.value)
+  const contexto = store.contextoValidacion()
   return listo.value && contexto ? validarEgreso(form, contexto) : null
 })
 const hallazgos = computed(() => resultado.value?.hallazgos ?? [])
@@ -146,10 +145,6 @@ function armarDatos(): DatosEgresoRpc {
 /** Un gasto que no es directo no se vincula: viaja como «ninguno». */
 function armarVinculo(): VinculoEgresoRpc {
   if (!esDirecto.value || form.modo === 'ninguno') return { modo: 'ninguno' }
-  if (form.modo === 'factura') {
-    const linea = resultado.value?.lineaElegida
-    return { modo: 'factura', factura_num: form.facturaNum, linea_n: linea ? linea.n : null }
-  }
   const contrato = form.referencia.startsWith('CTR') ? contratos.filas.find((k) => k.codigo === form.referencia) : undefined
   const proyecto = form.referencia.startsWith('PRY') ? proyectos.filas.find((p) => p.codigo === form.referencia) : undefined
   return {
@@ -230,7 +225,7 @@ onUnmounted(() => {
             >
               Crear proveedor
             </RouterLink>
-            <span v-else class="itu-field__help">Pide al administrador de maestros que lo cree.</span>
+            <span v-else class="itu-field__help">Pide a un administrador que lo cree.</span>
           </template>
         </CampoBusqueda>
         <Campo id="egr-descripcion" v-model="form.descripcion" etiqueta="Descripción" tipo="area" ancho2 />
@@ -257,7 +252,7 @@ onUnmounted(() => {
     </section>
     <section v-if="esDirecto" class="itu-card itu-card--bordered app-sec w12">
       <div class="app-sec-head"><div><h2 class="itu-section-title">Vínculo del costo directo</h2></div></div>
-      <VinculoEgreso v-model="vinculo" v-model:factura="factura" :grupo="subcategoria?.grupo ?? null" />
+      <VinculoEgreso v-model="vinculo" />
     </section>
 
     <template #lateral>

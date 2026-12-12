@@ -63,7 +63,7 @@ describe('Bitácora: listado', () => {
   })
 
   it('CP-09.2.3: la tabla no tiene botones ni enlaces y las filas no se abren', async () => {
-    const { w, router } = await abrirInicio('/bitacora', ['analista'])
+    const { w, router } = await abrirInicio('/bitacora', ['finanzas'])
     expect(w.find('#bit-registro tbody button').exists()).toBe(false)
     expect(w.find('#bit-registro tbody a').exists()).toBe(false)
     expect(w.find('#bit-registro tbody tr.click').exists()).toBe(false)

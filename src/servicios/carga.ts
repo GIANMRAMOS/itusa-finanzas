@@ -13,7 +13,6 @@ import type {
   RangoReporte,
   ServicioCarga,
   TipoDocumentoSifi,
-  VinculosDocumento,
 } from '@/dominio/carga/quickbooks/tipos'
 import type { PayloadCarga } from '@/dominio/carga/quickbooks/payload'
 import type { PeriodoMes } from '@/dominio/periodos'
@@ -119,8 +118,6 @@ export function enBloques<T>(lista: readonly T[], tamano = TAMANO_BLOQUE): T[][]
   return bloques
 }
 
-const SIN_VINCULOS: VinculosDocumento = { egresos: 0, tickets: 0, excedentes: 0 }
-
 // ---------------------------------------------------------------------------
 // Contexto de validación
 // ---------------------------------------------------------------------------
@@ -152,7 +149,6 @@ export async function leerContextoCarga(): Promise<ContextoBaseCarga> {
       id: c.id,
       nombre: c.nombre,
       estado: c.estado,
-      unificadoEn: c.unificado_en,
       alias: c.alias ?? [],
     })),
     servicios: servicios.map((s) => ({ codigo: s.codigo, nombre: s.nombre, activo: s.activo, notas: s.notas })),
@@ -227,32 +223,6 @@ async function leerPorBloques<T>(
   return filas
 }
 
-/** Vínculos de cada factura: egresos (en cualquier estado), tickets y excedentes, con una consulta por bloque. */
-async function leerVinculosDeFacturas(
-  facturaIds: readonly number[],
-  lineasDeFactura: ReadonlyMap<number, readonly number[]>,
-): Promise<Map<number, VinculosDocumento>> {
-  const facturaDeLinea = new Map<number, number>()
-  for (const [facturaId, ids] of lineasDeFactura) for (const id of ids) facturaDeLinea.set(id, facturaId)
-  const lineaIds = [...facturaDeLinea.keys()]
-
-  const [egresos, tickets, excedentes] = await Promise.all([
-    leerPorBloques<{ id: number; factura_linea_id: number }>('egresos', 'id, factura_linea_id', 'factura_linea_id', lineaIds, 'id'),
-    leerPorBloques<{ id: number; factura_linea_id: number }>('tickets', 'id, factura_linea_id', 'factura_linea_id', lineaIds, 'id'),
-    leerPorBloques<{ factura_id: number }>('excedentes_facturados', 'contrato_id, mes, factura_id', 'factura_id', facturaIds, 'factura_id'),
-  ])
-
-  const vinculos = new Map<number, VinculosDocumento>(facturaIds.map((id) => [id, { ...SIN_VINCULOS }]))
-  const sumar = (facturaId: number | undefined, campo: keyof VinculosDocumento): void => {
-    const actual = facturaId === undefined ? undefined : vinculos.get(facturaId)
-    if (actual) actual[campo] += 1
-  }
-  for (const e of egresos) sumar(facturaDeLinea.get(e.factura_linea_id), 'egresos')
-  for (const t of tickets) sumar(facturaDeLinea.get(t.factura_linea_id), 'tickets')
-  for (const x of excedentes) sumar(x.factura_id, 'excedentes')
-  return vinculos
-}
-
 async function leerFacturasExistentes(nums: readonly number[]): Promise<DocumentoExistente[]> {
   const cabeceras = await leerPorBloques<FilaFacturaExistente>(
     'v_facturas_listado',
@@ -273,10 +243,7 @@ async function leerFacturasExistentes(nums: readonly number[]): Promise<Document
     precio: number | null
   }>('v_factura_lineas', 'id, factura_id, n, servicio_codigo, descripcion, cantidad, precio', 'factura_id', ids, 'id')
 
-  const lineasDeFactura = new Map<number, number[]>()
-  for (const l of filasLinea) lineasDeFactura.set(l.factura_id, [...(lineasDeFactura.get(l.factura_id) ?? []), l.id])
   const lineas = lineasPorDocumento(filasLinea.map((l) => ({ ...l, documento_id: l.factura_id })))
-  const vinculos = await leerVinculosDeFacturas(ids, lineasDeFactura)
 
   return cabeceras.map((c) => ({
     tipo: 'factura',
@@ -290,7 +257,6 @@ async function leerFacturasExistentes(nums: readonly number[]): Promise<Document
     clienteId: c.cliente_id,
     clienteNombre: c.cliente_nombre,
     lineas: lineas.get(c.id) ?? [],
-    vinculos: vinculos.get(c.id) ?? { ...SIN_VINCULOS },
   }))
 }
 
@@ -331,13 +297,11 @@ async function leerNotasExistentes(nums: readonly number[]): Promise<DocumentoEx
     clienteId: c.cliente_id,
     clienteNombre: c.cliente_nombre,
     lineas: lineas.get(c.id) ?? [],
-    vinculos: { ...SIN_VINCULOS },
   }))
 }
 
 /**
- * Facturas y notas de SiFi con esos números (con líneas, estado, origen, lote y vínculos de egresos, tickets y
- * excedentes). Los números se piden en bloques de 200 y cada consulta se pagina.
+ * Facturas y notas de SiFi con esos números (con líneas, estado, origen y lote). Los números se piden en bloques de 200 y cada consulta se pagina.
  */
 export async function documentosExistentes(nums: readonly number[]): Promise<DocumentosExistentes> {
   const unicos = [...new Set(nums)]

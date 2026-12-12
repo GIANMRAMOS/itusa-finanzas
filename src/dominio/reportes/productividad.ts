@@ -1,6 +1,6 @@
 /*
  * Pestaña Productividad de Reportes (EP-08): por técnico y por cliente. TypeScript puro.
- * Las horas disponibles y la capacidad usan las horas productivas y el costo hora vigentes
+ * Las horas disponibles y la capacidad usan las horas disponibles y el costo hora registrados
  * (son indicadores que no se restan del resultado).
  */
 import { TIPO_CLIENTE } from '../catalogos'
@@ -37,20 +37,18 @@ export interface TecnicoMes {
   mes: string
   tecnico_id: number
   horas_invertidas: number
-  horas_cobrar: number
   tickets: number
   mano_obra: number
-  valor_tarifa: number
 }
 
-/** Subconjunto de v_costo_hora (maestro de técnicos). */
+/** Subconjunto de tecnicos (maestro de técnicos). */
 export interface TecnicoMaestro {
   id: number
   codigo: string
   nombre: string
   puesto: string | null
   tipo: string
-  horas_productivas: number | null
+  horas_disponibles: number | null
   costo_hora: number | null
   activo: boolean
 }
@@ -68,16 +66,16 @@ export interface ClienteMes {
   tickets: number
 }
 
-const CAMPOS_TECNICO = ['horas_invertidas', 'horas_cobrar', 'tickets', 'mano_obra', 'valor_tarifa'] as const
+const CAMPOS_TECNICO = ['horas_invertidas', 'tickets', 'mano_obra'] as const
 
-/** Horas disponibles del técnico en el rango: solo planilla con horas productivas. Nulo en otro caso. */
+/** Horas disponibles del técnico en el rango: solo planilla con horas disponibles. Nulo en otro caso. */
 export function horasDisponibles(tecnico: TecnicoMaestro, meses: number): number | null {
   if (tecnico.tipo === 'subcontratado') return null
-  if (!tecnico.horas_productivas || tecnico.horas_productivas <= 0) return null
-  return redondear2(tecnico.horas_productivas * meses)
+  if (!tecnico.horas_disponibles || tecnico.horas_disponibles <= 0) return null
+  return redondear2(tecnico.horas_disponibles * meses)
 }
 
-/** Costo de las horas productivas no registradas en tickets: máx(0, disponibles − invertidas) × costo hora. */
+/** Costo de las horas disponibles no registradas en tickets: máx(0, disponibles − invertidas) × costo hora. */
 export function capacidadTecnico(tecnico: TecnicoMaestro, horasInvertidas: number, meses: number): number | null {
   const disponibles = horasDisponibles(tecnico, meses)
   if (disponibles === null) return null
@@ -89,14 +87,12 @@ export interface FilaProductividadTecnico {
   codigo: string
   nombre: string
   puesto: string
-  /** 'normal' tiene horas disponibles; 'subcontratado' va por egresos; 'falta' es planilla sin horas productivas. */
+  /** 'normal' tiene horas disponibles; 'subcontratado' va por egresos; 'falta' es planilla sin horas disponibles. */
   estado: 'normal' | 'subcontratado' | 'falta'
   disponibles: number | null
   invertidas: number
-  cobrar: number
   tickets: number
   mano_obra: number
-  valor: number
   capacidad: number | null
 }
 
@@ -128,10 +124,8 @@ export function filasPorTecnico(
         estado: t.tipo === 'subcontratado' ? 'subcontratado' : disponibles === null ? 'falta' : 'normal',
         disponibles,
         invertidas,
-        cobrar: s?.horas_cobrar ?? 0,
         tickets: s?.tickets ?? 0,
         mano_obra: s?.mano_obra ?? 0,
-        valor: s?.valor_tarifa ?? 0,
         capacidad: capacidadTecnico(t, invertidas, meses),
       }
     })
@@ -156,13 +150,10 @@ export function productividadPorTecnico(
       csv: (f) => (f.estado === 'normal' ? redondear2(f.disponibles ?? 0) : textoDisponibles(f)),
     },
     colHoras('invertidas', 'Invertidas', (f) => f.invertidas),
-    colHoras('cobrar', 'A cobrar', (f) => f.cobrar),
     colEntero('tickets', 'Tickets', (f) => f.tickets),
     colRazon('horas_ticket', 'Horas/ticket', (f) => f.invertidas, (f) => f.tickets, formatoHoras),
     colPct('utilizacion', '% utilización', (f) => f.invertidas, (f) => f.disponibles ?? 0),
-    colPct('facturabilidad', '% facturabilidad', (f) => f.cobrar, (f) => f.invertidas),
     colMoneda('mano_obra', 'Mano de obra', (f) => f.mano_obra),
-    colMoneda('valor', 'Valor a tarifa (referencial)', (f) => f.valor),
     {
       clave: 'capacidad',
       etiqueta: 'Capacidad no asignada',
@@ -172,7 +163,7 @@ export function productividadPorTecnico(
       csv: (f) => (f.capacidad === null ? SIN_DATO : f.capacidad),
     },
   ]
-  const t = sumarCampos(filas, ['invertidas', 'cobrar', 'tickets', 'mano_obra', 'valor'])
+  const t = sumarCampos(filas, ['invertidas', 'tickets', 'mano_obra'])
   const conDisponibles = filas.filter((f) => f.disponibles !== null)
   const disponibles = sumarCampos(
     conDisponibles.map((f) => ({ disponibles: f.disponibles ?? 0, invertidas: f.invertidas })),
@@ -190,13 +181,10 @@ export function productividadPorTecnico(
       celdaTexto(''),
       conDisponibles.length > 0 ? celdaHoras(disponibles.disponibles) : celdaTexto(SIN_DATO),
       celdaHoras(t.invertidas),
-      celdaHoras(t.cobrar),
       celdaEntero(t.tickets),
       celdaRazon(t.invertidas, t.tickets, formatoHoras),
       celdaPct(disponibles.invertidas, disponibles.disponibles),
-      celdaPct(t.cobrar, t.invertidas),
       celdaMoneda(t.mano_obra),
-      celdaMoneda(t.valor),
       celdaMoneda(capacidad),
     ]),
     tamanoPagina: 0,

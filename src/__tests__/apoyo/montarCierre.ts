@@ -3,7 +3,7 @@
  * reales de Cierre, Facturación y Egresos y el Supabase falso con las filas de v_estado_cierre de las HU de EP-07.
  * Nunca toca la red. Cada spec debe declarar `vi.mock('@/servicios/supabase', …)` (el mock se iza por archivo).
  * "Hoy" es 2026-12-05. Ago y Sep 2026 están cerrados (Sep con la nota de la migración); Oct está abierto sin
- * bloqueos ni observaciones; Nov tiene 5 bloqueos y 4 observaciones; Dic es el mes en curso.
+ * bloqueos ni observaciones; Nov tiene 4 bloqueos y 2 observaciones; Dic es el mes en curso.
  */
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import App from '@/App.vue'
@@ -20,10 +20,9 @@ import { configurarUsuario, responderRpc, responderTabla, sesionGuardada } from 
 
 const filaBase: FilaMesCierre = {
   mes: '2026-10-01', estado: 'abierto', en_curso: false, cerrado_en: null, cerrado_el: null, cerrado_por_nombre: null,
-  justificacion: null, nota: null, ingresos: 0, utilidad_operativa: 0, borradores_n: 0, borradores_monto: 0,
+  justificacion: null, nota: null, ingresos: 0, utilidad_operativa: 0,
   pendientes_n: 0, pendientes_monto: 0, anterior_abierto: false, primer_abierto: '2026-10-01',
-  directos_sin_vinculo_n: 0, directos_sin_vinculo_monto: 0, horas_demanda_n: 0, horas_demanda_monto: 0,
-  excedentes_n: 0, excedentes_monto: 0, bloqueos: 0, observaciones: 0, posterior_cerrado: false,
+  directos_sin_vinculo_n: 0, directos_sin_vinculo_monto: 0, bloqueos: 0, observaciones: 0, posterior_cerrado: false,
 }
 
 const cerradoBase: Partial<FilaMesCierre> = {
@@ -46,12 +45,11 @@ export const MES_SEP: FilaMesCierre = {
 /** Oct 2026: abierto sin bloqueos ni observaciones. */
 export const MES_OCT: FilaMesCierre = { ...filaBase, mes: '2026-10-01', ingresos: 5000, utilidad_operativa: 1800 }
 
-/** Nov 2026: 1 borrador, 3 egresos por aprobar y Oct abierto (5 bloqueos); 4 observaciones. */
+/** Nov 2026: 3 egresos por aprobar y Oct abierto (4 bloqueos); 2 observaciones. */
 export const MES_NOV: FilaMesCierre = {
   ...filaBase, mes: '2026-11-01', ingresos: 7200, utilidad_operativa: 2400,
-  borradores_n: 1, borradores_monto: 150, pendientes_n: 3, pendientes_monto: 2500, anterior_abierto: true,
-  directos_sin_vinculo_n: 2, directos_sin_vinculo_monto: 900, horas_demanda_n: 1, horas_demanda_monto: 292.5,
-  excedentes_n: 1, excedentes_monto: 245, bloqueos: 5, observaciones: 4,
+  pendientes_n: 3, pendientes_monto: 2500, anterior_abierto: true,
+  directos_sin_vinculo_n: 2, directos_sin_vinculo_monto: 900, bloqueos: 4, observaciones: 2,
 }
 
 /** Dic 2026: el mes en curso, con Oct y Nov abiertos antes. */
@@ -71,7 +69,7 @@ export const MES_SEP_REABIERTO: FilaMesCierre = {
 }
 
 /** Error de una RPC como lo entrega PostgREST: código P0001, mensaje con el código de negocio y detalle. */
-export const ERROR_MES_CON_BLOQUEOS = { code: 'P0001', message: 'MES_CON_BLOQUEOS', details: '5' }
+export const ERROR_MES_CON_BLOQUEOS = { code: 'P0001', message: 'MES_CON_BLOQUEOS', details: '4' }
 
 /** Deja el Supabase falso con las filas del cierre y los datos de Facturación y Egresos (destinos de "ir a resolver"). */
 export function datosDeCierre(): void {

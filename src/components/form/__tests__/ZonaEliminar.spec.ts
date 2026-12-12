@@ -42,19 +42,19 @@ beforeEach(() => {
 afterEach(() => { w?.unmount(); w = null })
 
 describe('ZonaEliminar', () => {
-  it('sin el rol de maestros no se muestra ni consulta el uso', async () => {
-    await montar(['analista', 'aprobador'], libre)
+  it('sin el rol admin no se muestra ni consulta el uso', async () => {
+    await montar(['finanzas'], libre)
     expect(w!.find('section').exists()).toBe(false)
     expect(servicio.usoMaestro).not.toHaveBeenCalled()
   })
 
   it('sin clave (registro nuevo) no se muestra', async () => {
-    await montar(['maestros'], libre, { clave: null })
+    await montar(['admin'], libre, { clave: null })
     expect(w!.find('section').exists()).toBe(false)
   })
 
   it('en uso: botón deshabilitado, explicación con conteo y acción equivalente enlazada por aria-describedby', async () => {
-    await montar(['maestros'], enUso)
+    await montar(['admin'], enUso)
     const eliminar = boton('Eliminar')!
     expect(eliminar.attributes('disabled')).toBeDefined()
     const nota = w!.find(`#${eliminar.attributes('aria-describedby')}`)
@@ -63,7 +63,7 @@ describe('ZonaEliminar', () => {
 
   it('sin uso: pide confirmación, cancelar vuelve atrás y confirmar elimina y emite eliminado', async () => {
     servicio.eliminarMaestro.mockResolvedValue(undefined)
-    await montar(['maestros'], libre)
+    await montar(['admin'], libre)
     await boton('Eliminar')!.trigger('click')
     expect(w!.text()).toContain('¿Eliminar Acme? No se puede deshacer.')
     await boton('Cancelar')!.trigger('click')
@@ -79,7 +79,7 @@ describe('ZonaEliminar', () => {
 
   it('si la base rechaza, muestra el error en una alerta y no emite', async () => {
     servicio.eliminarMaestro.mockRejectedValue({ code: 'P0001', message: 'MAESTRO_EN_USO', details: 'referencia_nueva' })
-    await montar(['maestros'], libre)
+    await montar(['admin'], libre)
     servicio.usoMaestro.mockResolvedValue(enUso)
     await boton('Eliminar')!.trigger('click')
     await boton('Sí, eliminar')!.trigger('click')

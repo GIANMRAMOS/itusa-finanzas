@@ -30,7 +30,7 @@ const columnas: Columna<FilaCliente>[] = [
     sub: (c) => (c.alias.length ? `alias: ${c.alias.join(', ')}` : ''),
   },
   { clave: 'tipo', etiqueta: 'Tipo', valor: (c) => TIPO_CLIENTE[c.tipo ?? ''] ?? 'sin tipo' },
-  { clave: 'estado', etiqueta: 'Estado', valor: (c) => (c.unificado_en ? 'Unificado' : (ESTADO_CLIENTE[c.estado] ?? c.estado)) },
+  { clave: 'estado', etiqueta: 'Estado', valor: (c) => ESTADO_CLIENTE[c.estado] ?? c.estado },
   { clave: 'facturas', etiqueta: 'Facturas', numerica: true, valor: (c) => c.facturas },
   {
     clave: 'facturado',
@@ -44,11 +44,7 @@ const columnas: Columna<FilaCliente>[] = [
     etiqueta: 'Parecidos',
     valor: (c) => (store.porId.get(c.id) ?? []).map((p) => p.nombre).join(' · ') || '—',
   },
-  {
-    clave: 'notas',
-    etiqueta: 'Notas',
-    valor: (c) => (c.unificado_en ? `Unificado en ${c.unificado_en_nombre ?? ''}` : (c.notas ?? '')),
-  },
+  { clave: 'notas', etiqueta: 'Notas', valor: (c) => c.notas ?? '' },
 ]
 
 function abrir(cliente: FilaCliente): void {
@@ -94,7 +90,7 @@ onMounted(() => {
           <EtiquetaEstado :texto="TIPO_CLIENTE[fila.tipo ?? ''] ?? 'sin tipo'" />
         </template>
         <template #celda-estado="{ fila }">
-          <EtiquetaEstado :texto="fila.unificado_en ? 'Unificado' : (ESTADO_CLIENTE[fila.estado] ?? fila.estado)" />
+          <EtiquetaEstado :texto="ESTADO_CLIENTE[fila.estado] ?? fila.estado" />
         </template>
       </TablaDatos>
     </section>

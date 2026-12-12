@@ -1,13 +1,10 @@
-import { ROLES, type Rol } from './roles'
+import { ROLES, ROLES_SIN_CONSULTA, type Rol } from './roles'
 
 /** Acciones de la matriz de permisos (HU-11.3). Solo para decidir qué mostrar: la seguridad real está en RLS y RPC. */
 export type Accion =
   | 'consultar'
-  | 'factura.registrar'
-  | 'factura.anular'
   | 'egreso.registrar'
   | 'egreso.vincular'
-  | 'horas.registrar'
   | 'carga.contabilizar'
   | 'lote.revertir'
   | 'egreso.aprobar'
@@ -17,35 +14,39 @@ export type Accion =
   | 'mes.reabrir'
   | 'maestros.editar'
   | 'maestros.eliminar'
+  | 'referencias.editar'
+  | 'personal.editar'
   | 'reportes.ver'
   | 'reportes.descargar'
+  | 'reportes.financieros'
   | 'bitacora.ver'
   | 'usuarios.administrar'
 
 export const MATRIZ_PERMISOS: Readonly<Record<Accion, readonly Rol[]>> = {
   consultar: ROLES,
-  'factura.registrar': ['analista'],
-  'factura.anular': ['analista'],
-  'egreso.registrar': ['analista'],
-  'egreso.vincular': ['analista'],
-  'horas.registrar': ['analista'],
-  'carga.contabilizar': ['analista'],
-  'lote.revertir': ['analista'],
-  // Incluye aprobar, rechazar y los propios (D1).
-  'egreso.aprobar': ['aprobador'],
-  // Eliminar un pendiente lo hace quien registra (D40); anular un aprobado, solo el aprobador (D42).
-  'egreso.eliminar': ['analista'],
-  'egreso.anular': ['aprobador'],
-  'mes.cerrar': ['cierre'],
-  // Reabrir un mes lo hace solo quien tiene el rol de cierre (D2).
-  'mes.reabrir': ['cierre'],
-  // Clientes, servicios, contratos, proyectos, personal, categorías, proveedores y parámetros.
-  'maestros.editar': ['maestros'],
-  // Eliminar un maestro sin uso (D38).
-  'maestros.eliminar': ['maestros'],
+  'egreso.registrar': ['finanzas', 'admin'],
+  'egreso.vincular': ['finanzas', 'admin'],
+  'carga.contabilizar': ['finanzas', 'admin'],
+  'lote.revertir': ['finanzas', 'admin'],
+  // Incluye aprobar, rechazar y los propios: finanzas hace todo el ciclo del egreso (X9).
+  'egreso.aprobar': ['finanzas', 'admin'],
+  'egreso.eliminar': ['finanzas', 'admin'],
+  'egreso.anular': ['finanzas', 'admin'],
+  'mes.cerrar': ['finanzas', 'admin'],
+  // Reabrir un mes lo hace solo el administrador.
+  'mes.reabrir': ['admin'],
+  // Clientes, servicios, categorías, proveedores y parámetros.
+  'maestros.editar': ['admin'],
+  // Eliminar un maestro sin uso (D38); contratos y proyectos se rigen por `referencias.editar`.
+  'maestros.eliminar': ['admin'],
+  // Contratos y proyectos: crear, editar y eliminar.
+  'referencias.editar': ['admin', 'operaciones'],
+  'personal.editar': ['admin', 'finanzas'],
   'reportes.ver': ROLES,
   'reportes.descargar': ROLES,
-  'bitacora.ver': ROLES,
+  // Pestañas Servicio y Contratos de Reportes.
+  'reportes.financieros': ['admin', 'finanzas', 'gerencia', 'operaciones'],
+  'bitacora.ver': ROLES_SIN_CONSULTA,
   'usuarios.administrar': ['admin'],
 }
 

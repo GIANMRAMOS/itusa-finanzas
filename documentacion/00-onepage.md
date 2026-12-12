@@ -48,18 +48,33 @@ Hoy esos datos viven en QuickBooks y en planillas Excel. Con eso no se puede cal
 - Pagar a proveedores: el sistema registra egresos, no los paga.
 - Planilla: solo se usa el costo mensual de cada técnico para calcular su costo hora.
 - Portal para clientes.
+- **Limpieza de alcance (2026-12-11, migración 013).** Lo que sigue **se retiró** del sistema por no estar en la especificación vigente:
+  - **X1** (2026-12-11): emitir facturas desde SiFi (nueva factura, borradores, editar, anular). Las facturas entran solo por la carga de QuickBooks; el estado queda siempre `emitida`.
+  - **X2** (2026-12-11): cobrar horas y bolsas de horas (horas a demanda, tarifa extra, excedentes y vínculo ticket→factura). Las horas del contrato son solo referenciales.
+  - **X3** (2026-12-11): reglas de cobro de horas (fracción, mínimo, tarifa por hora, ajuste por ticket). El monto lo define QuickBooks.
+  - **X4** (2026-12-11): registro manual de horas (Nuevo ticket). Los tickets llegan por NinjaOne.
+  - **X5** (2026-12-11): vínculo de un egreso a una línea de factura. El egreso se imputa solo a un contrato o proyecto (los 2004 vínculos existentes pasaron al contrato o proyecto de su línea).
+  - **X6** (2026-12-11): migración del histórico (generador SQL, cuadre, `migracion_controles` y pestaña Cuadre).
+  - **X7** (2026-12-11): pestaña Resumen del estado de resultados completo (se conserva `v_resultado_mes` para Cierre e Inicio).
+  - **X8** (2026-12-11): unificación de clientes (`unificado_en`). Los alias cubren el caso.
+  - **X9** (2026-12-11): roles analista, aprobador, cierre y maestros; los reemplazan los 5 roles de abajo.
+  - **X10** (2026-12-11): cálculo automático del costo hora (pago, cargas, otros). Finanzas registra `tecnicos.costo_hora`; se conservan las horas disponibles al mes.
+
+  Detalle técnico en [03-modelo-datos.md](03-modelo-datos.md#migración-013--limpieza-de-alcance-x1x10) y plan en [planes/HU-limpieza-alcance-micro-plan.md](planes/HU-limpieza-alcance-micro-plan.md).
 
 ## Usuarios y roles
 
-El prototipo funciona con **un solo usuario** ("Tú") y no tiene inicio de sesión ni roles. Los roles de abajo salen de las acciones que se ven en el prototipo. Sus permisos están en [EP-11](historias/EP-11-acceso-roles.md):
+El prototipo funcionaba con **un solo usuario** ("Tú"). Desde la limpieza de alcance (2026-12-11, X9) el sistema tiene **5 roles** (los 4 anteriores analista, aprobador, cierre y maestros dejaron de existir). Sus permisos están en [EP-11](historias/EP-11-acceso-roles.md):
 
-| Rol (propuesto) | Qué hace en el sistema |
+| Rol | Qué hace en el sistema |
 |---|---|
-| Analista de finanzas | Registra facturas, egresos y horas. Hace cargas masivas. Vincula costos. |
-| Aprobador de egresos | Aprueba o rechaza los egresos desde el umbral ($1,000 por defecto). Puede aprobar los que registró él mismo (D1). |
-| Responsable de cierre | Cierra meses y justifica las observaciones. **Es el único rol que puede reabrir un mes** (D2). |
-| Administrador de maestros | Mantiene clientes, servicios, contratos, proyectos, personal, categorías y parámetros. |
-| Gerencia / account manager | Consulta reportes y el inicio. |
+| `admin` | Administra usuarios, maestros (clientes, servicios, categorías, técnicos, proveedores, alias y parámetros) y puede **reabrir un mes** (D2: solo `admin`). Puede todo lo de Finanzas |
+| `finanzas` | Registra, aprueba, rechaza, vincula, elimina y anula egresos; carga facturas de QuickBooks; cierra meses; registra el `costo_hora` de los técnicos. Puede aprobar los que registró él mismo (D1) |
+| `operaciones` | Mantiene contratos y proyectos y elimina los que no tienen uso. Consulta todo lo de lectura |
+| `gerencia` | Consulta reportes, cierre e Inicio |
+| `consulta` | Solo lectura: Inicio, Horas (listado), Reportes (pestaña Productividad) y Ayuda |
+
+Los usuarios existentes se reasignaron así: analista, aprobador y cierre → `finanzas`; maestros → `admin`; gerencia → `gerencia`; admin → `admin`.
 
 ## Épicas
 

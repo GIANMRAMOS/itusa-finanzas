@@ -5,25 +5,19 @@ import {
   esDirectoSinVinculoAbierto,
   filtrarEgresos,
   formEgresoVacio,
-  lineaPropuesta,
   montoEfectivo,
   pendientes,
   posibleDuplicado,
   quedaPendiente,
-  resumenFactura,
   situacionEgreso,
   textoValidacion,
   textoVinculo,
-  tipoDeGrupo,
   totalAprobado,
   validarEgreso,
-  validarVinculoDetalle,
   type CategoriaEgreso,
   type ContextoEgreso,
   type EgresoListado,
-  type FacturaVinculable,
   type FormEgreso,
-  type LineaVinculable,
 } from '../egreso'
 
 const categorias: CategoriaEgreso[] = [
@@ -32,23 +26,6 @@ const categorias: CategoriaEgreso[] = [
   { id: 3, categoria: 'Gastos Administrativos', subcategoria: 'Telefonía e internet', naturaleza: 'general', grupo: null, activo: true },
   { id: 4, categoria: 'Gastos Financieros', subcategoria: 'Intereses', naturaleza: 'no_operativo', grupo: null, activo: true },
 ]
-
-const lineas: LineaVinculable[] = [
-  { id: 11, n: 1, servicio_codigo: 'MI:MS:HW', subtotal: 300, margen: 300 },
-  { id: 12, n: 2, servicio_codigo: 'CI:MS:LI', subtotal: 1000, margen: 800 },
-  { id: 13, n: 3, servicio_codigo: 'CI:MS:LI', subtotal: 500, margen: 450 },
-]
-
-const factura3884: FacturaVinculable = {
-  id: 1,
-  num: 3884,
-  fecha: '2026-11-20',
-  estado: 'emitida',
-  segmento: 'recurrente',
-  referencia: 'CTR-007',
-  total: 1300,
-  cliente_efectivo_nombre: 'Brickell Dental Group',
-}
 
 const contexto = (extra: Partial<ContextoEgreso> = {}): ContextoEgreso => ({
   hoy: '2026-12-05',
@@ -66,7 +43,6 @@ const contexto = (extra: Partial<ContextoEgreso> = {}): ContextoEgreso => ({
   ],
   contratos: [{ codigo: 'CTR-007', cliente_id: 1 }],
   proyectos: [{ codigo: 'PRY-1287', cliente_id: 1 }],
-  factura: { buscada: '3884', fila: factura3884, lineas },
   ...extra,
 })
 
@@ -77,19 +53,20 @@ const formCdw = (extra: Partial<FormEgreso> = {}): FormEgreso => ({
   monto: '186.50',
   categoria: 'Gastos de Proyectos',
   subcategoriaId: '1',
-  facturaNum: '3884',
+  modo: 'referencia',
+  clienteId: '1',
+  referencia: 'CTR-007',
   ...extra,
 })
 
 const textos = (form: FormEgreso, ctx = contexto()): string[] => validarEgreso(form, ctx).hallazgos.map((h) => h.texto)
 
 describe('validarEgreso', () => {
-  it('CP-02.1.1: un egreso completo vinculado a factura no tiene errores ni queda pendiente', () => {
+  it('CP-02.1.1: un egreso completo vinculado a un contrato no tiene errores ni queda pendiente', () => {
     const r = validarEgreso(formCdw(), contexto())
     expect(r.errores).toBe(0)
     expect(r.hallazgos[0]).toEqual({ tipo: 'ok', texto: 'Listo para registrar.' })
     expect(r.pendiente).toBe(false)
-    expect(r.lineaElegida?.n).toBe(1)
     expect(r.monto).toBe(186.5)
   })
 
@@ -151,43 +128,13 @@ describe('validarEgreso', () => {
     expect(r.hallazgos[0]?.texto).toBe('Sin errores. Revisa las advertencias.')
   })
 
-  it('CP-02.1.8: un gasto general no pide vínculo aunque el formulario traiga modo factura', () => {
-    const r = validarEgreso(formCdw({ subcategoriaId: '3', categoria: 'Gastos Administrativos', facturaNum: '99999' }), contexto())
+  it('CP-02.1.8: un gasto general no pide vínculo aunque el formulario traiga una referencia', () => {
+    const r = validarEgreso(formCdw({ subcategoriaId: '3', categoria: 'Gastos Administrativos', referencia: 'CTR-999' }), contexto())
     const lista = r.hallazgos.map((h) => h.texto)
-    expect(lista).toContain('Gasto general: no se vincula a facturas.')
-    expect(lista.some((t) => t.includes('factura 99999'))).toBe(false)
+    expect(lista).toContain('Gasto general: no se vincula a contratos ni proyectos.')
+    expect(lista.some((t) => t.includes('CTR-999'))).toBe(false)
     const noOperativo = textos(formCdw({ subcategoriaId: '4', categoria: 'Gastos Financieros' }))
-    expect(noOperativo).toContain('Gasto no operativo: no se vincula a facturas.')
-  })
-
-  it('CP-02.2.2: factura inexistente o vacía', () => {
-    expect(textos(formCdw({ facturaNum: '99999' }))).toContain('La factura 99999 no existe.')
-    expect(textos(formCdw({ facturaNum: '' }))).toContain('La factura (vacía) no existe.')
-    expect(textos(formCdw(), contexto({ factura: null }))).toContain('La factura 3884 no existe.')
-  })
-
-  it('CP-02.2.3: factura en borrador', () => {
-    const borrador = { ...factura3884, num: 3890, estado: 'borrador' }
-    const ctx = contexto({ factura: { buscada: '3890', fila: borrador, lineas: [] } })
-    expect(textos(formCdw({ facturaNum: '3890' }), ctx)).toContain('La factura 3890 no está emitida.')
-  })
-
-  it('una línea que no existe en la factura da error', () => {
-    expect(textos(formCdw({ lineaN: '9' }))).toContain('La línea 3884-9 no existe en la factura 3884.')
-  })
-
-  it('CP-02.2.4: avisa si el tipo de la línea no es el del grupo', () => {
-    expect(textos(formCdw({ subcategoriaId: '2', lineaN: '1' }))).toContain(
-      'La línea 3884-1 es de tipo Hardware y el costo es de Licencias.',
-    )
-  })
-
-  it('CP-02.2.5: avisa si la línea queda con margen negativo', () => {
-    expect(textos(formCdw({ monto: '2310' }))).toContain('La línea 3884-1 quedaría con margen negativo (-$2,010.00).')
-  })
-
-  it('una devolución aumenta el margen y no genera aviso de margen', () => {
-    expect(textos(formCdw({ monto: '2310', devolucion: true })).some((t) => t.includes('margen negativo'))).toBe(false)
+    expect(noOperativo).toContain('Gasto no operativo: no se vincula a contratos ni proyectos.')
   })
 
   it('CP-02.2.6: sin vínculo es una advertencia', () => {
@@ -199,7 +146,7 @@ describe('validarEgreso', () => {
   })
 
   it('CP-02.2.7: vínculo a referencia sin cliente, sin referencia o de otro cliente', () => {
-    expect(textos(formCdw({ modo: 'referencia' }))).toEqual(
+    expect(textos(formCdw({ modo: 'referencia', clienteId: '', referencia: '' }))).toEqual(
       expect.arrayContaining(['Elige el cliente del vínculo.', 'Elige el contrato o proyecto.']),
     )
     expect(textos(formCdw({ modo: 'referencia', clienteId: '2', referencia: 'CTR-007' }))).toContain(
@@ -217,28 +164,6 @@ describe('cálculos', () => {
     expect(montoEfectivo({ monto: '50', devolucion: true })).toBe(-50)
     expect(montoEfectivo({ monto: '-50', devolucion: true })).toBe(-50)
     expect(montoEfectivo({ monto: 'x', devolucion: false })).toBeNull()
-  })
-
-  it('tipoDeGrupo', () => {
-    expect(tipoDeGrupo('licencias')).toBe('LI')
-    expect(tipoDeGrupo('hardware_materiales')).toBe('HW')
-    expect(tipoDeGrupo('tecnicos_subcontratistas')).toBe('LA')
-    expect(tipoDeGrupo('otros_directos')).toBeNull()
-    expect(tipoDeGrupo(null)).toBeNull()
-  })
-
-  it('CP-02.2.1: lineaPropuesta elige por tipo y mayor margen, o la primera', () => {
-    expect(lineaPropuesta(lineas, 'hardware_materiales')?.n).toBe(1)
-    expect(lineaPropuesta(lineas, 'licencias')?.n).toBe(2)
-    expect(lineaPropuesta(lineas, 'tecnicos_subcontratistas')?.n).toBe(1)
-    expect(lineaPropuesta([], 'licencias')).toBeNull()
-  })
-
-  it('CP-02.2.1: resumenFactura', () => {
-    expect(resumenFactura(factura3884)).toBe('Brickell Dental Group · 2026-11-20 · Recurrente CTR-007 · $1,300.00')
-    expect(resumenFactura({ ...factura3884, segmento: 'a_demanda', referencia: null })).toBe(
-      'Brickell Dental Group · 2026-11-20 · A demanda · $1,300.00',
-    )
   })
 
   it('posibleDuplicado: borde de 3 días, ignora rechazados y distingue el signo', () => {
@@ -363,7 +288,7 @@ describe('textos del detalle', () => {
     expect(s.alerta?.tipo).toBe('err')
     expect(s.alerta?.texto).toBe('Sep 2026 está cerrado: este egreso no se puede aprobar, rechazar, eliminar ni anular.')
     expect(s.acciones).toEqual(['vincular'])
-    expect(s.textoVincular).toBe('Vincular a factura')
+    expect(s.textoVincular).toBe('Vincular a contrato o proyecto')
   })
 
   it('un histórico de mes abierto es solo lectura', () => {
@@ -439,16 +364,5 @@ describe('textos del detalle', () => {
     expect(posibleDuplicado([anulado], { proveedorId: 1, monto: anulado.monto, fecha: anulado.fecha })).toBeUndefined()
     expect(esDirectoSinVinculoAbierto(fila({ estado: 'anulado' }))).toBe(false)
     expect(filtrarEgresos([fila({ estado: 'anulado' }), fila({ id: 2 })], 'Anulados', 'Todas', '')).toHaveLength(1)
-  })
-
-  it('CP-02.4.2: validarVinculoDetalle', () => {
-    expect(validarVinculoDetalle('3884', '', factura3884)).toEqual({ valido: false, textoLinea: null })
-    expect(validarVinculoDetalle('3884', '2', factura3884)).toEqual({ valido: true, textoLinea: null })
-    expect(validarVinculoDetalle('', '', null)).toEqual({ valido: false, textoLinea: 'Escribe el número' })
-    expect(validarVinculoDetalle('3890', '1', { num: 3890, estado: 'borrador' })).toEqual({
-      valido: false,
-      textoLinea: 'La factura no existe o no está emitida',
-    })
-    expect(validarVinculoDetalle('3885', '1', factura3884).textoLinea).toBe('La factura no existe o no está emitida')
   })
 })

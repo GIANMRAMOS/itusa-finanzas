@@ -166,18 +166,6 @@ describe('validarCarga · documentos ya registrados', () => {
     expect(r.documentos[0]).toMatchObject({ estado: 'con_cambios', soloDescripcion: true })
   })
 
-  it('Esc. 14: anulada con cambios queda bloqueada (error), no actualizable', () => {
-    const r = validar(FACTURA, { facturasExistentes: [existente({ num: 9001, estado: 'anulada', fecha: '2026-12-01' })] })
-    expect(r.documentos[0]).toMatchObject({ estado: 'error', actualizable: false })
-    expect(textos(r).join()).toContain('anulada')
-  })
-
-  it('Esc. 14: con vínculos (egresos, tickets, excedentes) queda bloqueada', () => {
-    const r = validar(FACTURA, { facturasExistentes: [existente({ num: 9001, fecha: '2026-12-01', vinculos: { egresos: 2, tickets: 1, excedentes: 0 } })] })
-    expect(r.documentos[0]!.estado).toBe('error')
-    expect(textos(r).join()).toContain('2 egresos, 1 tickets y 0 excedentes')
-  })
-
   it('Esc. 14: mes de la fecha registrada (viejo) cerrado bloquea', () => {
     const r = validar(FACTURA, {
       facturasExistentes: [existente({ num: 9001, fecha: '2026-11-20' })],

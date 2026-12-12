@@ -31,7 +31,7 @@ afterEach(desmontarMaestro)
 
 describe('Técnicos: Estado y eliminar', () => {
   it('el listado tiene columna Estado y el chip Inactivos filtra', async () => {
-    const { w } = await abrirMaestro('/maestros/personal', ['analista'])
+    const { w } = await abrirMaestro('/maestros/personal', ['finanzas'])
     expect(w.findAll('thead th').map((t) => t.text())).toContain('Estado')
     await w.findAll('.itu-chip').find((c) => c.text() === 'Inactivos')!.trigger('click')
     expect(w.find('tbody').text()).not.toContain('Carlos Ruiz')
@@ -39,7 +39,7 @@ describe('Técnicos: Estado y eliminar', () => {
 
   it('cambiar el Estado a Inactivo guarda activo: false', async () => {
     servicio.usoMaestro.mockResolvedValue(uso('tecnico'))
-    await abrirMaestro('/maestros/personal/1', ['maestros'])
+    await abrirMaestro('/maestros/personal/1', ['admin'])
     expect(el<HTMLSelectElement>('#tec-estado').value).toBe('activo')
     await escribir('#tec-estado', 'inactivo')
     await clic('Guardar')
@@ -47,11 +47,11 @@ describe('Técnicos: Estado y eliminar', () => {
   })
 
   it('el alta no muestra Estado ni zona de eliminar y guarda activo: true', async () => {
-    await abrirMaestro('/maestros/personal/nuevo', ['maestros'])
+    await abrirMaestro('/maestros/personal/nuevo', ['admin'])
     expect(document.querySelector('#tec-estado')).toBeNull()
     expect(document.body.textContent).not.toContain('Eliminar registro')
     await escribir('#tec-nombre', 'Marta Díaz')
-    await escribir('#tec-pago', '4000')
+    await escribir('#tec-costo-hora', '30.63')
     await escribir('#tec-horas', '160')
     await clic('Guardar')
     expect(ultimaEscritura('tecnicos')).toMatchObject({ tipo: 'insert', payload: { activo: true } })
@@ -61,7 +61,7 @@ describe('Técnicos: Estado y eliminar', () => {
     servicio.usoMaestro.mockResolvedValue(
       uso('tecnico', { referencias: { tickets: 4 }, total: 4, eliminable: false, motivo: 'MAESTRO_EN_USO' }),
     )
-    await abrirMaestro('/maestros/personal/1', ['maestros'])
+    await abrirMaestro('/maestros/personal/1', ['admin'])
     expect(boton('Eliminar')?.disabled).toBe(true)
     expect(document.body.textContent).toContain('No se puede eliminar: tiene 4 tickets.')
   })
@@ -69,7 +69,7 @@ describe('Técnicos: Estado y eliminar', () => {
   it('sin uso: elimina, vuelve al listado y recarga', async () => {
     servicio.usoMaestro.mockResolvedValue(uso('tecnico'))
     servicio.eliminarMaestro.mockResolvedValue(undefined)
-    const { router } = await abrirMaestro('/maestros/personal/2', ['maestros'])
+    const { router } = await abrirMaestro('/maestros/personal/2', ['admin'])
     await clic('Eliminar')
     await clic('Sí, eliminar')
     expect(servicio.eliminarMaestro).toHaveBeenCalledWith('tecnico', 2)
@@ -80,14 +80,14 @@ describe('Técnicos: Estado y eliminar', () => {
 
 describe('Subcategorías: Estado y eliminar', () => {
   it('el listado tiene columna Estado', async () => {
-    const { w } = await abrirMaestro('/maestros/categorias', ['analista'])
+    const { w } = await abrirMaestro('/maestros/categorias', ['finanzas'])
     expect(w.findAll('thead th').map((t) => t.text())).toContain('Estado')
     expect(w.find('tbody').text()).toContain('activo')
   })
 
   it('cambiar el Estado a Inactivo guarda activo: false', async () => {
     servicio.usoMaestro.mockResolvedValue(uso('subcategoria'))
-    await abrirMaestro('/maestros/categorias/1', ['maestros'])
+    await abrirMaestro('/maestros/categorias/1', ['admin'])
     await escribir('#cat-estado', 'inactivo')
     await clic('Guardar')
     expect(ultimaEscritura('categorias_gasto')).toMatchObject({ tipo: 'update', payload: { activo: false }, filtros: [['id', 1]] })
@@ -97,7 +97,7 @@ describe('Subcategorías: Estado y eliminar', () => {
     servicio.usoMaestro.mockResolvedValue(
       uso('subcategoria', { referencias: { egresos: 3 }, total: 3, eliminable: false, motivo: 'MAESTRO_EN_USO' }),
     )
-    await abrirMaestro('/maestros/categorias/1', ['maestros'])
+    await abrirMaestro('/maestros/categorias/1', ['admin'])
     expect(boton('Eliminar')?.disabled).toBe(true)
     expect(document.body.textContent).toContain('No se puede eliminar: tiene 3 egresos.')
   })
@@ -105,7 +105,7 @@ describe('Subcategorías: Estado y eliminar', () => {
   it('sin uso: elimina y vuelve al listado', async () => {
     servicio.usoMaestro.mockResolvedValue(uso('subcategoria'))
     servicio.eliminarMaestro.mockResolvedValue(undefined)
-    const { router } = await abrirMaestro('/maestros/categorias/1', ['maestros'])
+    const { router } = await abrirMaestro('/maestros/categorias/1', ['admin'])
     await clic('Eliminar')
     await clic('Sí, eliminar')
     expect(servicio.eliminarMaestro).toHaveBeenCalledWith('subcategoria', 1)
@@ -116,7 +116,7 @@ describe('Subcategorías: Estado y eliminar', () => {
 describe('Proveedores: eliminar', () => {
   it('migrado: Eliminar deshabilitado con la explicación', async () => {
     servicio.usoMaestro.mockResolvedValue(uso('proveedor', { migrado: true, eliminable: false, motivo: 'MAESTRO_MIGRADO' }))
-    await abrirMaestro('/maestros/proveedores/4', ['maestros'])
+    await abrirMaestro('/maestros/proveedores/4', ['admin'])
     expect(boton('Eliminar')?.disabled).toBe(true)
     expect(document.body.textContent).toContain('Registro migrado de QuickBooks: no se elimina.')
   })
@@ -124,7 +124,7 @@ describe('Proveedores: eliminar', () => {
   it('sin uso: elimina y vuelve al listado', async () => {
     servicio.usoMaestro.mockResolvedValue(uso('proveedor'))
     servicio.eliminarMaestro.mockResolvedValue(undefined)
-    const { router } = await abrirMaestro('/maestros/proveedores/2', ['maestros'])
+    const { router } = await abrirMaestro('/maestros/proveedores/2', ['admin'])
     await clic('Eliminar')
     await clic('Sí, eliminar')
     expect(servicio.eliminarMaestro).toHaveBeenCalledWith('proveedor', 2)
@@ -132,7 +132,7 @@ describe('Proveedores: eliminar', () => {
   })
 
   it('sin el rol de maestros no hay zona de eliminar', async () => {
-    await abrirMaestro('/maestros/proveedores/2', ['analista'])
+    await abrirMaestro('/maestros/proveedores/2', ['finanzas'])
     expect(boton('Eliminar')).toBeUndefined()
     expect(servicio.usoMaestro).not.toHaveBeenCalled()
   })

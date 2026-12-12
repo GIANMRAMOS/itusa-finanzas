@@ -134,7 +134,7 @@ export function configurarUsuario(opciones: {
   roles?: string[]
   sinPerfil?: boolean
 }): void {
-  const { nombre = 'Ana Pérez', activo = true, roles = ['analista'], sinPerfil = false } = opciones
+  const { nombre = 'Ana Pérez', activo = true, roles = ['finanzas'], sinPerfil = false } = opciones
   responderTabla('perfiles', sinPerfil ? null : { nombre, activo })
   responderTabla('usuario_roles', roles.map((rol) => ({ rol })))
 }

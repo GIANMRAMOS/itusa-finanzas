@@ -77,12 +77,6 @@ export const SEGMENTO_FACTURA: Readonly<Record<string, string>> = {
   a_demanda: 'A demanda',
 }
 
-export const ESTADO_FACTURA: Readonly<Record<string, string>> = {
-  borrador: 'Borrador',
-  emitida: 'Emitida',
-  anulada: 'Anulada',
-}
-
 export const ORIGEN_FACTURA: Readonly<Record<string, string>> = {
   sistema: 'Sistema',
   historico: 'Histórico',
@@ -96,21 +90,7 @@ export const ESTADO_EGRESO: Readonly<Record<string, string>> = {
   anulado: 'Anulado',
 }
 
-/** Tipo de línea de factura (LI, HW, LA) con el que se vincula el costo de cada grupo; otros_directos no tiene. */
-export const TIPO_DE_GRUPO: Readonly<Record<string, string>> = {
-  licencias: 'LI',
-  hardware_materiales: 'HW',
-  tecnicos_subcontratistas: 'LA',
-}
-
 export const ORIGEN_TICKET: Readonly<Record<string, string>> = {
   ninjaone: 'NinjaOne',
   proyecto: 'Proyecto',
-}
-
-/** Estado de facturación de un ticket tal como se muestra en el registro de horas. */
-export const FACTURADO_TICKET: Readonly<Record<string, string>> = {
-  facturado: 'sí',
-  sin_facturar: 'no',
-  bolsa: 'bolsa',
 }

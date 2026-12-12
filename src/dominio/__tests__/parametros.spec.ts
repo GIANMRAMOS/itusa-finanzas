@@ -9,36 +9,14 @@ import {
   type FormParametros,
   type ValoresParametros,
 } from '../parametros'
-import { hayErrores } from '../validacion'
 
-const guardados: ValoresParametros = { fraccion: 0.25, minimo: 0.5, tarifa: 85, umbral: 1000, alerta_dias: 30 }
+const guardados: ValoresParametros = { umbral: 1000, alerta_dias: 30 }
 const f = (c: Partial<FormParametros> = {}): FormParametros => ({ ...formDesdeValores(guardados), ...c })
 const textos = (form: FormParametros) => validarParametros(form).map((h) => `${h.tipo}:${h.texto}`)
 
 describe('validarParametros', () => {
   it('valores guardados son válidos: "Parámetros válidos."', () => {
     expect(textos(f())).toEqual(['ok:Parámetros válidos.'])
-  })
-  it('fracción en 0 es error (CP-06.3.2); 0.01 y 1 son válidos; 1.5 no', () => {
-    const msg = 'err:La fracción facturable debe estar entre 0.01 y 1 h.'
-    expect(textos(f({ fraccion: '0', minimo: '0' }))).toContain(msg)
-    expect(textos(f({ fraccion: '1.5' }))).toContain(msg)
-    expect(textos(f({ fraccion: '' }))).toContain(msg)
-    expect(textos(f({ fraccion: '0.01', minimo: '0.5' }))).not.toContain(msg)
-    expect(textos(f({ fraccion: '1', minimo: '1' }))).toEqual(['ok:Parámetros válidos.'])
-  })
-  it('mínimo fuera de 0 a 4', () => {
-    expect(textos(f({ minimo: '5' }))).toContain('err:El mínimo por ticket debe estar entre 0 y 4 h.')
-    expect(textos(f({ minimo: '-1' }))).toContain('err:El mínimo por ticket debe estar entre 0 y 4 h.')
-    expect(textos(f({ minimo: '0' }))).toEqual(['ok:Parámetros válidos.'])
-  })
-  it('mínimo 0.6 con fracción 0.25: advertencia, no error (CP-06.3.4)', () => {
-    const h = validarParametros(f({ minimo: '0.6' }))
-    expect(h).toEqual([{ tipo: 'warn', texto: 'El mínimo no es múltiplo de la fracción: habrá redondeos irregulares.' }])
-    expect(hayErrores(h)).toBe(false)
-  })
-  it('tarifa en 0 o negativa', () => {
-    expect(textos(f({ tarifa: '0' }))).toEqual(['err:La tarifa estándar debe ser mayor que $0.'])
   })
   it('umbral: 0 es válido; vacío o negativo no', () => {
     expect(textos(f({ umbral: '0' }))).toEqual(['ok:Parámetros válidos.'])
@@ -52,8 +30,8 @@ describe('validarParametros', () => {
     expect(textos(f({ alertaDias: '180' }))).toEqual(['ok:Parámetros válidos.'])
     expect(textos(f({ alertaDias: '1' }))).toEqual(['ok:Parámetros válidos.'])
   })
-  it('acepta coma decimal ("0,5")', () => {
-    expect(textos(f({ minimo: '0,5' }))).toEqual(['ok:Parámetros válidos.'])
+  it('acepta coma decimal en el umbral ("1500,50")', () => {
+    expect(textos(f({ umbral: '1500,50' }))).toEqual(['ok:Parámetros válidos.'])
   })
 })
 
@@ -65,17 +43,11 @@ describe('hayCambios y aPayload (CP-06.3.5)', () => {
     expect(hayCambios(f({ umbral: '1500' }), guardados)).toBe(true)
     expect(hayCambios(f({ umbral: '1000' }), guardados)).toBe(false)
   })
-  it('"0,50" equivale a 0.5: sin cambios', () => {
-    expect(hayCambios(f({ minimo: '0,50' }), guardados)).toBe(false)
+  it('"1000,00" equivale a 1000: sin cambios', () => {
+    expect(hayCambios(f({ umbral: '1000,00' }), guardados)).toBe(false)
   })
   it('aPayload redondea la alerta a entero', () => {
-    expect(aPayload(f({ alertaDias: '29.6', umbral: '1500' }))).toEqual({
-      fraccion: 0.25,
-      minimo: 0.5,
-      tarifa: 85,
-      umbral: 1500,
-      alerta_dias: 30,
-    })
+    expect(aPayload(f({ alertaDias: '29.6', umbral: '1500' }))).toEqual({ umbral: 1500, alerta_dias: 30 })
   })
 })
 

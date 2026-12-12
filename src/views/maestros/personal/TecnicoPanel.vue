@@ -6,15 +6,9 @@ import PanelFormulario from '@/components/form/PanelFormulario.vue'
 import ZonaEliminar from '@/components/form/ZonaEliminar.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import { TIPO_TECNICO } from '@/dominio/catalogos'
-import { formatoMoneda, parsearNumero } from '@/dominio/dinero'
+import { parsearNumero } from '@/dominio/dinero'
 import { traducirError } from '@/dominio/errores'
-import {
-  costoMensual,
-  esSubcontratado,
-  formTecnicoVacio,
-  textoCostoHora,
-  validarTecnico,
-} from '@/dominio/tecnico'
+import { esSubcontratado, formTecnicoVacio, textoCostoHora, validarTecnico } from '@/dominio/tecnico'
 import { OPCIONES_ESTADO, textoEstado } from '@/dominio/estadoActivo'
 import { conResumen } from '@/dominio/validacion'
 import { useAvisosStore } from '@/stores/avisos'
@@ -29,7 +23,7 @@ const { puede } = usePermisos()
 
 const idActual = computed(() => (props.id ? Number(props.id) : null))
 const esEdicion = computed(() => idActual.value !== null)
-const soloLectura = computed(() => !puede('maestros.editar'))
+const soloLectura = computed(() => !puede('personal.editar'))
 const tecnicoActual = computed(() => store.filas.find((t) => t.id === idActual.value))
 const form = reactive(formTecnicoVacio())
 const guardando = ref(false)
@@ -46,10 +40,8 @@ function poblarSiHaceFalta(): void {
     nombre: tecnico.nombre,
     puesto: tecnico.puesto ?? '',
     tipo: tecnico.tipo,
-    pago: String(tecnico.pago),
-    cargas: String(tecnico.cargas_pct),
-    otros: String(tecnico.otros),
-    horas: tecnico.horas_productivas === null ? '' : String(tecnico.horas_productivas),
+    costoHora: tecnico.costo_hora === null ? '' : String(tecnico.costo_hora),
+    horasDisponibles: tecnico.horas_disponibles === null ? '' : String(tecnico.horas_disponibles),
     notas: tecnico.notas ?? '',
     estado: textoEstado(tecnico.activo),
   })
@@ -65,15 +57,6 @@ const hallazgos = computed(() =>
   ),
 )
 
-/** Valor numérico del formulario; vacío o inválido cuenta como 0 en la vista previa. */
-const numeroOCero = (texto: string): number => {
-  const valor = parsearNumero(texto)
-  return Number.isFinite(valor) ? valor : 0
-}
-
-const costoMensualTexto = computed(() =>
-  formatoMoneda(costoMensual(numeroOCero(form.pago), numeroOCero(form.cargas), numeroOCero(form.otros))),
-)
 const costoHoraTexto = computed(() => textoCostoHora(form))
 
 function cerrar(): void {
@@ -94,10 +77,8 @@ async function guardar(): Promise<void> {
       nombre: form.nombre.trim(),
       puesto: form.puesto.trim() || null,
       tipo: form.tipo,
-      pago: parsearNumero(form.pago),
-      cargas_pct: numeroOCero(form.cargas),
-      otros: numeroOCero(form.otros),
-      horas_productivas: esSubcontratado(form.tipo) ? null : parsearNumero(form.horas),
+      costo_hora: esSubcontratado(form.tipo) ? 0 : parsearNumero(form.costoHora),
+      horas_disponibles: esSubcontratado(form.tipo) ? null : parsearNumero(form.horasDisponibles),
       notas: form.notas.trim() || null,
       activo: form.estado === 'activo',
     })
@@ -148,30 +129,22 @@ onMounted(async () => {
       requerido
       :deshabilitado="soloLectura"
     />
-    <Campo id="tec-pago" v-model="form.pago" etiqueta="Pago mensual" tipo="numero" requerido :deshabilitado="soloLectura" />
     <Campo
-      id="tec-cargas"
-      v-model="form.cargas"
-      etiqueta="% cargas y beneficios"
+      id="tec-costo-hora"
+      v-model="form.costoHora"
+      etiqueta="Costo hora (USD)"
       tipo="numero"
-      :deshabilitado="soloLectura"
-    />
-    <Campo
-      id="tec-otros"
-      v-model="form.otros"
-      etiqueta="Otros costos mensuales"
-      tipo="numero"
-      :deshabilitado="soloLectura"
+      :requerido="!esSubcontratado(form.tipo)"
+      :deshabilitado="soloLectura || esSubcontratado(form.tipo)"
+      :ayuda="esSubcontratado(form.tipo) ? costoHoraTexto : undefined"
     />
     <Campo
       id="tec-horas"
-      v-model="form.horas"
-      etiqueta="Horas productivas al mes"
+      v-model="form.horasDisponibles"
+      etiqueta="Horas disponibles al mes"
       tipo="numero"
       :deshabilitado="soloLectura || esSubcontratado(form.tipo)"
     />
-    <Campo id="tec-mensual" :model-value="costoMensualTexto" etiqueta="Costo mensual total" tipo="lectura" />
-    <Campo id="tec-costo-hora" :model-value="costoHoraTexto" etiqueta="Costo hora" tipo="lectura" />
     <Campo id="tec-notas" v-model="form.notas" etiqueta="Notas" tipo="area" ancho2 :deshabilitado="soloLectura" />
     <ZonaEliminar tipo="tecnico" :clave="idActual" :nombre="tecnicoActual?.nombre" @eliminado="alEliminar" />
   </PanelFormulario>

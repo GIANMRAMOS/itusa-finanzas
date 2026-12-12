@@ -75,7 +75,6 @@ function normalizar(texto: string): string | number {
 }
 
 const PESTANAS = [
-  ['resumen', 4],
   ['servicio', 2],
   ['contratos', 1],
   ['productividad', 2],
@@ -128,14 +127,6 @@ describe('Descargar CSV', () => {
     expect(bloque[2]).toEqual(['BI:OS:LA', 'Soporte a demanda', '2500', '200', '0', '2300', '92.0%', '20', '125'])
   })
 
-  it('el estado de resultados exporta "= …" con un espacio delante para que Excel no lo tome como fórmula', async () => {
-    await abrirReportes('/reportes/resumen', ['gerencia'])
-    await clic('Descargar CSV')
-    const texto = (await descarga.descargas())[0]!.texto
-    expect(texto).toContain('" = Utilidad bruta",7000,70.0%')
-    expect(texto).toContain('Control: egresos sin naturaleza (debe ser $0),0,Cuadra')
-  })
-
   it('una tabla paginada (más de 40 códigos) exporta todas las filas aunque la pantalla muestre una página', async () => {
     const extra = Array.from({ length: 45 }, (_, i) => ({
       ...SERVICIOS[0]!, servicio_codigo: `XX:C${String(i).padStart(2, '0')}:LA`, servicio_nombre: `Servicio ${i}`, linea: 'MI', ingresos: 0, mano_obra: 0, costo_directo: 0,
@@ -169,7 +160,7 @@ describe('Descargar CSV', () => {
     await clic('Descargar CSV')
     const archivo = (await descarga.descargas())[0]!
     expect(archivo.nombre).toBe('reporte_contratos_2026-01_2026-09.csv')
-    // Oct 2026 queda fuera: sin horas invertidas y con 10 h × 9 meses incluidas.
+    // Oct 2026 queda fuera: sin horas invertidas y con 10 h × 9 meses referenciales.
     expect(parsearCsv(archivo.texto)[0]![2]).toContain('90')
   })
 

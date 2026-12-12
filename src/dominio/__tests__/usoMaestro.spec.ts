@@ -37,12 +37,6 @@ describe('textoUso', () => {
     expect(textoUso({ lineas_factura: 1 })).toBe('tiene 1 línea de factura')
   })
 
-  it('cliente unificado', () => {
-    expect(textoUso({ unificado_en_otro: 1 })).toBe('está unificado en otro cliente')
-    expect(textoUso({ clientes_unificados: 2 })).toBe('tiene 2 clientes unificados en él')
-    expect(textoUso({ facturas: 1, unificado_en_otro: 1 })).toBe('tiene 1 factura y está unificado en otro cliente')
-  })
-
   it('sin referencias queda vacío', () => {
     expect(textoUso({ facturas: 0 })).toBe('')
   })

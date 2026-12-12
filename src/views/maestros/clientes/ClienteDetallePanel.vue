@@ -8,36 +8,29 @@ import type { Columna } from '@/components/datos/tipos'
 import ZonaEliminar from '@/components/form/ZonaEliminar.vue'
 import PanelLateral from '@/components/layout/PanelLateral.vue'
 import { usePermisos } from '@/composables/usePermisos'
-import { ESTADO_CLIENTE, ESTADO_FACTURA, SEGMENTO_FACTURA, TIPO_CLIENTE } from '@/dominio/catalogos'
-import { textoUnificacion } from '@/dominio/cliente'
+import { ESTADO_CLIENTE, SEGMENTO_FACTURA, TIPO_CLIENTE } from '@/dominio/catalogos'
 import { formatoMoneda } from '@/dominio/dinero'
 import { traducirError } from '@/dominio/errores'
 import { listarContratosDeCliente, listarFacturasDeCliente, type FilaCliente, type FilaFacturaDeCliente } from '@/servicios/clientes'
-import { useAvisosStore } from '@/stores/avisos'
 import { useClientesStore } from '@/stores/maestros/clientes'
 
 const props = defineProps<{ id: string }>()
 
 const router = useRouter()
 const store = useClientesStore()
-const avisos = useAvisosStore()
 const { puede } = usePermisos()
 
 const facturas = ref<FilaFacturaDeCliente[]>([])
 const contratos = ref<string[]>([])
 const errorServidor = ref<string | null>(null)
-const unificando = ref(false)
 
 const cliente = computed(() => store.filas.find((c) => c.id === Number(props.id)))
 const parecidos = computed(() => (cliente.value ? (store.porId.get(cliente.value.id) ?? []) : []))
-const estaUnificado = computed(() => !!cliente.value?.unificado_en)
-const estadoTexto = computed(() =>
-  cliente.value?.unificado_en ? 'Unificado' : (ESTADO_CLIENTE[cliente.value?.estado ?? ''] ?? ''),
-)
+const estadoTexto = computed(() => ESTADO_CLIENTE[cliente.value?.estado ?? ''] ?? '')
 const tipoTexto = computed(() => TIPO_CLIENTE[cliente.value?.tipo ?? ''] ?? 'sin tipo')
 
 const kpis = computed(() => [
-  { etiqueta: 'facturas', valor: (cliente.value?.facturas ?? 0).toLocaleString('en-US'), nota: 'incluye unificados' },
+  { etiqueta: 'facturas', valor: (cliente.value?.facturas ?? 0).toLocaleString('en-US'), nota: 'emitidas' },
   { etiqueta: 'facturado histórico', valor: formatoMoneda(cliente.value?.facturado ?? 0), nota: 'solo emitidas', clave: true },
   { etiqueta: 'contratos', valor: contratos.value.length, nota: contratos.value.join(', ') || 'ninguno' },
 ])
@@ -47,7 +40,7 @@ const filasAtributos = computed(() => {
   if (!c) return []
   return [
     { atributo: 'Tipo', valor: tipoTexto.value },
-    { atributo: 'Estado', valor: c.unificado_en ? `Unificado en ${c.unificado_en_nombre ?? ''}` : (ESTADO_CLIENTE[c.estado] ?? c.estado) },
+    { atributo: 'Estado', valor: ESTADO_CLIENTE[c.estado] ?? c.estado },
     { atributo: 'Industria', valor: c.industria ?? '' },
     { atributo: 'Contacto', valor: c.contacto ?? '' },
     { atributo: 'Correo', valor: c.correo ?? '' },
@@ -66,14 +59,12 @@ const columnasParecidos: Columna<FilaCliente>[] = [
   { clave: 'facturas', etiqueta: 'Facturas', numerica: true, valor: (c) => c.facturas },
   { clave: 'facturado', etiqueta: 'Facturado', numerica: true, valor: (c) => formatoMoneda(c.facturado), orden: (c) => c.facturado },
   { clave: 'estado', etiqueta: 'Estado', valor: (c) => ESTADO_CLIENTE[c.estado] ?? c.estado },
-  { clave: 'accion', etiqueta: '', valor: () => '', sinOrden: true },
 ]
 
 const columnasFacturas: Columna<FilaFacturaDeCliente>[] = [
   { clave: 'num', etiqueta: 'Factura', valor: (f) => f.num },
   { clave: 'fecha', etiqueta: 'Fecha', valor: (f) => f.fecha },
   { clave: 'segmento', etiqueta: 'Segmento', valor: (f) => SEGMENTO_FACTURA[f.segmento] ?? f.segmento },
-  { clave: 'estado', etiqueta: 'Estado', valor: (f) => ESTADO_FACTURA[f.estado] ?? f.estado },
   { clave: 'total', etiqueta: 'Total', numerica: true, valor: (f) => formatoMoneda(f.total), orden: (f) => f.total },
 ]
 
@@ -98,22 +89,6 @@ async function cargarDetalle(): Promise<void> {
     contratos.value = listaContratos
   } catch (e) {
     errorServidor.value = traducirError(e)
-  }
-}
-
-async function unificar(destino: FilaCliente): Promise<void> {
-  const origen = cliente.value
-  if (!origen) return
-  unificando.value = true
-  errorServidor.value = null
-  try {
-    await store.unificar(origen.id, destino.id)
-    avisos.mostrar(`${origen.nombre} unificado en ${destino.nombre}.`)
-    cerrar()
-  } catch (e) {
-    errorServidor.value = traducirError(e)
-  } finally {
-    unificando.value = false
   }
 }
 
@@ -149,21 +124,15 @@ onMounted(() => {
           :tamano-pagina="0"
           :filas-abribles="false"
         />
-        <div v-if="puede('maestros.editar') && !estaUnificado" class="app-acts">
+        <div v-if="puede('maestros.editar')" class="app-acts">
           <RouterLink :to="{ name: 'clientes-editar', params: { id: cliente.id } }" class="itu-btn itu-btn--secondary">
             Editar cliente
           </RouterLink>
         </div>
       </section>
 
-      <section v-if="!estaUnificado" class="itu-card itu-card--bordered app-sec w12">
+      <section class="itu-card itu-card--bordered app-sec w12">
         <div class="app-sec-head"><div><h2 class="itu-section-title">Posibles duplicados</h2></div></div>
-        <template v-if="parecidos.length">
-          <p class="app-txt">
-            Unificar suma el historial de «{{ cliente.nombre }}» al destino y guarda su nombre como alias. Queda en la bitácora.
-          </p>
-          <p class="app-txt">{{ textoUnificacion(cliente.nombre, cliente.facturas, cliente.facturado) }}.</p>
-        </template>
         <TablaDatos
           :columnas="columnasParecidos"
           :filas="parecidos"
@@ -175,17 +144,6 @@ onMounted(() => {
         >
           <template #celda-estado="{ fila }">
             <EtiquetaEstado :texto="ESTADO_CLIENTE[fila.estado] ?? fila.estado" />
-          </template>
-          <template #celda-accion="{ fila }">
-            <button
-              v-if="puede('maestros.editar')"
-              type="button"
-              class="itu-btn itu-btn--s"
-              :disabled="unificando"
-              @click.stop="unificar(fila)"
-            >
-              Unificar en {{ fila.nombre }}
-            </button>
           </template>
         </TablaDatos>
       </section>

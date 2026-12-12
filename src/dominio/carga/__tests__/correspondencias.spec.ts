@@ -3,7 +3,7 @@ import { resolverClientes, resolverServicios } from '../quickbooks/correspondenc
 import type { ClienteCarga, ServicioCarga } from '../quickbooks/tipos'
 
 const cli = (id: number, nombre: string, extra: Partial<ClienteCarga> = {}): ClienteCarga => ({
-  id, nombre, estado: 'activo', unificadoEn: null, alias: [], ...extra,
+  id, nombre, estado: 'activo', alias: [], ...extra,
 })
 const srv = (codigo: string, extra: Partial<ServicioCarga> = {}): ServicioCarga => ({ codigo, nombre: codigo, activo: true, notas: null, ...extra })
 
@@ -39,13 +39,6 @@ describe('resolverClientes', () => {
 
   it('una elección con un id que no existe sigue pendiente', () => {
     expect(resolverClientes(['Zzzz'], clientes, { Zzzz: 999 })[0]!.estado).toBe('pendiente')
-  })
-
-  it('cliente unificado: se factura al destino y avisa', () => {
-    const lista = [cli(1, 'Origen SA', { unificadoEn: 2 }), cli(2, 'Destino SA')]
-    const [r] = resolverClientes(['Origen SA'], lista, {})
-    expect(r!.cliente!.id).toBe(2)
-    expect(r!.advertencia).toContain('unificado')
   })
 })
 

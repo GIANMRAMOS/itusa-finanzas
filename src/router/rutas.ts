@@ -1,10 +1,10 @@
 import type { RouteRecordRaw } from 'vue-router'
 import './tipos'
+import { ROLES_SIN_CONSULTA } from '@/dominio/roles'
 
 /*
  * Una ruta y una vista lazy por opción de menú. Los paneles laterales son rutas hijas
- * de la vista que los abre y llevan meta.panel. Patrón para los demás paneles:
- *   facturacion/:num/editar → FacturaFormPanel (con meta.roles: ['analista'])
+ * de la vista que los abre y llevan meta.panel.
  */
 export const rutas: RouteRecordRaw[] = [
   {
@@ -27,15 +27,8 @@ export const rutas: RouteRecordRaw[] = [
         path: 'facturacion',
         name: 'facturacion',
         component: () => import('@/views/facturacion/FacturacionView.vue'),
-        meta: { titulo: 'Facturación', seccion: 'Operación' },
+        meta: { titulo: 'Facturación', seccion: 'Operación', roles: ROLES_SIN_CONSULTA },
         children: [
-          {
-            path: 'nueva',
-            name: 'facturacion-nueva',
-            component: () => import('@/views/facturacion/FacturaFormPanel.vue'),
-            props: true,
-            meta: { titulo: 'Nueva factura', seccion: 'Operación', roles: ['analista'], panel: true },
-          },
           {
             path: ':num',
             name: 'facturacion-detalle',
@@ -43,27 +36,20 @@ export const rutas: RouteRecordRaw[] = [
             props: true,
             meta: { titulo: 'Factura', seccion: 'Operación', panel: true },
           },
-          {
-            path: ':num/editar',
-            name: 'facturacion-editar',
-            component: () => import('@/views/facturacion/FacturaFormPanel.vue'),
-            props: true,
-            meta: { titulo: 'Editar factura', seccion: 'Operación', roles: ['analista'], panel: true },
-          },
         ],
       },
       {
         path: 'egresos',
         name: 'egresos',
         component: () => import('@/views/egresos/EgresosView.vue'),
-        meta: { titulo: 'Egresos', seccion: 'Operación' },
+        meta: { titulo: 'Egresos', seccion: 'Operación', roles: ROLES_SIN_CONSULTA },
         children: [
           {
             path: 'nuevo',
             name: 'egresos-nuevo',
             component: () => import('@/views/egresos/EgresoFormPanel.vue'),
             props: true,
-            meta: { titulo: 'Registrar egreso', seccion: 'Operación', roles: ['analista'], panel: true },
+            meta: { titulo: 'Registrar egreso', seccion: 'Operación', roles: ['finanzas', 'admin'], panel: true },
           },
           {
             path: ':id',
@@ -79,21 +65,12 @@ export const rutas: RouteRecordRaw[] = [
         name: 'horas',
         component: () => import('@/views/horas/HorasView.vue'),
         meta: { titulo: 'Horas y tickets', seccion: 'Operación' },
-        children: [
-          {
-            path: 'nuevo',
-            name: 'horas-nuevo',
-            component: () => import('@/views/horas/TicketFormPanel.vue'),
-            props: true,
-            meta: { titulo: 'Registrar horas', seccion: 'Operación', roles: ['analista'], panel: true },
-          },
-        ],
       },
       {
         path: 'carga',
         name: 'carga',
         component: () => import('@/views/carga/CargaView.vue'),
-        meta: { titulo: 'Carga masiva', seccion: 'Operación' },
+        meta: { titulo: 'Carga masiva', seccion: 'Operación', roles: ROLES_SIN_CONSULTA },
         children: [
           {
             path: 'lotes/:id',
@@ -108,14 +85,14 @@ export const rutas: RouteRecordRaw[] = [
         path: 'maestros/clientes',
         name: 'clientes',
         component: () => import('@/views/maestros/ClientesView.vue'),
-        meta: { titulo: 'Clientes', seccion: 'Maestros' },
+        meta: { titulo: 'Clientes', seccion: 'Maestros', roles: ROLES_SIN_CONSULTA },
         children: [
           {
             path: 'nuevo',
             name: 'clientes-nuevo',
             component: () => import('@/views/maestros/clientes/ClienteFormPanel.vue'),
             props: true,
-            meta: { titulo: 'Nuevo cliente', seccion: 'Maestros', panel: true, roles: ['maestros'] },
+            meta: { titulo: 'Nuevo cliente', seccion: 'Maestros', panel: true, roles: ['admin'] },
           },
           {
             path: ':id',
@@ -129,7 +106,7 @@ export const rutas: RouteRecordRaw[] = [
             name: 'clientes-editar',
             component: () => import('@/views/maestros/clientes/ClienteFormPanel.vue'),
             props: true,
-            meta: { titulo: 'Editar cliente', seccion: 'Maestros', panel: true, roles: ['maestros'] },
+            meta: { titulo: 'Editar cliente', seccion: 'Maestros', panel: true, roles: ['admin'] },
           },
         ],
       },
@@ -137,14 +114,14 @@ export const rutas: RouteRecordRaw[] = [
         path: 'maestros/servicios',
         name: 'servicios',
         component: () => import('@/views/maestros/ServiciosView.vue'),
-        meta: { titulo: 'Servicios', seccion: 'Maestros' },
+        meta: { titulo: 'Servicios', seccion: 'Maestros', roles: ROLES_SIN_CONSULTA },
         children: [
           {
             path: 'nuevo',
             name: 'servicios-nuevo',
             component: () => import('@/views/maestros/servicios/ServicioPanel.vue'),
             props: true,
-            meta: { titulo: 'Nuevo servicio', seccion: 'Maestros', panel: true, roles: ['maestros'] },
+            meta: { titulo: 'Nuevo servicio', seccion: 'Maestros', panel: true, roles: ['admin'] },
           },
           {
             path: ':codigo',
@@ -159,14 +136,14 @@ export const rutas: RouteRecordRaw[] = [
         path: 'maestros/contratos',
         name: 'contratos',
         component: () => import('@/views/maestros/ContratosView.vue'),
-        meta: { titulo: 'Contratos', seccion: 'Maestros' },
+        meta: { titulo: 'Contratos', seccion: 'Maestros', roles: ROLES_SIN_CONSULTA },
         children: [
           {
             path: 'nuevo',
             name: 'contratos-nuevo',
             component: () => import('@/views/maestros/contratos/ContratoPanel.vue'),
             props: true,
-            meta: { titulo: 'Nuevo contrato', seccion: 'Maestros', panel: true, roles: ['maestros'] },
+            meta: { titulo: 'Nuevo contrato', seccion: 'Maestros', panel: true, roles: ['admin', 'operaciones'] },
           },
           {
             path: ':id',
@@ -181,14 +158,14 @@ export const rutas: RouteRecordRaw[] = [
         path: 'maestros/proyectos',
         name: 'proyectos',
         component: () => import('@/views/maestros/ProyectosView.vue'),
-        meta: { titulo: 'Proyectos', seccion: 'Maestros' },
+        meta: { titulo: 'Proyectos', seccion: 'Maestros', roles: ROLES_SIN_CONSULTA },
         children: [
           {
             path: 'nuevo',
             name: 'proyectos-nuevo',
             component: () => import('@/views/maestros/proyectos/ProyectoFormPanel.vue'),
             props: true,
-            meta: { titulo: 'Nuevo proyecto', seccion: 'Maestros', panel: true, roles: ['maestros'] },
+            meta: { titulo: 'Nuevo proyecto', seccion: 'Maestros', panel: true, roles: ['admin', 'operaciones'] },
           },
           {
             path: ':id',
@@ -202,7 +179,7 @@ export const rutas: RouteRecordRaw[] = [
             name: 'proyectos-editar',
             component: () => import('@/views/maestros/proyectos/ProyectoFormPanel.vue'),
             props: true,
-            meta: { titulo: 'Editar proyecto', seccion: 'Maestros', panel: true, roles: ['maestros'] },
+            meta: { titulo: 'Editar proyecto', seccion: 'Maestros', panel: true, roles: ['admin', 'operaciones'] },
           },
         ],
       },
@@ -210,14 +187,14 @@ export const rutas: RouteRecordRaw[] = [
         path: 'maestros/personal',
         name: 'personal',
         component: () => import('@/views/maestros/PersonalView.vue'),
-        meta: { titulo: 'Personal', seccion: 'Maestros' },
+        meta: { titulo: 'Personal', seccion: 'Maestros', roles: ROLES_SIN_CONSULTA },
         children: [
           {
             path: 'nuevo',
             name: 'personal-nuevo',
             component: () => import('@/views/maestros/personal/TecnicoPanel.vue'),
             props: true,
-            meta: { titulo: 'Nuevo técnico', seccion: 'Maestros', panel: true, roles: ['maestros'] },
+            meta: { titulo: 'Nuevo técnico', seccion: 'Maestros', panel: true, roles: ['admin', 'finanzas'] },
           },
           {
             path: ':id',
@@ -232,14 +209,14 @@ export const rutas: RouteRecordRaw[] = [
         path: 'maestros/categorias',
         name: 'categorias',
         component: () => import('@/views/maestros/CategoriasView.vue'),
-        meta: { titulo: 'Categorías de gasto', seccion: 'Maestros' },
+        meta: { titulo: 'Categorías de gasto', seccion: 'Maestros', roles: ROLES_SIN_CONSULTA },
         children: [
           {
             path: 'nueva',
             name: 'categorias-nueva',
             component: () => import('@/views/maestros/categorias/SubcategoriaPanel.vue'),
             props: true,
-            meta: { titulo: 'Nueva subcategoría', seccion: 'Maestros', panel: true, roles: ['maestros'] },
+            meta: { titulo: 'Nueva subcategoría', seccion: 'Maestros', panel: true, roles: ['admin'] },
           },
           {
             path: ':id',
@@ -254,14 +231,14 @@ export const rutas: RouteRecordRaw[] = [
         path: 'maestros/proveedores',
         name: 'proveedores',
         component: () => import('@/views/maestros/ProveedoresView.vue'),
-        meta: { titulo: 'Proveedores', seccion: 'Maestros' },
+        meta: { titulo: 'Proveedores', seccion: 'Maestros', roles: ROLES_SIN_CONSULTA },
         children: [
           {
             path: 'nuevo',
             name: 'proveedores-nuevo',
             component: () => import('@/views/maestros/proveedores/ProveedorPanel.vue'),
             props: true,
-            meta: { titulo: 'Nuevo proveedor', seccion: 'Maestros', panel: true, roles: ['maestros'] },
+            meta: { titulo: 'Nuevo proveedor', seccion: 'Maestros', panel: true, roles: ['admin'] },
           },
           {
             path: ':id',
@@ -276,13 +253,13 @@ export const rutas: RouteRecordRaw[] = [
         path: 'maestros/parametros',
         name: 'parametros',
         component: () => import('@/views/maestros/ParametrosView.vue'),
-        meta: { titulo: 'Parámetros', seccion: 'Maestros' },
+        meta: { titulo: 'Parámetros', seccion: 'Maestros', roles: ROLES_SIN_CONSULTA },
       },
       {
         path: 'cierre',
         name: 'cierre',
         component: () => import('@/views/cierre/CierreView.vue'),
-        meta: { titulo: 'Cierre de periodo', seccion: 'Control' },
+        meta: { titulo: 'Cierre de periodo', seccion: 'Control', roles: ROLES_SIN_CONSULTA },
         children: [
           {
             // Sin meta.roles: todos ven el resumen del mes; las acciones se ocultan con `puede`.
@@ -304,7 +281,7 @@ export const rutas: RouteRecordRaw[] = [
         path: 'bitacora',
         name: 'bitacora',
         component: () => import('@/views/BitacoraView.vue'),
-        meta: { titulo: 'Bitácora', seccion: 'Control' },
+        meta: { titulo: 'Bitácora', seccion: 'Control', roles: ROLES_SIN_CONSULTA },
       },
       {
         path: 'ayuda',

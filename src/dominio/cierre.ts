@@ -7,9 +7,9 @@ import { formatoPorcentaje } from './dinero'
 import { mesDeFecha, nombreMes } from './fechas'
 
 export const SUBTITULO_CIERRE =
-  'Un mes cerrado no admite registros, cambios, anulaciones ni reversiones. Para cerrar no puede haber borradores ni egresos por aprobar; las observaciones se cierran con una justificación.'
+  'Un mes cerrado no admite registros, cambios, anulaciones ni reversiones. Para cerrar no puede haber egresos por aprobar; las observaciones se cierran con una justificación.'
 export const TEXTO_INMUTABLE = 'Un mes cerrado no admite registros, cambios, anulaciones ni reversiones.'
-export const AYUDA_BLOQUEOS = 'Resuelve los borradores, los egresos por aprobar y los meses anteriores abiertos.'
+export const AYUDA_BLOQUEOS = 'Resuelve los egresos por aprobar y los meses anteriores abiertos.'
 export const AYUDA_REAPERTURA = 'Mínimo 10 caracteres. Queda en la bitácora.'
 export const MINIMO_TEXTO_CIERRE = 10
 
@@ -28,8 +28,6 @@ export interface MesCierre {
   nota: string | null
   ingresos: number
   utilidad_operativa: number
-  borradores_n: number
-  borradores_monto: number
   pendientes_n: number
   pendientes_monto: number
   anterior_abierto: boolean
@@ -37,20 +35,10 @@ export interface MesCierre {
   primer_abierto: string | null
   directos_sin_vinculo_n: number
   directos_sin_vinculo_monto: number
-  horas_demanda_n: number
-  horas_demanda_monto: number
-  excedentes_n: number
-  excedentes_monto: number
   posterior_cerrado: boolean
 }
 
-export type ClaveItemCierre =
-  | 'borradores'
-  | 'pendientes'
-  | 'mes-anterior'
-  | 'directos-sin-vinculo'
-  | 'horas-demanda'
-  | 'excedentes'
+export type ClaveItemCierre = 'pendientes' | 'mes-anterior' | 'directos-sin-vinculo'
 
 export type TipoItemCierre = 'Bloqueo' | 'Observación'
 
@@ -113,12 +101,12 @@ export function largoTexto(texto: string): number {
 
 /** Bloqueos del mes calculados desde la fila (la vista los entrega nulos en un mes cerrado). */
 function contarBloqueos(fila: MesCierre): number {
-  return fila.borradores_n + fila.pendientes_n + (fila.anterior_abierto ? 1 : 0)
+  return fila.pendientes_n + (fila.anterior_abierto ? 1 : 0)
 }
 
 /** Observaciones del mes calculadas desde la fila. */
 function contarObservaciones(fila: MesCierre): number {
-  return fila.directos_sin_vinculo_n + fila.horas_demanda_n + fila.excedentes_n
+  return fila.directos_sin_vinculo_n
 }
 
 function armarItem(
@@ -140,10 +128,9 @@ function armarItem(
   }
 }
 
-/** Los 6 ítems de la lista de cierre, en el orden del prototipo (mstat). */
+/** Los 3 ítems de la lista de cierre. */
 export function itemsCierre(fila: MesCierre): ItemCierre[] {
   return [
-    armarItem('borradores', 'Facturas en borrador', 'Bloqueo', fila.borradores_n, fila.borradores_monto),
     armarItem('pendientes', 'Egresos pendientes de aprobación', 'Bloqueo', fila.pendientes_n, fila.pendientes_monto),
     armarItem('mes-anterior', TEXTO_MES_ANTERIOR, 'Bloqueo', fila.anterior_abierto ? 1 : 0, null),
     armarItem(
@@ -153,28 +140,12 @@ export function itemsCierre(fila: MesCierre): ItemCierre[] {
       fila.directos_sin_vinculo_n,
       fila.directos_sin_vinculo_monto,
     ),
-    armarItem(
-      'horas-demanda',
-      'Horas a demanda sin facturar',
-      'Observación',
-      fila.horas_demanda_n,
-      fila.horas_demanda_monto,
-    ),
-    armarItem(
-      'excedentes',
-      'Contratos con horas excedentes sin facturar',
-      'Observación',
-      fila.excedentes_n,
-      fila.excedentes_monto,
-    ),
   ]
 }
 
 /** Dónde se resuelve cada ítem ("ir a resolver"). */
 export function destinoItem(clave: ClaveItemCierre, fila: MesCierre): DestinoItem {
   switch (clave) {
-    case 'borradores':
-      return { name: 'facturacion', query: { chip: 'Borrador', anio: 'Todos' } }
     case 'pendientes':
       return { name: 'egresos', query: { chip: 'Por aprobar' } }
     case 'mes-anterior':
@@ -183,9 +154,6 @@ export function destinoItem(clave: ClaveItemCierre, fila: MesCierre): DestinoIte
         : { name: 'cierre' }
     case 'directos-sin-vinculo':
       return { name: 'egresos', query: { chip: 'Directos sin vínculo en meses abiertos' } }
-    case 'horas-demanda':
-    case 'excedentes':
-      return { name: 'horas' }
   }
 }
 

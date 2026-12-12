@@ -40,27 +40,21 @@ async function elegir(select: ReturnType<ReturnType<typeof selectores>['at']>, v
 }
 
 describe('Reportes: pestañas y ruta', () => {
-  it('/reportes abre el Resumen con el título, el subtítulo del periodo por defecto y los 5 chips', async () => {
+  it('/reportes abre Por servicio con el título, el subtítulo del periodo por defecto y los 3 chips', async () => {
     const { w } = await abrirReportes('/reportes', ['gerencia'])
     expect(w.find('h1').text()).toBe('Reportes')
     expect(w.find('.itu-page-sub').text()).toBe(`${SUBTITULO_REPORTES} · Ene 2026 – Dic 2026`)
-    expect(w.findAll('.itu-chip').map((c) => c.text())).toEqual(['Resumen', 'Por servicio', 'Contratos', 'Productividad', 'Cuadre de migración'])
-    expect(w.find('.itu-chip--on').text()).toBe('Resumen')
-    expect(w.find('#rep-resumen').exists()).toBe(true)
+    expect(w.findAll('.itu-chip').map((c) => c.text())).toEqual(['Por servicio', 'Contratos', 'Productividad'])
+    expect(w.find('.itu-chip--on').text()).toBe('Por servicio')
+    expect(w.find('#rep-por-codigo').exists()).toBe(true)
   })
 
-  it('/reportes/xyz redirige al Resumen reemplazando la ruta', async () => {
-    const { w, router } = await abrirReportes('/reportes/xyz', ['gerencia'])
-    expect(router.currentRoute.value.params.tab).toBe('resumen')
-    expect(w.find('#rep-resumen').exists()).toBe(true)
-  })
-
-  it('/reportes/cuadre ya no redirige: abre el Cuadre de migración', async () => {
-    const { w, router } = await abrirReportes('/reportes/cuadre', ['gerencia'])
-    expect(router.currentRoute.value.params.tab).toBe('cuadre')
-    expect(w.find('.itu-chip--on').text()).toBe('Cuadre de migración')
-    expect(w.find('#rep-controles').exists()).toBe(true)
+  it.each(['xyz', 'resumen', 'cuadre'])('/reportes/%s ya no existe: abre la primera pestaña (Por servicio)', async (tab) => {
+    const { w, router } = await abrirReportes(`/reportes/${tab}`, ['gerencia'])
+    expect(router.currentRoute.value.params.tab).toBe('servicio')
+    expect(w.find('.itu-chip--on').text()).toBe('Por servicio')
     expect(w.find('#rep-resumen').exists()).toBe(false)
+    expect(w.find('#rep-controles').exists()).toBe(false)
   })
 
   it('no hay buscador en la barra de filtros', async () => {
@@ -69,28 +63,28 @@ describe('Reportes: pestañas y ruta', () => {
     expect(selectores(w)).toHaveLength(3)
   })
 
-  it('al cambiar de chip cambia la ruta y no se vuelven a pedir las vistas ya leídas', async () => {
+  it('al cambiar de chip cambia la ruta y solo se leen las vistas de esa pestaña', async () => {
     const { w, router } = await abrirReportes('/reportes', ['gerencia'])
-    const antes = lecturas('v_reporte_servicios_mes')
+    expect(lecturas('v_reporte_contratos_mes')).toBe(0)
     await w.findAll('.itu-chip')[1]!.trigger('click')
     await flushPromises()
     await esperarPestana()
-    expect(router.currentRoute.value.params.tab).toBe('servicio')
-    expect(w.find('#rep-por-codigo').exists()).toBe(true)
-    expect(lecturas('v_reporte_servicios_mes')).toBe(antes)
-    expect(lecturas('v_reporte_contratos_mes')).toBe(0)
+    expect(router.currentRoute.value.params.tab).toBe('contratos')
+    expect(w.find('#rep-por-contrato').exists()).toBe(true)
+    expect(lecturas('v_reporte_contratos_mes')).toBe(1)
+    expect(lecturas('v_reporte_tecnicos_mes')).toBe(0)
   })
 
-  it('Resumen y luego Por servicio con el mismo rango: la pestaña queda "lista" sin releer las vistas', async () => {
+  it('volver a una pestaña ya leída con el mismo rango no relee sus vistas', async () => {
     const { w } = await abrirReportes('/reportes', ['gerencia'])
-    const store = useReportesStore()
-    expect(store.estados.servicio).toBe('inicial')
     const antes = [lecturas('v_reporte_servicios_mes'), lecturas('v_reporte_categorias_mes')]
     await w.findAll('.itu-chip')[1]!.trigger('click')
     await flushPromises()
     await esperarPestana()
-    expect(store.estados.servicio).toBe('lista')
-    expect(store.errores.servicio).toBeNull()
+    await w.findAll('.itu-chip')[0]!.trigger('click')
+    await flushPromises()
+    await esperarPestana()
+    expect(useReportesStore().estados.servicio).toBe('lista')
     expect([lecturas('v_reporte_servicios_mes'), lecturas('v_reporte_categorias_mes')]).toEqual(antes)
     expect(w.find('.itu-note--error').exists()).toBe(false)
     expect(w.findAll('#rep-por-codigo tbody tr').length).toBeGreaterThan(0)
@@ -102,7 +96,7 @@ describe('Reportes: pestañas y ruta', () => {
     const { w } = await abrirReportes('/reportes/contratos', ['gerencia'])
     expect(w.find('.itu-chip--on').text()).toBe('Contratos')
     expect(lecturas('v_reporte_contratos_mes')).toBe(1)
-    expect(lecturas('v_resultado_mes')).toBe(0)
+    expect(lecturas('v_reporte_servicios_mes')).toBe(0)
   })
 })
 
@@ -119,7 +113,7 @@ describe('Reportes: periodo (CP-08.5.1)', () => {
       .filter((_, i) => supabaseFalso.from.mock.calls[i]![0] === 'v_reporte_contratos_mes')
       .map((r) => (r.value as { lte: { mock: { calls: unknown[][] } } }).lte.mock.calls[0]![1])
     expect(llamadas[llamadas.length - 1]).toBe('2026-09-01')
-    // Las cifras cambian: Oct 2026 queda fuera del rango (sin horas invertidas) y las horas incluidas son 10 × 3 meses.
+    // Las cifras cambian: Oct 2026 queda fuera del rango (sin horas invertidas) y las horas referenciales son 10 × 3 meses.
     const primera = w.find('#rep-por-contrato tbody tr').text()
     expect(primera).toContain('30.00')
     expect(primera).not.toContain('12.00')
@@ -128,7 +122,7 @@ describe('Reportes: periodo (CP-08.5.1)', () => {
   it('Esc. 1: al pasar a otra pestaña se mantiene el rango', async () => {
     const { w } = await abrirReportes('/reportes', ['gerencia'])
     await elegir(selectores(w)[2], '03')
-    await w.findAll('.itu-chip')[3]!.trigger('click')
+    await w.findAll('.itu-chip')[2]!.trigger('click')
     await flushPromises()
     await esperarPestana()
     expect(w.find('.itu-page-sub').text()).toMatch(/Ene 2026 – Mar 2026$/)
@@ -144,7 +138,7 @@ describe('Reportes: periodo (CP-08.5.1)', () => {
     expect(w.find('.itu-page-sub').text()).toMatch(/Nov 2026 – Nov 2026$/)
   })
 
-  it.each(['resumen', 'servicio', 'contratos', 'productividad'])('año sin datos (2025) en %s: sin NaN ni Infinity y el rango se mantiene', async (pestana) => {
+  it.each(['servicio', 'contratos', 'productividad'])('año sin datos (2025) en %s: sin NaN ni Infinity y el rango se mantiene', async (pestana) => {
     const { w } = await abrirReportes(`/reportes/${pestana}`, ['gerencia'])
     await elegir(selectores(w)[0], '2025')
     expect(w.find('.itu-page-sub').text()).toMatch(/Ene 2025 – Dic 2025$/)
@@ -161,11 +155,11 @@ describe('Reportes: periodo (CP-08.5.1)', () => {
 
 describe('Reportes: error de carga', () => {
   it('un error de red se muestra en una nota y los filtros y pestañas siguen usables', async () => {
-    responderTabla('v_resultado_mes', null, { message: 'Failed to fetch' })
-    const { w } = await abrirReportes('/reportes', ['gerencia'])
+    responderTabla('tecnicos', null, { message: 'Failed to fetch' })
+    const { w } = await abrirReportes('/reportes/productividad', ['gerencia'])
     expect(w.find('.itu-note--error').text()).toContain('No se pudo conectar con el servidor')
-    expect(w.findAll('.itu-chip')).toHaveLength(5)
-    await w.findAll('.itu-chip')[2]!.trigger('click')
+    expect(w.findAll('.itu-chip')).toHaveLength(3)
+    await w.findAll('.itu-chip')[1]!.trigger('click')
     await flushPromises()
     await esperarPestana()
     expect(w.find('.itu-note--error').exists()).toBe(false)
@@ -174,7 +168,7 @@ describe('Reportes: error de carga', () => {
 })
 
 describe('Reportes: permisos del botón de CSV', () => {
-  it.each(['analista', 'aprobador', 'cierre', 'maestros', 'gerencia', 'admin'])('el rol %s ve "Descargar CSV"', async (rol) => {
+  it.each(['finanzas', 'admin', 'gerencia'])('el rol %s ve "Descargar CSV"', async (rol) => {
     const { w } = await abrirReportes('/reportes', [rol])
     expect(w.findAll('button').some((b) => b.text() === 'Descargar CSV')).toBe(true)
   })
@@ -185,6 +179,34 @@ describe('Reportes: permisos del botón de CSV', () => {
     vi.spyOn(sesion, 'puede').mockImplementation((accion) => accion !== 'reportes.descargar' && puede(accion))
     const { w } = await abrirReportes('/reportes', ['gerencia'])
     expect(w.findAll('button').some((b) => b.text() === 'Descargar CSV')).toBe(false)
-    expect(w.find('#rep-resumen').exists()).toBe(true)
+    expect(w.find('#rep-por-codigo').exists()).toBe(true)
+  })
+})
+
+describe('Reportes: pestañas según reportes.financieros (P9)', () => {
+  it('consulta solo ve el chip Productividad y entra directo a esa pestaña', async () => {
+    const { w } = await abrirReportes('/reportes', ['consulta'])
+    expect(w.findAll('.itu-chip').map((c) => c.text())).toEqual(['Productividad'])
+    expect(w.find('.itu-chip--on').text()).toBe('Productividad')
+    expect(w.find('#rep-por-codigo').exists()).toBe(false)
+    expect(w.find('#rep-por-contrato').exists()).toBe(false)
+  })
+
+  it.each(['servicio', 'contratos'])('consulta en /reportes/%s es enviado a Productividad y no lee sus vistas', async (tab) => {
+    const { w, router } = await abrirReportes(`/reportes/${tab}`, ['consulta'])
+    expect(router.currentRoute.value.params.tab).toBe('productividad')
+    expect(w.find('.itu-chip--on').text()).toBe('Productividad')
+    expect(lecturas('v_reporte_servicios_mes')).toBe(0)
+    expect(lecturas('v_reporte_contratos_mes')).toBe(0)
+  })
+
+  it.each(['admin', 'finanzas', 'operaciones', 'gerencia'])('el rol %s ve las 3 pestañas', async (rol) => {
+    const { w } = await abrirReportes('/reportes', [rol])
+    expect(w.findAll('.itu-chip').map((c) => c.text())).toEqual(['Por servicio', 'Contratos', 'Productividad'])
+  })
+
+  it('consulta junto con gerencia suma las pestañas financieras', async () => {
+    const { w } = await abrirReportes('/reportes', ['consulta', 'gerencia'])
+    expect(w.findAll('.itu-chip')).toHaveLength(3)
   })
 })

@@ -16,12 +16,8 @@ function pendientes(parcial: Partial<PendientesInicio> = {}): PendientesInicio {
     hoy: '2026-12-05',
     umbral: 1000,
     egresos_por_aprobar_n: 3,
-    borradores_n: 0,
     directos_sin_vinculo_n: 2,
     directos_sin_vinculo_monto: 500,
-    horas_demanda_tickets: 3,
-    horas_demanda_horas: 2.75,
-    horas_demanda_monto: 178.75,
     contratos_atencion_n: 3,
     proyectos_sin_presupuesto_n: 2,
     tecnicos_sin_costo_n: 1,
@@ -35,9 +31,6 @@ function todoEnCero(): PendientesInicio {
     egresos_por_aprobar_n: 0,
     directos_sin_vinculo_n: 0,
     directos_sin_vinculo_monto: 0,
-    horas_demanda_tickets: 0,
-    horas_demanda_horas: 0,
-    horas_demanda_monto: 0,
     contratos_atencion_n: 0,
     proyectos_sin_presupuesto_n: 0,
     tecnicos_sin_costo_n: 0,
@@ -52,12 +45,10 @@ function tarjeta(clave: string, p = pendientes(), duplicados = 1) {
 }
 
 describe('tarjetasPendientes', () => {
-  it('entrega las 8 tarjetas en el orden del prototipo', () => {
+  it('entrega las 6 tarjetas en el orden del prototipo', () => {
     expect(tarjetasPendientes(pendientes(), 1).map((t) => t.clave)).toEqual([
       'por_aprobar',
-      'borradores',
       'sin_vinculo',
-      'horas_demanda',
       'contratos',
       'proyectos',
       'tecnicos',
@@ -76,8 +67,8 @@ describe('tarjetasPendientes', () => {
     })
   })
 
-  it('con 0 borradores queda al día (CP-09.1.2)', () => {
-    expect(tarjeta('borradores')).toMatchObject({
+  it('con 0 egresos por aprobar queda al día (CP-09.1.2)', () => {
+    expect(tarjeta('por_aprobar', pendientes({ egresos_por_aprobar_n: 0 }))).toMatchObject({
       conteo: '0',
       nota: 'Al día',
       clase: 'ok',
@@ -87,26 +78,7 @@ describe('tarjetasPendientes', () => {
   })
 
   it('costos directos sin vínculo muestra el monto', () => {
-    expect(tarjeta('sin_vinculo').nota).toBe('$500.00 sin factura asociada')
-  })
-
-  it('horas a demanda muestra horas, tickets y monto', () => {
-    expect(tarjeta('horas_demanda')).toMatchObject({
-      conteo: '2.75 h',
-      nota: '3 tickets · $178.75 por facturar',
-      clase: 'crit',
-    })
-  })
-
-  it('horas a demanda sin tickets muestra 0, no 0.00 h', () => {
-    const t = tarjeta('horas_demanda', pendientes({ horas_demanda_tickets: 0, horas_demanda_horas: 0 }))
-    expect(t).toMatchObject({ conteo: '0', nota: 'Al día', cta: 'Ver' })
-  })
-
-  it('un solo ticket usa el singular', () => {
-    expect(tarjeta('horas_demanda', pendientes({ horas_demanda_tickets: 1, horas_demanda_horas: 1 })).nota).toBe(
-      '1 ticket · $178.75 por facturar',
-    )
+    expect(tarjeta('sin_vinculo').nota).toBe('$500.00 sin contrato ni proyecto asociado')
   })
 
   it('las tarjetas no críticas no llevan etiqueta ni clase', () => {
@@ -119,9 +91,9 @@ describe('tarjetasPendientes', () => {
     expect(tarjeta('por_aprobar', pendientes({ egresos_por_aprobar_n: 1234 })).conteo).toBe('1,234')
   })
 
-  it('todo en 0 deja las 8 tarjetas al día y sin "Afecta el cierre"', () => {
+  it('todo en 0 deja las 6 tarjetas al día y sin "Afecta el cierre"', () => {
     const tarjetas = tarjetasPendientes(todoEnCero(), 0)
-    expect(tarjetas).toHaveLength(8)
+    expect(tarjetas).toHaveLength(6)
     for (const t of tarjetas) {
       expect(t).toMatchObject({ conteo: '0', nota: 'Al día', clase: 'ok', etiqueta: 'Al día', cta: 'Ver' })
     }
@@ -131,9 +103,7 @@ describe('tarjetasPendientes', () => {
     const destinos = Object.fromEntries(tarjetasPendientes(pendientes(), 1).map((t) => [t.clave, t.destino]))
     expect(destinos).toEqual({
       por_aprobar: { name: 'egresos', query: { chip: 'Por aprobar' } },
-      borradores: { name: 'facturacion', query: { chip: 'Borrador', anio: 'Todos' } },
       sin_vinculo: { name: 'egresos', query: { chip: 'Directos sin vínculo en meses abiertos' } },
-      horas_demanda: { name: 'horas' },
       contratos: { name: 'contratos', query: { chip: 'Requieren atención' } },
       proyectos: { name: 'proyectos', query: { chip: 'Sin presupuesto' } },
       tecnicos: { name: 'personal' },
@@ -174,11 +144,9 @@ describe('subtituloInicio', () => {
 
 describe('insigniasMenu', () => {
   it('calcula cada insignia desde la fila (CP-09.1.4)', () => {
-    expect(insigniasMenu(pendientes({ borradores_n: 2 }))).toEqual({
-      inicio: 5,
-      facturacion: 2,
+    expect(insigniasMenu(pendientes())).toEqual({
+      inicio: 3,
       egresos: 3,
-      horas: 3,
       cierre: 3,
     })
   })

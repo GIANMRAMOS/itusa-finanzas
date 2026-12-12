@@ -5,10 +5,8 @@ import { detectarDuplicados, filtrarClientes } from '@/dominio/cliente'
 import {
   guardarCliente,
   listarClientes,
-  unificarClientes,
   type DatosCliente,
   type FilaCliente,
-  type ResultadoUnificacion,
 } from '@/servicios/clientes'
 
 type EstadoCarga = 'inicial' | 'cargando' | 'lista' | 'error'
@@ -51,11 +49,5 @@ export const useClientesStore = defineStore('clientes', () => {
     return idGuardado
   }
 
-  async function unificar(origenId: number, destinoId: number): Promise<ResultadoUnificacion> {
-    const resultado = await unificarClientes(origenId, destinoId)
-    await cargar(true)
-    return resultado
-  }
-
-  return { filas, estado, error, chip, busqueda, duplicados, porId, visibles, cargar, guardar, unificar }
+  return { filas, estado, error, chip, busqueda, duplicados, porId, visibles, cargar, guardar }
 })

@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { avisoActual, boton, clic, el, escribir, llamadas, panel } from '@/__tests__/apoyo/interaccion'
-import { abrirEgresos, datosDeEgresos, desmontar, EGRESOS, esperarBusqueda, textosDeAcciones } from '@/__tests__/apoyo/montarEgresos'
+import { abrirEgresos, datosDeEgresos, desmontar, EGRESOS, textosDeAcciones } from '@/__tests__/apoyo/montarEgresos'
 import { reiniciarSupabaseFalso, responderRpc, responderTabla } from '@/__tests__/apoyo/supabaseFalso'
 
 vi.mock('@/servicios/supabase', async () => ({
@@ -19,17 +19,17 @@ beforeEach(() => {
 })
 afterEach(desmontar)
 
-const ACCIONES = ['Aprobar', 'Rechazar', 'Vincular a factura', 'Cambiar vínculo', 'Quitar vínculo']
+const ACCIONES = ['Aprobar', 'Rechazar', 'Vincular a contrato o proyecto', 'Cambiar vínculo', 'Quitar vínculo']
 const accionesVisibles = (): string[] => textosDeAcciones().filter((t) => ACCIONES.includes(t))
 const MENSAJE_CERRADO = 'Sep 2026 está cerrado: este egreso no se puede aprobar, rechazar, eliminar ni anular.'
 
 /** Egreso 5 (Insight, Sep 2026 cerrado) con o sin vínculo. */
 const cerradoConVinculo = (): void =>
-  responderTabla('v_egresos_listado', EGRESOS.map((e) => (e.id === 5 ? { ...e, vinculo: '3884-1', factura_num: 3884, linea_n: 1, directo_sin_vinculo: false } : e)))
+  responderTabla('v_egresos_listado', EGRESOS.map((e) => (e.id === 5 ? { ...e, vinculo: 'CTR-007', directo_sin_vinculo: false } : e)))
 
 describe('Motivo del rechazo: bordes (CP-02.3.2 y CP-02.3.3)', () => {
   it('4 caracteres deshabilitan "Confirmar rechazo" y 5 lo habilitan', async () => {
-    await abrirEgresos('/egresos/2', ['aprobador'])
+    await abrirEgresos('/egresos/2', ['finanzas'])
     await clic('Rechazar')
     await escribir('#egr-motivo', 'abcd')
     expect(boton('Confirmar rechazo')?.disabled).toBe(true)
@@ -40,7 +40,7 @@ describe('Motivo del rechazo: bordes (CP-02.3.2 y CP-02.3.3)', () => {
   })
 
   it('los espacios no cuentan: "  ab  " y "     " siguen deshabilitados', async () => {
-    await abrirEgresos('/egresos/2', ['aprobador'])
+    await abrirEgresos('/egresos/2', ['finanzas'])
     await clic('Rechazar')
     await escribir('#egr-motivo', '  ab  ')
     expect(boton('Confirmar rechazo')?.disabled).toBe(true)
@@ -50,7 +50,7 @@ describe('Motivo del rechazo: bordes (CP-02.3.2 y CP-02.3.3)', () => {
 
   it('el motivo se envía sin los espacios de los extremos', async () => {
     responderRpc('rechazar_egreso', null)
-    await abrirEgresos('/egresos/2', ['aprobador'])
+    await abrirEgresos('/egresos/2', ['finanzas'])
     await clic('Rechazar')
     await escribir('#egr-motivo', '   Proveedor no autorizado  ')
     await clic('Confirmar rechazo')
@@ -58,7 +58,7 @@ describe('Motivo del rechazo: bordes (CP-02.3.2 y CP-02.3.3)', () => {
   })
 
   it('un motivo corto no llama a la RPC aunque se fuerce el clic', async () => {
-    await abrirEgresos('/egresos/2', ['aprobador'])
+    await abrirEgresos('/egresos/2', ['finanzas'])
     await clic('Rechazar')
     await escribir('#egr-motivo', 'no')
     boton('Confirmar rechazo')?.click()
@@ -67,7 +67,7 @@ describe('Motivo del rechazo: bordes (CP-02.3.2 y CP-02.3.3)', () => {
 
   it('el error del servidor MOTIVO_CORTO se muestra traducido y el panel no se cierra', async () => {
     responderRpc('rechazar_egreso', null, { code: 'P0001', message: 'MOTIVO_CORTO' })
-    const { router } = await abrirEgresos('/egresos/2', ['aprobador'])
+    const { router } = await abrirEgresos('/egresos/2', ['finanzas'])
     await clic('Rechazar')
     await escribir('#egr-motivo', 'motivo válido')
     await clic('Confirmar rechazo')
@@ -79,7 +79,7 @@ describe('Motivo del rechazo: bordes (CP-02.3.2 y CP-02.3.3)', () => {
 describe('Aprobar: avisos y errores (CP-02.3.1 y CP-02.3.4)', () => {
   it('avisa "Egreso aprobado: ya afecta el resultado." y recarga el listado', async () => {
     responderRpc('aprobar_egreso', null)
-    await abrirEgresos('/egresos/2', ['aprobador'])
+    await abrirEgresos('/egresos/2', ['finanzas'])
     const lecturasAntes = (await import('@/__tests__/apoyo/supabaseFalso')).supabaseFalso.from.mock.calls.filter((c) => c[0] === 'v_egresos_listado').length
     await clic('Aprobar')
     expect(avisoActual()).toBe('Egreso aprobado: ya afecta el resultado.')
@@ -89,14 +89,14 @@ describe('Aprobar: avisos y errores (CP-02.3.1 y CP-02.3.4)', () => {
 
   it('si el servidor responde MES_CERRADO con el mes, el error nombra el mes', async () => {
     responderRpc('aprobar_egreso', null, { code: 'P0001', message: 'MES_CERRADO', details: 'egresos: el mes 2026-12 está cerrado.' })
-    await abrirEgresos('/egresos/2', ['aprobador'])
+    await abrirEgresos('/egresos/2', ['finanzas'])
     await clic('Aprobar')
     expect(el('.itu-note--error').textContent).toContain('Dic 2026 está cerrado: no admite registros, cambios, anulaciones ni reversiones.')
   })
 
   it('un permiso denegado por el servidor (42501) se muestra en español', async () => {
     responderRpc('aprobar_egreso', null, { code: '42501', message: 'permission denied for function aprobar_egreso' })
-    await abrirEgresos('/egresos/2', ['aprobador'])
+    await abrirEgresos('/egresos/2', ['finanzas'])
     await clic('Aprobar')
     expect(el('.itu-note--error').textContent).toContain('No tienes permiso para esta acción.')
   })
@@ -110,7 +110,7 @@ describe('Aprobar: avisos y errores (CP-02.3.1 y CP-02.3.4)', () => {
         : (original?.(nombre, argumentos) ?? Promise.reject(new Error(`Sin respuesta para ${nombre}`))),
     )
     try {
-      await abrirEgresos('/egresos/2', ['aprobador'])
+      await abrirEgresos('/egresos/2', ['finanzas'])
       await clic('Aprobar')
       expect(el('.itu-note--error').textContent).toContain('No se pudo conectar con el servidor. Revisa tu conexión.')
     } finally {
@@ -121,115 +121,108 @@ describe('Aprobar: avisos y errores (CP-02.3.1 y CP-02.3.4)', () => {
 })
 
 describe('Mes cerrado: el vínculo se corrige, la aprobación no (D11, CP-02.3.4, CP-02.4.1 y CP-02.4.3)', () => {
-  it('el aprobador ve la alerta de mes cerrado y ninguna acción', async () => {
-    await abrirEgresos('/egresos/5', ['aprobador'])
+  it('un rol de solo lectura ve la alerta de mes cerrado y ninguna acción', async () => {
+    await abrirEgresos('/egresos/5', ['gerencia'])
     expect(panel()).toContain(MENSAJE_CERRADO)
     expect(accionesVisibles()).toEqual([])
   })
 
-  it('un pendiente de mes cerrado tampoco se puede aprobar ni rechazar aunque el rol sea aprobador', async () => {
+  it('un pendiente de mes cerrado tampoco se puede aprobar ni rechazar aunque el rol sea finanzas', async () => {
     responderTabla('v_egresos_listado', EGRESOS.map((e) => (e.id === 5 ? { ...e, estado: 'pendiente' } : e)))
-    await abrirEgresos('/egresos/5', ['aprobador'])
-    expect(accionesVisibles()).toEqual([])
+    await abrirEgresos('/egresos/5', ['finanzas'])
+    expect(accionesVisibles()).not.toContain('Aprobar')
+    expect(accionesVisibles()).not.toContain('Rechazar')
     expect(llamadas('aprobar_egreso')).toHaveLength(0)
   })
 
-  it('el analista ve la alerta y "Vincular a factura" en un directo sin vínculo', async () => {
-    await abrirEgresos('/egresos/5', ['analista'])
+  it('finanzas ve la alerta y "Vincular a contrato o proyecto" en un directo sin vínculo', async () => {
+    await abrirEgresos('/egresos/5', ['finanzas'])
     expect(panel()).toContain(MENSAJE_CERRADO)
-    expect(accionesVisibles()).toEqual(['Vincular a factura'])
+    expect(accionesVisibles()).toEqual(['Vincular a contrato o proyecto'])
   })
 
   it('vincula un egreso de un mes cerrado: envía la RPC con su id y avisa', async () => {
     responderRpc('vincular_egreso', null)
-    const { router } = await abrirEgresos('/egresos/5', ['analista'])
-    await clic('Vincular a factura')
-    await escribir('#egr-det-factura', '3884')
-    await esperarBusqueda()
-    await escribir('#egr-det-linea', '2')
+    const { router } = await abrirEgresos('/egresos/5', ['finanzas'])
+    await clic('Vincular a contrato o proyecto')
+    await escribir('#egr-det-cliente', '1')
+    await escribir('#egr-det-referencia', 'PRY-1287')
     await clic('Guardar vínculo')
-    expect(llamadas('vincular_egreso')[0]?.[1]).toEqual({ p_id: 5, p_vinculo: { modo: 'factura', factura_num: '3884', linea_n: 2 } })
+    expect(llamadas('vincular_egreso')[0]?.[1]).toEqual({
+      p_id: 5,
+      p_vinculo: { modo: 'referencia', cliente_id: 1, contrato_id: null, proyecto_id: 1 },
+    })
     expect(avisoActual()).toBe('Vínculo actualizado.')
     expect(router.currentRoute.value.name).toBe('egresos')
   })
 
-  it('cambia el vínculo de un egreso de un mes cerrado a otra línea', async () => {
+  it('cambia el vínculo de un egreso de un mes cerrado a otro proyecto', async () => {
     responderRpc('vincular_egreso', null)
     cerradoConVinculo()
-    await abrirEgresos('/egresos/5', ['analista'])
+    await abrirEgresos('/egresos/5', ['finanzas'])
     await clic('Cambiar vínculo')
-    await escribir('#egr-det-factura', '3884')
-    await esperarBusqueda()
-    await escribir('#egr-det-linea', '2')
+    await escribir('#egr-det-cliente', '1')
+    await escribir('#egr-det-referencia', 'PRY-1287')
     await clic('Guardar vínculo')
-    expect(llamadas('vincular_egreso')[0]?.[1]).toEqual({ p_id: 5, p_vinculo: { modo: 'factura', factura_num: '3884', linea_n: 2 } })
+    expect(llamadas('vincular_egreso')[0]?.[1]).toEqual({
+      p_id: 5,
+      p_vinculo: { modo: 'referencia', cliente_id: 1, contrato_id: null, proyecto_id: 1 },
+    })
   })
 
   it('quita el vínculo de un egreso de un mes cerrado tras confirmar', async () => {
     responderRpc('vincular_egreso', null)
     cerradoConVinculo()
-    await abrirEgresos('/egresos/5', ['analista'])
+    await abrirEgresos('/egresos/5', ['finanzas'])
     await clic('Quitar vínculo')
-    expect(panel()).toContain('El egreso quedará sin vínculo (3884-1)')
+    expect(panel()).toContain('El egreso quedará sin vínculo (CTR-007)')
     await clic('Confirmar quitar vínculo')
     expect(llamadas('vincular_egreso')[0]?.[1]).toEqual({ p_id: 5, p_vinculo: { modo: 'ninguno' } })
     expect(avisoActual()).toBe('Vínculo quitado.')
   })
 
-  it('el error "La factura no está emitida" del servidor trae el número de la factura', async () => {
-    responderRpc('vincular_egreso', null, { code: 'P0001', message: 'VINCULO_FACTURA_NO_EMITIDA', details: '3890' })
-    await abrirEgresos('/egresos/5', ['analista'])
-    await clic('Vincular a factura')
-    await escribir('#egr-det-factura', '3884')
-    await esperarBusqueda()
-    await escribir('#egr-det-linea', '1')
+  it('un error del servidor al vincular en un mes cerrado se muestra traducido', async () => {
+    responderRpc('vincular_egreso', null, { code: 'P0001', message: 'SIN_PERMISO' })
+    await abrirEgresos('/egresos/5', ['finanzas'])
+    await clic('Vincular a contrato o proyecto')
+    await escribir('#egr-det-cliente', '1')
+    await escribir('#egr-det-referencia', 'CTR-007')
     await clic('Guardar vínculo')
-    expect(el('.itu-note--error').textContent).toContain('La factura 3890 no está emitida.')
-  })
-
-  it('una factura en borrador no se puede guardar como vínculo (CP-02.2.3 en el detalle)', async () => {
-    const { responderFactura, FACTURA_3890 } = await import('@/__tests__/apoyo/montarEgresos')
-    responderFactura(FACTURA_3890)
-    await abrirEgresos('/egresos/4', ['analista'])
-    await clic('Vincular a factura')
-    await escribir('#egr-det-factura', String(FACTURA_3890.num))
-    await esperarBusqueda()
-    expect(panel()).toContain('La factura no existe o no está emitida')
-    expect(boton('Guardar vínculo')?.disabled).toBe(true)
+    expect(el('.itu-note--error').textContent).toContain('No tienes permiso para esta acción.')
   })
 })
 
 describe('Qué ve cada rol según estado y origen (CP-02.3.6)', () => {
-  it('un histórico pendiente es solo lectura para el aprobador y el analista', async () => {
-    await abrirEgresos('/egresos/6', ['aprobador', 'analista'])
+  it('un histórico pendiente es solo lectura incluso para finanzas', async () => {
+    await abrirEgresos('/egresos/6', ['finanzas'])
     expect(panel()).toContain('Registro migrado de QuickBooks: solo lectura.')
     expect(accionesVisibles()).toEqual([])
   })
 
-  it('un rechazado no ofrece acciones ni a quien tiene los dos roles y muestra su motivo', async () => {
-    await abrirEgresos('/egresos/3', ['aprobador', 'analista'])
+  it('un rechazado no ofrece acciones ni a finanzas y muestra su motivo', async () => {
+    await abrirEgresos('/egresos/3', ['finanzas'])
     expect(panel()).toContain('Duplicado de E-S004')
     expect(accionesVisibles()).toEqual([])
   })
 
-  it('con los dos roles un pendiente directo ofrece las acciones de ambos', async () => {
-    await abrirEgresos('/egresos/2', ['aprobador', 'analista'])
+  it('finanzas ve en un pendiente directo las acciones de aprobación y de vínculo', async () => {
+    await abrirEgresos('/egresos/2', ['finanzas'])
     expect(accionesVisibles()).toEqual(['Aprobar', 'Rechazar', 'Cambiar vínculo', 'Quitar vínculo'])
   })
 
-  it('un gasto general pendiente solo ofrece aprobar y rechazar al aprobador', async () => {
+  it('un gasto general pendiente solo ofrece aprobar y rechazar', async () => {
     responderTabla('v_egresos_listado', EGRESOS.map((e) => (e.id === 3 ? { ...e, estado: 'pendiente', motivo_rechazo: null } : e)))
-    await abrirEgresos('/egresos/3', ['aprobador'])
+    await abrirEgresos('/egresos/3', ['finanzas'])
     expect(accionesVisibles()).toEqual(['Aprobar', 'Rechazar'])
   })
 
-  it('un gasto general pendiente no ofrece nada al analista', async () => {
+  it('un gasto general pendiente no ofrece nada a gerencia', async () => {
     responderTabla('v_egresos_listado', EGRESOS.map((e) => (e.id === 3 ? { ...e, estado: 'pendiente', motivo_rechazo: null } : e)))
-    await abrirEgresos('/egresos/3', ['analista'])
+    await abrirEgresos('/egresos/3', ['gerencia'])
     expect(accionesVisibles()).toEqual([])
   })
 
-  it.each(['gerencia', 'cierre', 'maestros', 'admin'])('el rol %s no ve acciones en un egreso de mes cerrado', async (rol) => {
+  it.each(['gerencia', 'operaciones'])('el rol %s no ve acciones en un egreso de mes cerrado', async (rol) => {
     await abrirEgresos('/egresos/5', [rol])
     expect(accionesVisibles()).toEqual([])
   })

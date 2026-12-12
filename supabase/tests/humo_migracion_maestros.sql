@@ -13,7 +13,7 @@
 -- Fixtures que usa (se regeneran con: npm run migracion -- generar-muestra; nunca a mano):
 --   supabase/tests/fixtures/migracion_maestros_muestra.sql  (carga de solo maestros)
 --   supabase/tests/fixtures/migracion_muestra.sql           (carga completa)
--- y el script scripts/migracion/revertir.sql.
+-- y el script supabase/tests/fixtures/revertir_migracion.sql.
 \set QUIET on
 \pset tuples_only off
 
@@ -222,7 +222,7 @@ select pg_temp.afirmar('MM7b. Con la 010 aplicada el paso 0 pasa (la tabla sigue
   $$select to_regclass('public.proveedores') is not null$$);
 
 -- ---------- MM8: reversión ----------
-\i scripts/migracion/revertir.sql
+\i supabase/tests/fixtures/revertir_migracion.sql
 \set ON_ERROR_STOP off
 select pg_temp.afirmar('MM8a. Tras revertir: 0 clientes, alias, subcategorías y proveedores migrados; 0 histórico; migrado_hasta nulo', null,
   $$select pg_temp.conteo_maestros() = '0|0|0|0'
@@ -266,7 +266,7 @@ select pg_temp.afirmar('MM9c. No se cargó nada del histórico: 0 facturas, 0 eg
 
 -- ---------- MM10: maestro migrado que ya no está en el Excel (DP-9) ----------
 -- Se limpia lo migrado con revertir.sql y se borra el cliente de la app; luego se cargan los maestros desde cero.
-\i scripts/migracion/revertir.sql
+\i supabase/tests/fixtures/revertir_migracion.sql
 \set ON_ERROR_STOP off
 set sifi.migracion = 'on';
 delete from public.clientes where nombre = 'Beta Comercial';

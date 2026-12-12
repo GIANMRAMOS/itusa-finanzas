@@ -20,13 +20,13 @@ beforeEach(() => {
 })
 afterEach(desmontar)
 
-const TODAS = ['Aprobar', 'Rechazar', 'Eliminar egreso', 'Anular egreso', 'Vincular a factura', 'Cambiar vínculo', 'Quitar vínculo']
+const TODAS = ['Aprobar', 'Rechazar', 'Eliminar egreso', 'Anular egreso', 'Vincular a contrato o proyecto', 'Cambiar vínculo', 'Quitar vínculo']
 const accionesVisibles = (): string[] => textosDeAcciones().filter((t) => TODAS.includes(t))
 const errorVisible = (): string => el('.itu-note--error').textContent ?? ''
 
 describe('Anular: motivo (HU-02.6 Esc. 3)', () => {
   it('4 caracteres deshabilitan "Confirmar anulación" y 5 lo habilitan', async () => {
-    await abrirEgresos('/egresos/1', ['aprobador'])
+    await abrirEgresos('/egresos/1', ['finanzas'])
     await clic('Anular egreso')
     await escribir('#egr-motivo-anular', 'abcd')
     expect(boton('Confirmar anulación')?.disabled).toBe(true)
@@ -37,7 +37,7 @@ describe('Anular: motivo (HU-02.6 Esc. 3)', () => {
 
   it('los espacios no cuentan y el motivo viaja sin los de los extremos', async () => {
     responderRpc('anular_egreso', null)
-    await abrirEgresos('/egresos/1', ['aprobador'])
+    await abrirEgresos('/egresos/1', ['finanzas'])
     await clic('Anular egreso')
     await escribir('#egr-motivo-anular', '  ab  ')
     expect(boton('Confirmar anulación')?.disabled).toBe(true)
@@ -49,7 +49,7 @@ describe('Anular: motivo (HU-02.6 Esc. 3)', () => {
   })
 
   it('un motivo corto no llama a la RPC aunque se fuerce el clic', async () => {
-    await abrirEgresos('/egresos/1', ['aprobador'])
+    await abrirEgresos('/egresos/1', ['finanzas'])
     await clic('Anular egreso')
     await escribir('#egr-motivo-anular', 'no')
     boton('Confirmar anulación')?.click()
@@ -57,7 +57,7 @@ describe('Anular: motivo (HU-02.6 Esc. 3)', () => {
   })
 
   it('Cancelar cierra la sección de anulación sin llamar a la RPC', async () => {
-    await abrirEgresos('/egresos/1', ['aprobador'])
+    await abrirEgresos('/egresos/1', ['finanzas'])
     await clic('Anular egreso')
     await escribir('#egr-motivo-anular', 'Registrado dos veces')
     await clic('Cancelar')
@@ -75,7 +75,7 @@ describe('Anular: errores del servidor traducidos (CP-02.6.3 a CP-02.6.6)', () =
     ['SIN_PERMISO', 'No tienes permiso para esta acción.'],
   ])('%s se muestra como «%s», el panel sigue abierto y no hay aviso', async (codigo, texto) => {
     responderRpc('anular_egreso', null, { code: 'P0001', message: codigo })
-    const { router } = await abrirEgresos('/egresos/1', ['aprobador'])
+    const { router } = await abrirEgresos('/egresos/1', ['finanzas'])
     await clic('Anular egreso')
     await escribir('#egr-motivo-anular', 'Registrado dos veces')
     await clic('Confirmar anulación')
@@ -86,7 +86,7 @@ describe('Anular: errores del servidor traducidos (CP-02.6.3 a CP-02.6.6)', () =
 
   it('MES_CERRADO con su detalle nombra el mes', async () => {
     responderRpc('anular_egreso', null, { code: 'P0001', message: 'MES_CERRADO', details: 'egresos: el mes 2026-09 está cerrado.' })
-    await abrirEgresos('/egresos/1', ['aprobador'])
+    await abrirEgresos('/egresos/1', ['finanzas'])
     await clic('Anular egreso')
     await escribir('#egr-motivo-anular', 'Registrado dos veces')
     await clic('Confirmar anulación')
@@ -96,7 +96,7 @@ describe('Anular: errores del servidor traducidos (CP-02.6.3 a CP-02.6.6)', () =
 
   it('un fallo de red muestra el mensaje de conexión', async () => {
     responderRpc('anular_egreso', null, { message: 'Failed to fetch' })
-    await abrirEgresos('/egresos/1', ['aprobador'])
+    await abrirEgresos('/egresos/1', ['finanzas'])
     await clic('Anular egreso')
     await escribir('#egr-motivo-anular', 'Registrado dos veces')
     await clic('Confirmar anulación')
@@ -106,7 +106,7 @@ describe('Anular: errores del servidor traducidos (CP-02.6.3 a CP-02.6.6)', () =
 
 describe('Eliminar: confirmación y errores (CP-02.6.1, CP-02.6.4 a CP-02.6.6)', () => {
   it('Cancelar la confirmación no llama a la RPC y vuelve a mostrar el botón', async () => {
-    await abrirEgresos('/egresos/2', ['analista'])
+    await abrirEgresos('/egresos/2', ['finanzas'])
     await clic('Eliminar egreso')
     expect(panel()).toContain('¿Eliminar el egreso E-00002?')
     await clic('Cancelar')
@@ -121,7 +121,7 @@ describe('Eliminar: confirmación y errores (CP-02.6.1, CP-02.6.4 a CP-02.6.6)',
     ['SIN_PERMISO', 'No tienes permiso para esta acción.'],
   ])('%s se muestra como «%s», el panel sigue abierto y no hay aviso', async (codigo, texto) => {
     responderRpc('eliminar_egreso', null, { code: 'P0001', message: codigo })
-    const { router } = await abrirEgresos('/egresos/2', ['analista'])
+    const { router } = await abrirEgresos('/egresos/2', ['finanzas'])
     await clic('Eliminar egreso')
     await clic('Sí, eliminar')
     expect(errorVisible()).toContain(texto)
@@ -131,7 +131,7 @@ describe('Eliminar: confirmación y errores (CP-02.6.1, CP-02.6.4 a CP-02.6.6)',
 
   it('un permiso denegado por la base (42501) se muestra en español', async () => {
     responderRpc('eliminar_egreso', null, { code: '42501', message: 'permission denied for table egresos' })
-    await abrirEgresos('/egresos/2', ['analista'])
+    await abrirEgresos('/egresos/2', ['finanzas'])
     await clic('Eliminar egreso')
     await clic('Sí, eliminar')
     expect(errorVisible()).not.toMatch(/permission denied/i)
@@ -140,7 +140,7 @@ describe('Eliminar: confirmación y errores (CP-02.6.1, CP-02.6.4 a CP-02.6.6)',
 
   it('Esc. 1: tras eliminar, el egreso desaparece del listado y se avisa con su código', async () => {
     responderRpc('eliminar_egreso', null)
-    await abrirEgresos('/egresos/2', ['analista'])
+    await abrirEgresos('/egresos/2', ['finanzas'])
     expect(document.body.textContent).toContain('Pax8')
     responderTabla('v_egresos_listado', EGRESOS.filter((e) => e.id !== 2))
     await clic('Eliminar egreso')
@@ -151,12 +151,12 @@ describe('Eliminar: confirmación y errores (CP-02.6.1, CP-02.6.4 a CP-02.6.6)',
 
   it('Esc. 2: tras anular, el egreso queda como Anulado en el listado y se avisa con su código', async () => {
     responderRpc('anular_egreso', null)
-    await abrirEgresos('/egresos/1', ['aprobador'])
+    await abrirEgresos('/egresos/1', ['finanzas'])
     responderTabla(
       'v_egresos_listado',
       EGRESOS.map((e) =>
         e.id === 1
-          ? { ...e, estado: 'anulado', motivo_anulacion: 'Registrado dos veces', anulado_por_nombre: 'Rosa Díaz', vinculo: null, factura_linea_id: null }
+          ? { ...e, estado: 'anulado', motivo_anulacion: 'Registrado dos veces', anulado_por_nombre: 'Rosa Díaz', vinculo: null }
           : e,
       ),
     )
@@ -169,18 +169,18 @@ describe('Eliminar: confirmación y errores (CP-02.6.1, CP-02.6.4 a CP-02.6.6)',
 })
 
 describe('Permisos por rol y estados sin acciones (Esc. 4 a 7)', () => {
-  it('quien tiene analista y aprobador ve «Eliminar egreso» en un pendiente y «Anular egreso» en un aprobado', async () => {
-    await abrirEgresos('/egresos/2', ['analista', 'aprobador'])
+  it('finanzas ve «Eliminar egreso» en un pendiente y «Anular egreso» en un aprobado', async () => {
+    await abrirEgresos('/egresos/2', ['finanzas'])
     expect(accionesVisibles()).toContain('Eliminar egreso')
     expect(accionesVisibles()).not.toContain('Anular egreso')
     desmontar()
     setActivePinia(createPinia())
-    await abrirEgresos('/egresos/1', ['analista', 'aprobador'])
+    await abrirEgresos('/egresos/1', ['finanzas'])
     expect(accionesVisibles()).toContain('Anular egreso')
     expect(accionesVisibles()).not.toContain('Eliminar egreso')
   })
 
-  it.each(['gerencia', 'cierre', 'maestros', 'admin'])('el rol %s no ve eliminar ni anular en un pendiente ni en un aprobado', async (rol) => {
+  it.each(['gerencia', 'operaciones'])('el rol %s no ve eliminar ni anular en un pendiente ni en un aprobado', async (rol) => {
     for (const id of [1, 2]) {
       setActivePinia(createPinia())
       await abrirEgresos(`/egresos/${id}`, [rol])
@@ -189,14 +189,14 @@ describe('Permisos por rol y estados sin acciones (Esc. 4 a 7)', () => {
     }
   })
 
-  it('un aprobado aprobado en automático (sin aprobador) lo anula el aprobador (D42)', async () => {
-    await abrirEgresos('/egresos/1', ['aprobador'])
+  it('un aprobado en automático lo anula finanzas (D42)', async () => {
+    await abrirEgresos('/egresos/1', ['finanzas'])
     expect(EGRESOS.find((e) => e.id === 1)?.aprobado_por).toBeNull()
     expect(accionesVisibles()).toContain('Anular egreso')
   })
 
   it('un anulado no ofrece ninguna acción ni con todos los roles de acción (Esc. 7)', async () => {
-    await abrirEgresos('/egresos/9', ['analista', 'aprobador'])
+    await abrirEgresos('/egresos/9', ['finanzas'])
     expect(accionesVisibles()).toEqual([])
   })
 
@@ -205,14 +205,14 @@ describe('Permisos por rol y estados sin acciones (Esc. 4 a 7)', () => {
     const esperado: Record<number, string[]> = { 3: [], 6: [], 7: [] }
     for (const [id, acciones] of Object.entries(esperado)) {
       setActivePinia(createPinia())
-      await abrirEgresos(`/egresos/${id}`, ['analista', 'aprobador'])
+      await abrirEgresos(`/egresos/${id}`, ['finanzas'])
       expect(accionesVisibles().filter((t) => t === 'Eliminar egreso' || t === 'Anular egreso'), `E-${id}`).toEqual(acciones)
       desmontar()
     }
   })
 
   it('un egreso de mes cerrado muestra la alerta y no ofrece eliminar ni anular (Esc. 4)', async () => {
-    await abrirEgresos('/egresos/5', ['analista', 'aprobador'])
+    await abrirEgresos('/egresos/5', ['finanzas'])
     expect(panel()).toContain('Sep 2026 está cerrado: este egreso no se puede aprobar, rechazar, eliminar ni anular.')
     expect(accionesVisibles()).not.toContain('Eliminar egreso')
     expect(accionesVisibles()).not.toContain('Anular egreso')

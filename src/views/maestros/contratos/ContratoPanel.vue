@@ -35,7 +35,7 @@ const { puede } = usePermisos()
 
 const idActual = computed(() => (props.id ? Number(props.id) : null))
 const esEdicion = computed(() => idActual.value !== null)
-const soloLectura = computed(() => !puede('maestros.editar'))
+const soloLectura = computed(() => !puede('referencias.editar'))
 const contratoActual = computed(() => store.filas.find((k) => k.id === idActual.value))
 const form = reactive(formContratoVacio())
 const guardando = ref(false)
@@ -61,8 +61,7 @@ function poblarSiHaceFalta(): void {
     inicio: contrato.inicio,
     fin: contrato.fin ?? '',
     fee: String(contrato.fee),
-    horas: contrato.horas_incluidas === null ? '' : String(contrato.horas_incluidas),
-    extra: contrato.tarifa_extra === null ? '' : String(contrato.tarifa_extra),
+    horas: contrato.horas_referenciales === null ? '' : String(contrato.horas_referenciales),
     notas: contrato.notas ?? '',
   })
   poblado = true
@@ -110,8 +109,7 @@ async function guardar(): Promise<void> {
       inicio: form.inicio,
       fin: form.fin || null,
       fee: parsearNumero(form.fee),
-      horas_incluidas: numeroOpcional(form.horas),
-      tarifa_extra: numeroOpcional(form.extra),
+      horas_referenciales: numeroOpcional(form.horas),
       notas: form.notas.trim() || null,
     })
     avisos.mostrar('Contrato guardado.')
@@ -175,8 +173,7 @@ onMounted(async () => {
       :ayuda="textoValorAnual(form.fee)"
       :deshabilitado="soloLectura"
     />
-    <Campo id="ctr-horas" v-model="form.horas" etiqueta="Horas incluidas al mes" tipo="numero" :deshabilitado="soloLectura" />
-    <Campo id="ctr-extra" v-model="form.extra" etiqueta="Tarifa por hora extra" tipo="numero" :deshabilitado="soloLectura" />
+    <Campo id="ctr-horas" v-model="form.horas" etiqueta="Horas referenciales al mes (informativo)" tipo="numero" :deshabilitado="soloLectura" />
     <Campo id="ctr-estado" :model-value="estadoCalculado" etiqueta="Estado" tipo="lectura" />
     <Campo id="ctr-notas" v-model="form.notas" etiqueta="Notas" tipo="area" ancho2 :deshabilitado="soloLectura" />
     <ZonaEliminar v-if="esEdicion" tipo="contrato" :clave="idActual" :nombre="contratoActual?.codigo" @eliminado="alEliminar" />

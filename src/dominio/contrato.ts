@@ -15,7 +15,6 @@ export interface FormContrato {
   fin: string
   fee: string
   horas: string
-  extra: string
   notas: string
 }
 
@@ -38,7 +37,7 @@ export type EstadoContrato = 'vigente' | 'por_vencer' | 'vencido' | 'sin_fecha_f
 
 /** Nota del detalle de un contrato migrado de QuickBooks (HU-10.1, CP-10.1.5). */
 export const NOTA_CONTRATO_MIGRADO =
-  'Contrato migrado: el fee se derivó de la facturación recurrente de QuickBooks, sin fecha fin ni bolsa de horas.'
+  'Contrato migrado: el fee se derivó de la facturación recurrente de QuickBooks, sin fecha fin.'
 
 export const CHIPS_CONTRATO = [
   'Todos',
@@ -51,7 +50,7 @@ export const CHIPS_CONTRATO = [
 ] as const
 
 export function formContratoVacio(): FormContrato {
-  return { clienteId: '', servicio: '', inicio: '', fin: '', fee: '', horas: '', extra: '', notas: '' }
+  return { clienteId: '', servicio: '', inicio: '', fin: '', fee: '', horas: '', notas: '' }
 }
 
 /** Estado según la fecha fin, el "hoy" del servidor y los días de alerta. */
@@ -91,10 +90,7 @@ export function validarContrato(form: FormContrato, contexto: ContextoContrato):
 
   if (!(parsearNumero(form.fee) > 0)) hallazgos.push({ tipo: 'err', texto: 'El fee mensual debe ser mayor que $0.' })
   if (form.horas && !(parsearNumero(form.horas) > 0)) {
-    hallazgos.push({ tipo: 'err', texto: 'Las horas incluidas deben ser mayores que 0.' })
-  }
-  if (form.horas && !(parsearNumero(form.extra) > 0)) {
-    hallazgos.push({ tipo: 'err', texto: 'Con horas incluidas, indica la tarifa por hora extra.' })
+    hallazgos.push({ tipo: 'err', texto: 'Las horas referenciales deben ser mayores que 0.' })
   }
 
   const superpuesto = contexto.contratosDelCliente.find((k) => seSuperpone(k, { inicio: form.inicio, fin: form.fin }))
@@ -149,21 +145,20 @@ interface ClienteOpcion {
   id: number
   nombre: string
   estado: string
-  unificado_en: number | null
 }
 
-/** Clientes activos y no unificados; si el actual no está, se antepone con su motivo entre paréntesis. */
+/** Clientes activos; si el actual no está, se antepone con su estado entre paréntesis. */
 export function opcionesCliente(
   clientes: readonly ClienteOpcion[],
   actual: string,
 ): Array<{ valor: string; texto: string }> {
   const lista = clientes
-    .filter((c) => c.estado === 'activo' && !c.unificado_en)
+    .filter((c) => c.estado === 'activo')
     .sort((a, b) => a.nombre.localeCompare(b.nombre))
     .map((c) => ({ valor: String(c.id), texto: c.nombre }))
   const cliente = actual ? clientes.find((c) => String(c.id) === actual) : undefined
   if (cliente && !lista.some((o) => o.valor === actual)) {
-    lista.unshift({ valor: actual, texto: `${cliente.nombre} (${cliente.unificado_en ? 'unificado' : cliente.estado})` })
+    lista.unshift({ valor: actual, texto: `${cliente.nombre} (${cliente.estado})` })
   }
   return [{ valor: '', texto: 'Elige un cliente' }, ...lista]
 }

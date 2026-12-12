@@ -59,20 +59,20 @@ describe('guardia sin sesión', () => {
 })
 
 describe('guardia con sesión', () => {
-  it('analista entra a una ruta sin roles requeridos', async () => {
-    conSesion(['analista'])
+  it('finanzas entra a una ruta sin roles requeridos', async () => {
+    conSesion(['finanzas'])
     await router.push('/egresos')
     expect(router.currentRoute.value.name).toBe('egresos')
   })
 
   it('con sesión, /ingresar redirige a la ruta de regreso', async () => {
-    conSesion(['analista'])
+    conSesion(['finanzas'])
     await router.push('/ingresar?redirect=/egresos')
     expect(router.currentRoute.value.fullPath).toBe('/egresos')
   })
 
   it('con sesión, /ingresar sin redirect va a Inicio', async () => {
-    conSesion(['analista'])
+    conSesion(['finanzas'])
     await router.push('/ingresar')
     expect(router.currentRoute.value.name).toBe('inicio')
   })
@@ -80,15 +80,15 @@ describe('guardia con sesión', () => {
   it.each(['//evil.com', 'https://evil.com', '/\\evil.com'])(
     'ruta de regreso externa %s se rechaza y va a Inicio',
     async (redirect) => {
-      conSesion(['analista'])
+      conSesion(['finanzas'])
       await router.push({ name: 'ingresar', query: { redirect } })
       expect(router.currentRoute.value.fullPath).toBe('/')
     },
   )
 
-  it('CP-11.3.1: gerencia no entra a /facturacion/nueva (se evalúa la ruta hija)', async () => {
+  it('CP-11.3.1: gerencia no entra a /egresos/nuevo (se evalúa la ruta hija)', async () => {
     conSesion(['gerencia'])
-    await router.push('/facturacion/nueva')
+    await router.push('/egresos/nuevo')
     expect(router.currentRoute.value.name).toBe('sin-permiso')
   })
 
@@ -98,20 +98,20 @@ describe('guardia con sesión', () => {
     expect(router.currentRoute.value.name).toBe('facturacion')
   })
 
-  it('analista entra a /facturacion/nueva', async () => {
-    conSesion(['analista'])
-    await router.push('/facturacion/nueva')
-    expect(router.currentRoute.value.name).toBe('facturacion-nueva')
+  it('finanzas entra a /egresos/nuevo', async () => {
+    conSesion(['finanzas'])
+    await router.push('/egresos/nuevo')
+    expect(router.currentRoute.value.name).toBe('egresos-nuevo')
   })
 
-  it('analista + admin puede entrar a la ruta de analista (varios roles)', async () => {
-    conSesion(['admin', 'analista'])
-    await router.push('/facturacion/nueva')
-    expect(router.currentRoute.value.name).toBe('facturacion-nueva')
+  it('admin + finanzas puede entrar a la ruta de finanzas (varios roles)', async () => {
+    conSesion(['admin', 'finanzas'])
+    await router.push('/egresos/nuevo')
+    expect(router.currentRoute.value.name).toBe('egresos-nuevo')
   })
 
-  it('analista no entra a /admin/usuarios', async () => {
-    conSesion(['analista'])
+  it('finanzas no entra a /admin/usuarios', async () => {
+    conSesion(['finanzas'])
     await router.push('/admin/usuarios')
     expect(router.currentRoute.value.name).toBe('sin-permiso')
   })
@@ -151,7 +151,7 @@ describe('guardia con usuario no habilitado', () => {
 describe('guardia tras cerrar sesión', () => {
   it('CP-11.1.4: después de salir, una URL interna vuelve a /ingresar con ruta de regreso', async () => {
     signOutLimpiaSesion()
-    conSesion(['analista'])
+    conSesion(['finanzas'])
     await router.push('/egresos')
     expect(router.currentRoute.value.name).toBe('egresos')
 
@@ -170,22 +170,102 @@ describe('guardia de los paneles de maestros', () => {
     expect(router.currentRoute.value.name).toBe('sin-permiso')
   })
 
-  it('/maestros/clientes/nuevo con rol maestros se permite', async () => {
-    conSesion(['maestros'])
+  it('/maestros/clientes/nuevo con rol admin se permite', async () => {
+    conSesion(['admin'])
     await router.push('/maestros/clientes/nuevo')
     expect(router.currentRoute.value.name).toBe('clientes-nuevo')
   })
 
-  it('/maestros/clientes/7/editar con rol analista va a sin-permiso', async () => {
-    conSesion(['analista'])
+  it('/maestros/clientes/7/editar con rol finanzas va a sin-permiso', async () => {
+    conSesion(['finanzas'])
     await router.push('/maestros/clientes/7/editar')
     expect(router.currentRoute.value.name).toBe('sin-permiso')
   })
 
-  it('el detalle de un servicio con rol analista se permite (solo lectura)', async () => {
-    conSesion(['analista'])
+  it('el detalle de un servicio con rol finanzas se permite (solo lectura)', async () => {
+    conSesion(['finanzas'])
     await router.push('/maestros/servicios/MI:MS:LA')
     expect(router.currentRoute.value.name).toBe('servicios-detalle')
     expect(router.currentRoute.value.params.codigo).toBe('MI:MS:LA')
   })
+})
+
+describe('guardia por rol: consulta y operaciones (X9)', () => {
+  it.each(['/', '/horas', '/reportes', '/ayuda'])('consulta entra a %s', async (ruta) => {
+    conSesion(['consulta'])
+    await router.push(ruta)
+    expect(router.currentRoute.value.name).not.toBe('sin-permiso')
+  })
+
+  it.each(['/facturacion', '/egresos', '/carga', '/maestros/clientes', '/maestros/parametros', '/cierre', '/bitacora'])(
+    'consulta es enviado a sin-permiso en %s',
+    async (ruta) => {
+      conSesion(['consulta'])
+      await router.push(ruta)
+      expect(router.currentRoute.value.name).toBe('sin-permiso')
+    },
+  )
+
+  it('operaciones entra a /maestros/contratos/nuevo y no a /maestros/clientes/nuevo', async () => {
+    conSesion(['operaciones'])
+    await router.push('/maestros/contratos/nuevo')
+    expect(router.currentRoute.value.name).toBe('contratos-nuevo')
+    await router.push('/maestros/clientes/nuevo')
+    expect(router.currentRoute.value.name).toBe('sin-permiso')
+  })
+
+  it('finanzas entra a /maestros/personal/nuevo; gerencia no', async () => {
+    conSesion(['finanzas'])
+    await router.push('/maestros/personal/nuevo')
+    expect(router.currentRoute.value.name).toBe('personal-nuevo')
+    setActivePinia(createPinia())
+    reiniciarSupabaseFalso()
+    router = crearRouterDePrueba()
+    conSesion(['gerencia'])
+    await router.push('/maestros/personal/nuevo')
+    expect(router.currentRoute.value.name).toBe('sin-permiso')
+  })
+})
+
+describe('guardia: rutas retiradas (X1, X4)', () => {
+  const retiradas = ['facturacion-nueva', 'facturacion-editar', 'horas-nuevo']
+
+  it.each(['admin', 'finanzas', 'operaciones', 'gerencia'])(
+    '%s no llega a /facturacion/:id/editar ni a /horas/nuevo: caen en no-encontrada',
+    async (rol) => {
+      conSesion([rol])
+      for (const ruta of ['/facturacion/12/editar', '/horas/nuevo']) {
+        await router.push(ruta)
+        expect(router.currentRoute.value.name, ruta).toBe('no-encontrada')
+      }
+    },
+  )
+
+  it('/facturacion/nueva solo resuelve al detalle de solo lectura (num = "nueva"), nunca a un formulario', async () => {
+    conSesion(['finanzas'])
+    await router.push('/facturacion/nueva')
+    const actual = router.currentRoute.value
+    expect(retiradas).not.toContain(actual.name)
+    expect(actual.name).toBe('facturacion-detalle')
+    expect(actual.params.num).toBe('nueva')
+    expect(actual.meta.panel).toBe(true)
+  })
+
+  it('consulta no ve Facturación ni su detalle, ni las rutas retiradas abren algo con sesión consulta', async () => {
+    conSesion(['consulta'])
+    await router.push('/facturacion/12')
+    expect(router.currentRoute.value.name).toBe('sin-permiso')
+    await router.push('/facturacion/12/editar')
+    expect(retiradas).not.toContain(router.currentRoute.value.name)
+    expect(router.currentRoute.value.name).not.toBe('facturacion-detalle')
+  })
+
+  it.each(['/egresos/nuevo', '/carga/lotes/3', '/maestros/clientes/1', '/bitacora', '/cierre', '/admin/usuarios'])(
+    'consulta es enviado a sin-permiso también en %s',
+    async (ruta) => {
+      conSesion(['consulta'])
+      await router.push(ruta)
+      expect(router.currentRoute.value.name).toBe('sin-permiso')
+    },
+  )
 })

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DOMWrapper, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { avisoActual, boton, clic, el, elegirProveedor, escribir, llamadas, textoValidacion } from '@/__tests__/apoyo/interaccion'
-import { abrirEgresos, datosDeEgresos, desmontar, EGRESOS, esperarBusqueda } from '@/__tests__/apoyo/montarEgresos'
+import { abrirEgresos, datosDeEgresos, desmontar, EGRESOS } from '@/__tests__/apoyo/montarEgresos'
 import { reiniciarSupabaseFalso, responderRpc, responderTabla, supabaseFalso } from '@/__tests__/apoyo/supabaseFalso'
 
 vi.mock('@/servicios/supabase', async () => ({
@@ -34,17 +34,17 @@ async function llenarBase(proveedor: string, monto: string, categoria: string, s
   await escribir('#egr-subcategoria', subcategoria)
 }
 
-/** Vincula a la factura 3884 y espera a que termine la búsqueda. */
-async function vincularA3884(): Promise<void> {
-  await escribir('#egr-factura', '3884')
-  await esperarBusqueda()
+/** Vincula el egreso al contrato CTR-007 de Brickell. */
+async function vincularACtr007(): Promise<void> {
+  await escribir('#egr-cliente', '1')
+  await escribir('#egr-referencia', 'CTR-007')
 }
 
 const textoPanel = (): string => document.querySelector('.app-drawer')?.textContent ?? ''
 
 describe('Apertura del formulario', () => {
   it('abre con la fecha de hoy, Registrar deshabilitado y la ayuda con los errores', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     expect(el<HTMLInputElement>('#egr-fecha').value).toBe('2026-12-05')
     expect(boton('Registrar egreso')?.disabled).toBe(true)
     expect(textoValidacion()).toContain('Elige un proveedor de la lista.')
@@ -52,7 +52,7 @@ describe('Apertura del formulario', () => {
   })
 
   it('Naturaleza y Grupo son de solo lectura y se deducen de la subcategoría', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     expect(document.querySelector('#egr-naturaleza')).toBeNull()
     expect(document.querySelector('#egr-grupo')).toBeNull()
     await escribir('#egr-categoria', CATEGORIA_PROYECTOS)
@@ -64,7 +64,7 @@ describe('Apertura del formulario', () => {
   })
 
   it('el select de subcategoría solo muestra las activas de la categoría; cambiar la categoría la limpia', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await escribir('#egr-categoria', CATEGORIA_PROYECTOS)
     const opciones = Array.from(el<HTMLSelectElement>('#egr-subcategoria').options).map((o) => o.text)
     expect(opciones).toEqual(['Elige una subcategoría', 'Hardware', 'Licencias', 'Subcontratistas'])
@@ -75,12 +75,12 @@ describe('Apertura del formulario', () => {
   })
 })
 
-describe('Registro con vínculo a factura', () => {
+describe('Registro con vínculo a contrato', () => {
   it('con datos válidos registra, avisa "Egreso registrado y aprobado." y vuelve al listado (CP-02.1.1)', async () => {
     responderRpc('registrar_egreso', 99)
-    const { router } = await abrirEgresos('/egresos/nuevo', ['analista'])
+    const { router } = await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await llenarBase('cdw', '186.50', CATEGORIA_PROYECTOS, '1')
-    await vincularA3884()
+    await vincularACtr007()
     expect(textoValidacion()).toContain('Listo para registrar.')
     expect(el('.app-big').textContent).toContain('$186.50')
     await clic('Registrar egreso')
@@ -95,9 +95,10 @@ describe('Registro con vínculo a factura', () => {
       descripcion: null,
     })
     expect(argumentos.p_vinculo).toEqual({
-      modo: 'factura',
-      factura_num: '3884',
-      linea_n: 1,
+      modo: 'referencia',
+      cliente_id: 1,
+      contrato_id: 1,
+      proyecto_id: null,
     })
     expect(argumentos.p_advertencias).toEqual([])
     expect(avisoActual()).toBe('Egreso registrado y aprobado.')
@@ -106,38 +107,23 @@ describe('Registro con vínculo a factura', () => {
 
   it('un monto desde el umbral queda pendiente y el aviso lo dice (CP-02.1.2)', async () => {
     responderRpc('registrar_egreso', 100)
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await llenarBase('amazon', '2310', CATEGORIA_PROYECTOS, '2')
-    await vincularA3884()
+    await vincularACtr007()
     expect(textoValidacion()).toContain('Quedará pendiente de aprobación (≥ $1,000).')
-    // La línea LI de $1,000 queda con margen negativo: es una advertencia que se confirma.
-    await new DOMWrapper(el('.app-valid input[type=checkbox]')).setValue(true)
     await clic('Registrar egreso')
     expect(llamadas('registrar_egreso')[0]?.[1]).toMatchObject({
-      p_vinculo: { modo: 'factura', factura_num: '3884', linea_n: 2 },
+      p_vinculo: { modo: 'referencia', cliente_id: 1, contrato_id: 1 },
     })
     expect(avisoActual()).toBe('Egreso registrado: pendiente de aprobación.')
-  })
-
-  it('una elección manual de línea viaja al servidor', async () => {
-    responderRpc('registrar_egreso', 101)
-    await abrirEgresos('/egresos/nuevo', ['analista'])
-    await llenarBase('cdw', '50', CATEGORIA_PROYECTOS, '1')
-    await vincularA3884()
-    await escribir('#egr-linea', '2')
-    await new DOMWrapper(el('.app-valid input[type=checkbox]')).setValue(true)
-    await clic('Registrar egreso')
-    expect(llamadas('registrar_egreso')[0]?.[1]).toMatchObject({
-      p_vinculo: { linea_n: 2 },
-    })
   })
 })
 
 describe('Validación en vivo', () => {
   it('un mes cerrado y una fecha futura bloquean el registro (CP-02.1.4)', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await llenarBase('cdw', '50', CATEGORIA_PROYECTOS, '1')
-    await vincularA3884()
+    await vincularACtr007()
     await escribir('#egr-fecha', '2026-09-10')
     expect(textoValidacion()).toContain('Sep 2026 está cerrado: no admite registros.')
     expect(boton('Registrar egreso')?.disabled).toBe(true)
@@ -146,25 +132,21 @@ describe('Validación en vivo', () => {
     expect(boton('Registrar egreso')?.disabled).toBe(true)
   })
 
-  it('un proveedor sin elegir, un monto en cero y una factura inexistente se avisan', async () => {
-    responderTabla('v_facturas_listado', null)
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+  it('un proveedor sin elegir y un monto en cero se avisan', async () => {
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await escribir('#egr-proveedor', 'cdw')
     await escribir('#egr-monto', '0')
     await escribir('#egr-categoria', CATEGORIA_PROYECTOS)
     await escribir('#egr-subcategoria', '1')
-    await escribir('#egr-factura', '99999')
-    await esperarBusqueda()
     expect(textoValidacion()).toContain('Elige un proveedor de la lista.')
     expect(textoValidacion()).toContain('El monto debe ser distinto de $0.')
-    expect(textoValidacion()).toContain('La factura 99999 no existe.')
     expect(boton('Registrar egreso')?.disabled).toBe(true)
   })
 
   it('un monto negativo exige la devolución; al marcarla se guarda negativo (CP-02.1.6)', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await llenarBase('cdw', '-50', CATEGORIA_PROYECTOS, '1')
-    await vincularA3884()
+    await vincularACtr007()
     expect(textoValidacion()).toContain('Un monto negativo solo es válido si marcas «Es una devolución».')
     await new DOMWrapper(el('#egr-devolucion')).setValue(true)
     expect(textoValidacion()).not.toContain('Un monto negativo solo es válido')
@@ -173,7 +155,7 @@ describe('Validación en vivo', () => {
   })
 
   it('una devolución con el monto escrito en positivo se muestra negativa', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await llenarBase('cdw', '50', CATEGORIA_PROYECTOS, '1')
     await new DOMWrapper(el('#egr-devolucion')).setValue(true)
     expect(el('.app-big').textContent).toContain('-$50.00')
@@ -182,9 +164,9 @@ describe('Validación en vivo', () => {
   it('un posible duplicado exige confirmar y manda las advertencias (CP-02.1.7)', async () => {
     responderTabla('v_egresos_listado', EGRESOS)
     responderRpc('registrar_egreso', 102)
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await llenarBase('cdw', '186.50', CATEGORIA_PROYECTOS, '1')
-    await vincularA3884()
+    await vincularACtr007()
     expect(textoValidacion()).toContain('Posible duplicado: E-00001 (CDW, $186.50, 2026-12-03).')
     expect(boton('Registrar egreso')?.disabled).toBe(true)
     expect(document.body.textContent).toContain('Marca «Revisé las advertencias…» para habilitar el registro.')
@@ -195,28 +177,15 @@ describe('Validación en vivo', () => {
     expect(advertencias).toHaveLength(1)
     expect(advertencias[0]).toContain('Posible duplicado')
   })
-
-  it('cambiar la advertencia después de confirmarla desmarca la casilla', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista'])
-    await llenarBase('cdw', '400', CATEGORIA_PROYECTOS, '1')
-    await vincularA3884()
-    expect(textoValidacion()).toContain('La línea 3884-1 quedaría con margen negativo (-$100.00).')
-    await new DOMWrapper(el('.app-valid input[type=checkbox]')).setValue(true)
-    expect(boton('Registrar egreso')?.disabled).toBe(false)
-    await escribir('#egr-monto', '500')
-    expect(textoValidacion()).toContain('(-$200.00)')
-    expect(el<HTMLInputElement>('.app-valid input[type=checkbox]').checked).toBe(false)
-    expect(boton('Registrar egreso')?.disabled).toBe(true)
-  })
 })
 
 describe('Gasto general y otros vínculos', () => {
   it('un gasto general no muestra la sección de vínculo y viaja sin vínculo (CP-02.1.8)', async () => {
     responderRpc('registrar_egreso', 103)
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await llenarBase('amazon', '120', 'Gastos Administrativos', '4')
     expect(textoPanel()).not.toContain('Vínculo del costo directo')
-    expect(textoValidacion()).toContain('Gasto general: no se vincula a facturas.')
+    expect(textoValidacion()).toContain('Gasto general: no se vincula a contratos ni proyectos.')
     await clic('Registrar egreso')
     expect(llamadas('registrar_egreso')[0]?.[1]).toMatchObject({
       p_vinculo: { modo: 'ninguno' },
@@ -225,9 +194,9 @@ describe('Gasto general y otros vínculos', () => {
 
   it('un directo sin vínculo avisa que quedará como observación y exige confirmar', async () => {
     responderRpc('registrar_egreso', 104)
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await llenarBase('amazon', '90', CATEGORIA_PROYECTOS, '1')
-    await clic('Todavía no tiene factura')
+    await clic('Sin vínculo')
     expect(textoValidacion()).toContain('Quedará sin vínculo: aparecerá como observación en el cierre del mes.')
     expect(boton('Registrar egreso')?.disabled).toBe(true)
     await new DOMWrapper(el('.app-valid input[type=checkbox]')).setValue(true)
@@ -239,7 +208,7 @@ describe('Gasto general y otros vínculos', () => {
 
   it('vinculado a un contrato envía el cliente y el contrato', async () => {
     responderRpc('registrar_egreso', 105)
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await llenarBase('amazon', '120', CATEGORIA_PROYECTOS, '1')
     await clic('A un contrato o proyecto')
     expect(textoValidacion()).toContain('Elige el cliente del vínculo.')
@@ -258,7 +227,7 @@ describe('Gasto general y otros vínculos', () => {
 
   it('vinculado a un proyecto envía el proyecto', async () => {
     responderRpc('registrar_egreso', 106)
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await llenarBase('amazon', '120', CATEGORIA_PROYECTOS, '1')
     await clic('A un contrato o proyecto')
     await escribir('#egr-cliente', '1')
@@ -282,9 +251,9 @@ describe('Errores del servidor y permisos', () => {
       message: 'MES_CERRADO',
       details: 'egresos: el mes 2026-09 está cerrado.',
     })
-    const { router } = await abrirEgresos('/egresos/nuevo', ['analista'])
+    const { router } = await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await llenarBase('cdw', '50', CATEGORIA_PROYECTOS, '1')
-    await vincularA3884()
+    await vincularACtr007()
     await clic('Registrar egreso')
     expect(el('.itu-note--error').textContent).toContain('Sep 2026 está cerrado')
     expect(router.currentRoute.value.name).toBe('egresos-nuevo')
@@ -292,28 +261,28 @@ describe('Errores del servidor y permisos', () => {
   })
 
   it('Cancelar vuelve al listado sin llamar a la RPC', async () => {
-    const { router } = await abrirEgresos('/egresos/nuevo', ['analista'])
+    const { router } = await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await clic('Cancelar')
     expect(router.currentRoute.value.name).toBe('egresos')
     expect(llamadas('registrar_egreso')).toHaveLength(0)
   })
 
-  it.each(['gerencia', 'aprobador', 'cierre', 'maestros', 'admin'])('el rol %s no entra a /egresos/nuevo', async (rol) => {
+  it.each(['gerencia', 'operaciones', 'consulta'])('el rol %s no entra a /egresos/nuevo', async (rol) => {
     const { router } = await abrirEgresos('/egresos/nuevo', [rol])
     expect(router.currentRoute.value.name).toBe('sin-permiso')
     await flushPromises()
     expect(llamadas('registrar_egreso')).toHaveLength(0)
   })
 
-  it('analista + aprobador sí entra', async () => {
-    const { router } = await abrirEgresos('/egresos/nuevo', ['analista', 'aprobador'])
+  it('finanzas sí entra', async () => {
+    const { router } = await abrirEgresos('/egresos/nuevo', ['finanzas'])
     expect(router.currentRoute.value.name).toBe('egresos-nuevo')
   })
 })
 
 describe('Proveedor del maestro (HU-06.4, Esc. 5 a 8)', () => {
   it('Esc. 5: «cdw» ofrece CDW Corporation y Cdwise LLC con su código, sin Amazon ni el desactivado', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await escribir('#egr-proveedor', 'cdw')
     const opciones = Array.from(document.querySelectorAll('[role="option"]')).map((o) => o.textContent)
     expect(opciones).toEqual(['CDW CorporationPRV-0001', 'Cdwise LLCPRV-0003'])
@@ -322,21 +291,21 @@ describe('Proveedor del maestro (HU-06.4, Esc. 5 a 8)', () => {
   })
 
   it('Esc. 6: con menos de 3 letras avisa y no ofrece lista', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await escribir('#egr-proveedor', 'cd')
     expect(el('#egr-proveedor-estado').textContent).toBe('Escribe al menos 3 letras para buscar.')
     expect(document.querySelector('[role="listbox"]')).toBeNull()
   })
 
   it('elegir deja el campo con «Nombre · Código» y quita el error del proveedor', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await elegirProveedor('cdw')
     expect(el<HTMLInputElement>('#egr-proveedor').value).toBe('CDW Corporation · PRV-0001')
     expect(textoValidacion()).not.toContain('Elige un proveedor de la lista.')
   })
 
   it('Esc. 8: texto sin elegir muestra el error bajo el campo y en el panel, y bloquea Registrar', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await escribir('#egr-proveedor', 'CDW Corporation')
     expect(el('#egr-proveedor-ayuda').textContent).toBe('Elige un proveedor de la lista.')
     expect(textoValidacion()).toContain('Elige un proveedor de la lista.')
@@ -344,32 +313,32 @@ describe('Proveedor del maestro (HU-06.4, Esc. 5 a 8)', () => {
   })
 
   it('editar el texto después de elegir pierde la selección', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await elegirProveedor('cdw')
     await escribir('#egr-proveedor', 'CDW Corporation · PRV-0001 x')
     expect(textoValidacion()).toContain('Elige un proveedor de la lista.')
   })
 
-  it('Esc. 7: sin coincidencias, el administrador de maestros ve «Crear proveedor» en otra pestaña con el nombre', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista', 'maestros'])
+  it('Esc. 7: sin coincidencias, el administrador ve «Crear proveedor» en otra pestaña con el nombre', async () => {
+    await abrirEgresos('/egresos/nuevo', ['finanzas', 'admin'])
     await escribir('#egr-proveedor', 'Softchoice')
     expect(el('#egr-proveedor-estado').textContent).toBe('No hay proveedores que coincidan.')
     const enlace = el<HTMLAnchorElement>('.app-combo__vacio a')
     expect(enlace.textContent?.trim()).toBe('Crear proveedor')
     expect(enlace.getAttribute('target')).toBe('_blank')
     expect(enlace.getAttribute('href')).toBe('/maestros/proveedores/nuevo?nombre=Softchoice')
-    expect(document.body.textContent).not.toContain('Pide al administrador de maestros que lo cree.')
+    expect(document.body.textContent).not.toContain('Pide a un administrador que lo cree.')
   })
 
-  it('Esc. 7: el analista sin rol de maestros ve la nota y no el enlace', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+  it('Esc. 7: finanzas sin rol admin ve la nota y no el enlace', async () => {
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await escribir('#egr-proveedor', 'Softchoice')
-    expect(el('.app-combo__vacio').textContent).toContain('Pide al administrador de maestros que lo cree.')
+    expect(el('.app-combo__vacio').textContent).toContain('Pide a un administrador que lo cree.')
     expect(document.querySelector('.app-combo__vacio a')).toBeNull()
   })
 
   it('al volver a la pestaña (focus) recarga los proveedores y el recién creado aparece', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista', 'maestros'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas', 'admin'])
     await escribir('#egr-proveedor', 'softchoice')
     expect(document.querySelector('[role="option"]')).toBeNull()
     const creado = {
@@ -395,16 +364,16 @@ describe('Proveedor del maestro (HU-06.4, Esc. 5 a 8)', () => {
       code: 'P0001',
       message: 'PROVEEDOR_INACTIVO',
     })
-    const { router } = await abrirEgresos('/egresos/nuevo', ['analista'])
+    const { router } = await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await llenarBase('cdw', '50', CATEGORIA_PROYECTOS, '1')
-    await vincularA3884()
+    await vincularACtr007()
     await clic('Registrar egreso')
     expect(el('.itu-note--error').textContent).toContain('El proveedor está desactivado: elige otro.')
     expect(router.currentRoute.value.name).toBe('egresos-nuevo')
   })
 
   it('al cerrar el panel se quitan los escuchas de focus y de visibilidad', async () => {
-    const { router } = await abrirEgresos('/egresos/nuevo', ['analista'])
+    const { router } = await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await router.push('/egresos')
     await flushPromises()
     const antes = supabaseFalsoLlamadas('v_proveedores')
@@ -418,7 +387,7 @@ describe('Proveedor del maestro: bordes (HU-06.4)', () => {
   it.each([['Softchoice & Co'], ['A#1 Redes'], ['  Línea  Ñandú 100% '], ['x=1?y=2/z']])(
     'el enlace «Crear proveedor» codifica el nombre «%s» y llega recortado pero intacto al alta',
     async (escrito) => {
-      await abrirEgresos('/egresos/nuevo', ['analista', 'maestros'])
+      await abrirEgresos('/egresos/nuevo', ['finanzas', 'admin'])
       await escribir('#egr-proveedor', escrito)
       const enlace = el<HTMLAnchorElement>('.app-combo__vacio a')
       const href = enlace.getAttribute('href') ?? ''
@@ -431,8 +400,8 @@ describe('Proveedor del maestro: bordes (HU-06.4)', () => {
     },
   )
 
-  it('el enlace no aparece con rol analista ni aprobador si no tienen maestros', async () => {
-    for (const roles of [['analista'], ['analista', 'aprobador']]) {
+  it('el enlace no aparece con rol finanzas si no tiene admin', async () => {
+    for (const roles of [['finanzas'], ['finanzas']]) {
       setActivePinia(createPinia())
       await abrirEgresos('/egresos/nuevo', roles)
       await escribir('#egr-proveedor', 'Softchoice')
@@ -442,7 +411,7 @@ describe('Proveedor del maestro: bordes (HU-06.4)', () => {
   })
 
   it('el enlace no aparece mientras el texto es corto ni cuando hay coincidencias', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista', 'maestros'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas', 'admin'])
     await escribir('#egr-proveedor', 'so')
     expect(document.querySelector('.app-combo__vacio')).toBeNull()
     await escribir('#egr-proveedor', 'cdw')
@@ -450,9 +419,9 @@ describe('Proveedor del maestro: bordes (HU-06.4)', () => {
   })
 
   it('un proveedor desactivado entre la carga y el guardado se detecta al volver a la pestaña y bloquea Registrar', async () => {
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await llenarBase('cdw', '50', CATEGORIA_PROYECTOS, '1')
-    await vincularA3884()
+    await vincularACtr007()
     expect(boton('Registrar egreso')?.disabled).toBe(false)
     const maestro = (await import('@/__tests__/apoyo/montarProveedores')).PROVEEDORES.map((p) => (p.id === 1 ? { ...p, activo: false } : p))
     responderTabla('v_proveedores', maestro)
@@ -468,9 +437,9 @@ describe('Proveedor del maestro: bordes (HU-06.4)', () => {
       code: 'P0001',
       message: 'PROVEEDOR_INACTIVO',
     })
-    const { router } = await abrirEgresos('/egresos/nuevo', ['analista'])
+    const { router } = await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await llenarBase('cdw', '50', CATEGORIA_PROYECTOS, '1')
-    await vincularA3884()
+    await vincularACtr007()
     await clic('Registrar egreso')
     expect(avisoActual()).toBe('')
     expect(router.currentRoute.value.name).toBe('egresos-nuevo')
@@ -493,9 +462,9 @@ describe('Proveedor del maestro: bordes (HU-06.4)', () => {
         code: 'P0001',
         message: codigo,
       })
-      await abrirEgresos('/egresos/nuevo', ['analista'])
+      await abrirEgresos('/egresos/nuevo', ['finanzas'])
       await llenarBase('cdw', '50', CATEGORIA_PROYECTOS, '1')
-      await vincularA3884()
+      await vincularACtr007()
       await clic('Registrar egreso')
       expect(el('.itu-note--error').textContent).toContain(texto)
       desmontar()
@@ -504,9 +473,9 @@ describe('Proveedor del maestro: bordes (HU-06.4)', () => {
 
   it('la RPC recibe proveedor_id y no el texto del proveedor', async () => {
     responderRpc('registrar_egreso', 99)
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await llenarBase('amazon', '120', CATEGORIA_PROYECTOS, '1')
-    await vincularA3884()
+    await vincularACtr007()
     await clic('Registrar egreso')
     const [, argumentos] = llamadas('registrar_egreso')[0] as [string, { p_datos: Record<string, unknown> }]
     expect(argumentos.p_datos.proveedor_id).toBe(2)
@@ -516,9 +485,9 @@ describe('Proveedor del maestro: bordes (HU-06.4)', () => {
 
   it('el mismo proveedor y monto de un egreso previo a ±3 días avisa de posible duplicado; otro proveedor con el mismo texto no', async () => {
     responderTabla('v_egresos_listado', EGRESOS)
-    await abrirEgresos('/egresos/nuevo', ['analista'])
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
     await llenarBase('cdw', '186.50', CATEGORIA_PROYECTOS, '1')
-    await vincularA3884()
+    await vincularACtr007()
     expect(textoValidacion()).toContain('Posible duplicado')
   })
 })

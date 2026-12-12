@@ -30,13 +30,6 @@ const MOTIVO_FACTURA_ORIGEN: Record<string, string> = {
   no_emitida: 'la factura de origen no está emitida.',
 }
 
-function motivoCliente(resto: string): string | null {
-  if (resto.startsWith('unificado:')) {
-    return `el cliente fue unificado en ${resto.slice('unificado:'.length)}: usa el cliente destino.`
-  }
-  return MOTIVO_CLIENTE[resto] ?? null
-}
-
 function motivoReferencia(resto: string): string | null {
   const [motivo, codigo] = resto.split(':')
   switch (motivo) {
@@ -53,13 +46,6 @@ function motivoReferencia(resto: string): string | null {
   }
 }
 
-function motivoVinculos(resto: string): string | null {
-  const conteos = Object.fromEntries(resto.split(',').map((par) => par.split('=')))
-  const { egresos, tickets, excedentes } = conteos
-  if (egresos === undefined || tickets === undefined || excedentes === undefined) return null
-  return `tiene ${egresos} egresos, ${tickets} tickets y ${excedentes} excedentes vinculados. Desvincúlalos y vuelve a importar.`
-}
-
 /** Mensaje de un error de carga o de lote a partir de su detalle; null si no aplica o el detalle no sirve. */
 export function enriquecerMensajeCarga(codigo: string, detalle: string | null): string | null {
   if (!detalle) return null
@@ -74,8 +60,6 @@ export function enriquecerMensajeCarga(codigo: string, detalle: string | null): 
     const meses = mesesDeDetalle(detalle)
     return meses ? `No se puede revertir: hay documentos en meses cerrados (${meses}).` : null
   }
-  if (codigo === 'LOTE_CON_EGRESOS') return `No se puede revertir: hay egresos vinculados (${detalle}).`
-  if (codigo === 'LOTE_CON_TICKETS') return `No se puede revertir: hay tickets vinculados (${detalle}).`
   if (codigo === 'LOTE_CON_NOTAS') {
     return `No se puede revertir: las notas de crédito ${detalle.replace(/NC:/g, '').split(',').join(', ')} de otro lote apuntan a facturas de este lote. Revierte primero el lote de esas notas.`
   }
@@ -100,7 +84,7 @@ export function enriquecerMensajeCarga(codigo: string, detalle: string | null): 
       return mes ? `${documento}: ${mes} está cerrado.` : null
     }
     case 'CARGA_CLIENTE_INVALIDO': {
-      const motivo = motivoCliente(extra)
+      const motivo = MOTIVO_CLIENTE[extra]
       return motivo ? `${documento}: ${motivo}` : null
     }
     case 'CARGA_REFERENCIA_INVALIDA': {
@@ -125,12 +109,6 @@ export function enriquecerMensajeCarga(codigo: string, detalle: string | null): 
       return `${documento}: ya existe en SiFi. Vuelve a validar el archivo.`
     case 'CARGA_DOC_NO_EXISTE':
       return `${documento}: ya no existe en SiFi. Vuelve a validar el archivo.`
-    case 'CARGA_DOC_ANULADO':
-      return `${documento}: está anulada en SiFi y no se actualiza.`
-    case 'CARGA_DOC_CON_VINCULOS': {
-      const motivo = motivoVinculos(extra)
-      return motivo ? `${documento}: ${motivo}` : null
-    }
     default:
       return null
   }

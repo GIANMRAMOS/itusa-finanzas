@@ -108,24 +108,12 @@ onMounted(() => {
         <div class="app-acts">
           <EtiquetaEstado :texto="textoEstadoProyecto(proyecto.estado)" />
           <RouterLink
-            v-if="puede('maestros.editar')"
+            v-if="puede('referencias.editar')"
             :to="{ name: 'proyectos-editar', params: { id: proyecto.id } }"
             class="itu-btn itu-btn--secondary"
           >
             Editar proyecto
           </RouterLink>
-          <template v-if="puede('factura.registrar')">
-            <button v-if="cerrado" type="button" class="itu-btn itu-btn--secondary" disabled>
-              Nueva factura del proyecto
-            </button>
-            <RouterLink
-              v-else
-              :to="{ name: 'facturacion-nueva', query: { cliente: proyecto.cliente_id, proyecto: proyecto.id } }"
-              class="itu-btn itu-btn--secondary"
-            >
-              Nueva factura del proyecto
-            </RouterLink>
-          </template>
         </div>
         <TarjetasKpi :items="kpis" />
       </section>

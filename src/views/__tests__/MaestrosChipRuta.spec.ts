@@ -29,13 +29,13 @@ const LISTADOS: Array<[string, string, string]> = [
 
 describe('listados de maestros: ?chip= de la ruta', () => {
   it.each(LISTADOS)('%s: un chip válido se aplica al montar', async (_nombre, ruta, texto) => {
-    const { w } = await abrirMaestro(`${ruta}?chip=${texto}`, ['analista'])
+    const { w } = await abrirMaestro(`${ruta}?chip=${texto}`, ['finanzas'])
     expect(chip(w, texto).classes()).toContain('itu-chip--on')
     expect(chip(w, 'Todos').classes()).not.toContain('itu-chip--on')
   })
 
   it.each(LISTADOS)('%s: un chip desconocido se ignora', async (_nombre, ruta) => {
-    const { w } = await abrirMaestro(`${ruta}?chip=Inexistente`, ['analista'])
+    const { w } = await abrirMaestro(`${ruta}?chip=Inexistente`, ['finanzas'])
     expect(chip(w, 'Todos').classes()).toContain('itu-chip--on')
   })
 })

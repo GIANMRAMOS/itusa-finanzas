@@ -138,7 +138,7 @@ onMounted(() => {
     subtitulo="Costo del proyecto = mano de obra + licencias + hardware y materiales + técnicos y subcontratistas + otros directos."
   >
     <template #acciones>
-      <RouterLink v-if="puede('maestros.editar')" :to="{ name: 'proyectos-nuevo' }" class="itu-btn">
+      <RouterLink v-if="puede('referencias.editar')" :to="{ name: 'proyectos-nuevo' }" class="itu-btn">
         Nuevo proyecto
       </RouterLink>
     </template>

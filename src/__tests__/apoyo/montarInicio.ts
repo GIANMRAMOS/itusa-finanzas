@@ -12,8 +12,6 @@ import type { FilaBitacora } from '@/servicios/bitacora'
 import type { FilaPendientesInicio, FilaResultadoMes } from '@/servicios/inicio'
 import BitacoraView from '@/views/BitacoraView.vue'
 import EgresosView from '@/views/egresos/EgresosView.vue'
-import FacturacionView from '@/views/facturacion/FacturacionView.vue'
-import HorasView from '@/views/horas/HorasView.vue'
 import ClientesView from '@/views/maestros/ClientesView.vue'
 import ContratosView from '@/views/maestros/ContratosView.vue'
 import PersonalView from '@/views/maestros/PersonalView.vue'
@@ -21,17 +19,14 @@ import ProyectosView from '@/views/maestros/ProyectosView.vue'
 import InicioView from '@/views/InicioView.vue'
 import { crearRouterDePrueba } from './enrutadorFalso'
 import { datosDeEgresos } from './montarEgresos'
-import { datosDeFacturacion } from './montarFacturacion'
-import { datosDeHoras } from './montarHoras'
 import { datosDeMaestros } from './montarMaestros'
 import { configurarUsuario, responderTabla, responderTablaPaginada, sesionGuardada } from './supabaseFalso'
 
-/** La fila de las HU: 3 egresos por aprobar, 0 borradores, 2 directos sin vínculo por $500, 3 tickets / 2.75 h / $178.75. */
+/** La fila de las HU: 3 egresos por aprobar y 2 directos sin vínculo por $500. */
 export const PENDIENTES: FilaPendientesInicio = {
   hoy: '2026-12-05', umbral: 1000,
-  egresos_por_aprobar_n: 3, borradores_n: 0,
+  egresos_por_aprobar_n: 3,
   directos_sin_vinculo_n: 2, directos_sin_vinculo_monto: 500,
-  horas_demanda_tickets: 3, horas_demanda_horas: 2.75, horas_demanda_monto: 178.75,
   contratos_atencion_n: 3, proyectos_sin_presupuesto_n: 2, tecnicos_sin_costo_n: 1,
   meses_abiertos: ['2026-10-01', '2026-11-01', '2026-12-01'],
 }
@@ -40,7 +35,6 @@ export const PENDIENTES: FilaPendientesInicio = {
 export const PENDIENTES_AL_DIA: FilaPendientesInicio = {
   ...PENDIENTES,
   egresos_por_aprobar_n: 0, directos_sin_vinculo_n: 0, directos_sin_vinculo_monto: 0,
-  horas_demanda_tickets: 0, horas_demanda_horas: 0, horas_demanda_monto: 0,
   contratos_atencion_n: 0, proyectos_sin_presupuesto_n: 0, tecnicos_sin_costo_n: 0, meses_abiertos: [],
 }
 
@@ -75,9 +69,7 @@ export const BITACORA: FilaBitacora[] = [
 /** Deja el Supabase falso con la fila de pendientes, los KPI, la bitácora y los datos de los listados destino. */
 /** Con `conBitacoraPaginada = false` la lectura completa de la bitácora cae en `responderTabla` (útil para simular un error). */
 export function datosDeInicio(conBitacoraPaginada = true): void {
-  datosDeFacturacion()
   datosDeEgresos()
-  datosDeHoras()
   datosDeMaestros()
   responderTabla('v_pendientes_inicio', PENDIENTES)
   responderTabla('v_resultado_mes', RESULTADOS)
@@ -96,9 +88,7 @@ export async function abrirInicio(ruta: string, roles: string[]): Promise<{ w: V
     __shell: AppShell,
     inicio: InicioView,
     bitacora: BitacoraView,
-    facturacion: FacturacionView,
     egresos: EgresosView,
-    horas: HorasView,
     clientes: ClientesView,
     contratos: ContratosView,
     proyectos: ProyectosView,

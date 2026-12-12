@@ -30,3 +30,10 @@ export function ultimoDiaMes(ym: string): string | null {
   const dia = new Date(Date.UTC(anio, mes, 0)).getUTCDate()
   return `${ym}-${String(dia).padStart(2, '0')}`
 }
+
+/** Fecha ISO real (YYYY-MM-DD): rechaza formatos distintos y días que no existen. */
+export function esFechaIso(texto: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return false
+  const fecha = new Date(`${texto}T00:00:00Z`)
+  return !Number.isNaN(fecha.getTime()) && fecha.toISOString().slice(0, 10) === texto
+}

@@ -1,6 +1,6 @@
 /**
  * HU-05.7 en los 7 paneles de maestros, con la misma tabla de casos: en uso (con su acción equivalente),
- * migrado (D39), cliente unificado, carrera al confirmar (Esc. 7), roles sin permiso (Esc. 6) y Estado
+ * migrado (D39), carrera al confirmar (Esc. 7), roles sin permiso (Esc. 6) y Estado
  * de solo lectura sin el rol de maestros. Vistas reales, router real y Supabase falso; el servicio de
  * eliminación se simula para fijar lo que responde la base.
  */
@@ -49,7 +49,7 @@ describe('los 7 paneles: en uso (CP-05.7.3)', () => {
     servicio.usoMaestro.mockResolvedValue(
       uso(tipo, { referencias: { facturas: 2, tickets: 1 }, total: 3, eliminable: false, motivo: 'MAESTRO_EN_USO' }),
     )
-    await abrirMaestro(ruta, ['maestros'])
+    await abrirMaestro(ruta, ['admin'])
     expect(boton('Eliminar')?.disabled).toBe(true)
     expect(document.body.textContent).toContain('No se puede eliminar: tiene 2 facturas y 1 ticket.')
     expect(document.body.textContent).toContain(accion)
@@ -61,29 +61,9 @@ describe('los 7 paneles: en uso (CP-05.7.3)', () => {
 describe('los 7 paneles: migrado (CP-05.7.4, D39)', () => {
   it.each(PANELES)('%s: «Eliminar» deshabilitado con la explicación de QuickBooks', async (tipo, ruta) => {
     servicio.usoMaestro.mockResolvedValue(uso(tipo, { migrado: true, eliminable: false, motivo: 'MAESTRO_MIGRADO' }))
-    await abrirMaestro(ruta, ['maestros'])
+    await abrirMaestro(ruta, ['admin'])
     expect(boton('Eliminar')?.disabled).toBe(true)
     expect(document.body.textContent).toContain('Registro migrado de QuickBooks: no se elimina. Puedes desactivarlo.')
-  })
-})
-
-describe('cliente unificado (CP-05.7.5)', () => {
-  it('unificado en otro: se explica la unificación y no se elimina', async () => {
-    servicio.usoMaestro.mockResolvedValue(
-      uso('cliente', { referencias: { unificado_en_otro: 1 }, total: 1, eliminable: false, motivo: 'MAESTRO_EN_USO' }),
-    )
-    await abrirMaestro('/maestros/clientes/2', ['maestros'])
-    expect(boton('Eliminar')?.disabled).toBe(true)
-    expect(document.body.textContent).toContain('No se puede eliminar: está unificado en otro cliente.')
-  })
-
-  it('destino de una unificación: cuenta los clientes unificados en él', async () => {
-    servicio.usoMaestro.mockResolvedValue(
-      uso('cliente', { referencias: { clientes_unificados: 1 }, total: 1, eliminable: false, motivo: 'MAESTRO_EN_USO' }),
-    )
-    await abrirMaestro('/maestros/clientes/1', ['maestros'])
-    expect(boton('Eliminar')?.disabled).toBe(true)
-    expect(document.body.textContent).toContain('No se puede eliminar: tiene 1 cliente unificado en él.')
   })
 })
 
@@ -91,7 +71,7 @@ describe('los 7 paneles: sin uso y carrera (CP-05.7.1, Esc. 7)', () => {
   it.each(PANELES)('%s: sin uso, al confirmar elimina, avisa y vuelve al listado', async (tipo, ruta, listado) => {
     servicio.usoMaestro.mockResolvedValue(uso(tipo))
     servicio.eliminarMaestro.mockResolvedValue(undefined)
-    const { router } = await abrirMaestro(ruta, ['maestros'])
+    const { router } = await abrirMaestro(ruta, ['admin'])
     await clic('Eliminar')
     await clic('Sí, eliminar')
     expect(servicio.eliminarMaestro).toHaveBeenCalledTimes(1)
@@ -103,7 +83,7 @@ describe('los 7 paneles: sin uso y carrera (CP-05.7.1, Esc. 7)', () => {
   it.each(PANELES)('%s: si lo usaron antes de confirmar, muestra el error, sigue en la ficha y queda bloqueado', async (tipo, ruta) => {
     servicio.usoMaestro.mockResolvedValueOnce(uso(tipo))
     servicio.eliminarMaestro.mockRejectedValue({ code: 'P0001', message: 'MAESTRO_EN_USO', details: 'referencia_nueva' })
-    const { router } = await abrirMaestro(ruta, ['maestros'])
+    const { router } = await abrirMaestro(ruta, ['admin'])
     servicio.usoMaestro.mockResolvedValue(uso(tipo, { referencias: { tickets: 1 }, total: 1, eliminable: false, motivo: 'MAESTRO_EN_USO' }))
     const rutaAntes = router.currentRoute.value.fullPath
     await clic('Eliminar')
@@ -121,16 +101,18 @@ describe('los 7 paneles: sin uso y carrera (CP-05.7.1, Esc. 7)', () => {
   ])('un rechazo %s de la base se muestra traducido', async (codigo, texto) => {
     servicio.usoMaestro.mockResolvedValue(uso('servicio'))
     servicio.eliminarMaestro.mockRejectedValue({ code: 'P0001', message: codigo })
-    await abrirMaestro('/maestros/servicios/NC:CB:LA', ['maestros'])
+    await abrirMaestro('/maestros/servicios/NC:CB:LA', ['admin'])
     await clic('Eliminar')
     await clic('Sí, eliminar')
     expect(alertas()).toContain(texto)
   })
 })
 
-describe('sin el rol de maestros (CP-05.7.7, Esc. 6)', () => {
-  const ROLES = ['analista', 'aprobador', 'gerencia', 'cierre', 'admin']
-  it.each(PANELES.flatMap(([tipo, ruta]) => ROLES.map((rol) => [rol, tipo, ruta] as const)))(
+describe('sin el rol que elimina (CP-05.7.7, Esc. 6)', () => {
+  // Contratos y proyectos también los elimina operaciones; el resto, solo admin.
+  const rolesSinPermiso = (tipo: TipoMaestro): string[] =>
+    tipo === 'contrato' || tipo === 'proyecto' ? ['finanzas', 'gerencia'] : ['finanzas', 'operaciones', 'gerencia']
+  it.each(PANELES.flatMap(([tipo, ruta]) => rolesSinPermiso(tipo).map((rol) => [rol, tipo, ruta] as const)))(
     '%s no ve «Eliminar» en %s ni consulta su uso',
     async (rol, _tipo, ruta) => {
       servicio.usoMaestro.mockResolvedValue(uso('cliente'))
@@ -142,10 +124,10 @@ describe('sin el rol de maestros (CP-05.7.7, Esc. 6)', () => {
   )
 
   it.each([
-    ['servicio', '/maestros/servicios/NC:CB:LA', '#srv-estado'],
-    ['técnico', '/maestros/personal/1', '#tec-estado'],
-  ])('%s: sin el rol de maestros el campo Estado no se puede cambiar', async (_n, ruta, selector) => {
-    await abrirMaestro(ruta, ['analista'])
+    ['servicio', '/maestros/servicios/NC:CB:LA', '#srv-estado', 'finanzas'],
+    ['técnico', '/maestros/personal/1', '#tec-estado', 'gerencia'],
+  ])('%s: sin el rol que edita el campo Estado no se puede cambiar', async (_n, ruta, selector, rol) => {
+    await abrirMaestro(ruta, [rol])
     const estado = document.body.querySelector<HTMLSelectElement>(selector)
     expect(estado).not.toBeNull()
     expect(estado!.disabled).toBe(true)

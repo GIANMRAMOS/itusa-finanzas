@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { rutas } from '../rutas'
+import { ROLES_SIN_CONSULTA } from '@/dominio/roles'
 import { SECCIONES_MENU } from '../menu'
 
 function nombresDeRutas(registros: typeof rutas): string[] {
@@ -40,13 +41,41 @@ describe('rutas', () => {
 
   it('solo usuarios exige admin entre las rutas del menú', () => {
     const items = new Set(SECCIONES_MENU.flatMap((s) => s.items.map((i) => i.ruta)))
-    const restringidas = plano(rutas).filter((r) => items.has(String(r.name)) && r.meta?.roles)
-    expect(restringidas.map((r) => [r.name, r.meta?.roles])).toEqual([['usuarios', ['admin']]])
+    const soloAdmin = plano(rutas).filter(
+      (r) => items.has(String(r.name)) && r.meta?.roles && r.meta.roles.length === 1 && r.meta.roles[0] === 'admin',
+    )
+    expect(soloAdmin.map((r) => r.name)).toEqual(['usuarios'])
   })
 
-  it('el panel de nueva factura exige analista y está marcado como panel', () => {
-    const panel = plano(rutas).find((r) => r.name === 'facturacion-nueva')
-    expect(panel?.meta).toMatchObject({ roles: ['analista'], panel: true })
+  it('las secciones que consulta no puede abrir exigen ROLES_SIN_CONSULTA', () => {
+    const cerradas = ['facturacion', 'egresos', 'carga', 'clientes', 'servicios', 'contratos', 'proyectos', 'personal', 'categorias', 'proveedores', 'parametros', 'cierre', 'bitacora']
+    for (const nombre of cerradas) {
+      expect(plano(rutas).find((r) => r.name === nombre)?.meta?.roles, nombre).toEqual(ROLES_SIN_CONSULTA)
+    }
+  })
+
+  it('inicio, horas, reportes y ayuda quedan abiertas a cualquier rol', () => {
+    for (const nombre of ['inicio', 'horas', 'reportes', 'ayuda']) {
+      expect(plano(rutas).find((r) => r.name === nombre)?.meta?.roles, nombre).toBeUndefined()
+    }
+  })
+
+  it('ya no existen las rutas de facturación nueva/editar ni de horas nuevo', () => {
+    const nombres = plano(rutas).map((r) => r.name)
+    for (const retirada of ['facturacion-nueva', 'facturacion-editar', 'horas-nuevo']) expect(nombres).not.toContain(retirada)
+  })
+
+  it('contratos y proyectos se editan con admin u operaciones; clientes solo con admin', () => {
+    const roles = (n: string) => plano(rutas).find((r) => r.name === n)?.meta?.roles
+    expect(roles('contratos-nuevo')).toEqual(['admin', 'operaciones'])
+    expect(roles('proyectos-editar')).toEqual(['admin', 'operaciones'])
+    expect(roles('clientes-nuevo')).toEqual(['admin'])
+    expect(roles('personal-nuevo')).toEqual(['admin', 'finanzas'])
+  })
+
+  it('el panel de registrar egreso exige finanzas o admin y está marcado como panel', () => {
+    const panel = plano(rutas).find((r) => r.name === 'egresos-nuevo')
+    expect(panel?.meta).toMatchObject({ roles: ['finanzas', 'admin'], panel: true })
   })
 
   it('todas las rutas con nombre usan vistas lazy', () => {

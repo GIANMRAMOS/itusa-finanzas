@@ -7,7 +7,6 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { abrirReportes, datosDeReportes, desmontar, esperarPestana } from '@/__tests__/apoyo/montarReportes'
 import { reiniciarSupabaseFalso } from '@/__tests__/apoyo/supabaseFalso'
-import { NOTA_EXCEDENTES } from '@/dominio/reportes/contratos'
 import { NOTA_HORAS } from '@/dominio/reportes/productividad'
 
 vi.mock('@/servicios/supabase', async () => ({
@@ -71,25 +70,24 @@ describe('Por servicio (HU-08.2)', () => {
 })
 
 describe('Contratos (HU-08.3)', () => {
-  it('CP-08.3.1: muestra la nota de excedentes encima y el excedente del contrato con bolsa', async () => {
+  it('CP-08.3.1: muestra las horas referenciales del contrato (horas × meses de vigencia) y no hay bolsa ni excedentes', async () => {
     const { w } = await abrirReportes('/reportes/contratos', ['gerencia'])
     const seccion = w.find('#rep-por-contrato')
-    expect(seccion.find('p.app-txt').text()).toBe(NOTA_EXCEDENTES)
+    expect(seccion.find('p.app-txt').exists()).toBe(false)
+    const encabezados = w.findAll('#rep-por-contrato thead th').map((th) => th.text().replace(/[↑↓]/g, ''))
+    expect(encabezados).toContain('Horas referenciales')
+    for (const quitado of ['Horas incluidas', 'Consumo bolsa', '% uso', 'Excedente', 'Por facturar']) expect(encabezados).not.toContain(quitado)
     const k1 = textos(filas(w, '#rep-por-contrato')[0]!)
     expect(k1.slice(0, 3)).toEqual(['CTR-001', 'Brickell Dental Group', '$1,850.00'])
-    // Horas incluidas (10 × 12 meses de vigencia), invertidas, consumo de bolsa, excedentes y excedente por facturar.
-    expect(k1.slice(4, 9)).toEqual(['120.00', '12.00', '10.00', '2.00', '$140.00'])
-    expect(w.findAll('#rep-por-contrato tbody tr')[0]!.findAll('td')[7]!.classes()).toContain('neg')
+    // Horas referenciales (10 × 12 meses de vigencia) e invertidas.
+    expect(k1.slice(4, 6)).toEqual(['120.00', '12.00'])
   })
 
-  it('CP-08.3.2: un contrato sin bolsa muestra "—" en horas incluidas, consumo y % uso, y 0.00 de excedentes', async () => {
+  it('CP-08.3.2: un contrato sin horas referenciales muestra "—"', async () => {
     const { w } = await abrirReportes('/reportes/contratos', ['gerencia'])
     const k2 = textos(filas(w, '#rep-por-contrato')[1]!)
     expect(k2[0]).toBe('CTR-002')
     expect(k2[4]).toBe('—')
-    expect(k2[6]).toBe('—')
-    expect(k2[7]).toBe('0.00')
-    expect(k2[9]).toBe('—')
   })
 })
 
@@ -101,22 +99,22 @@ describe('Productividad (HU-08.4)', () => {
     await esperarPestana()
     const t01 = textos(filas(w, '#rep-por-tecnico')[0]!)
     expect(t01.slice(0, 4)).toEqual(['Carlos Ruiz', 'Técnico N2', '160.00', '80.00'])
-    expect(t01[7]).toBe('50.0%')
-    // Facturabilidad = a cobrar / invertidas = 60 / 80.
-    expect(t01[8]).toBe('75.0%')
+    expect(t01[6]).toBe('50.0%')
+    const encabezados = w.findAll('#rep-por-tecnico thead th').map((th) => th.text().replace(/[↑↓]/g, ''))
+    for (const quitado of ['A cobrar', '% facturabilidad', 'Valor a tarifa']) expect(encabezados).not.toContain(quitado)
   })
 
-  it('CP-08.4.2: el subcontratado dice "vía egresos" y el técnico de planilla sin horas productivas dice "falta"', async () => {
+  it('CP-08.4.2: el subcontratado dice "vía egresos" y el técnico de planilla sin horas disponibles dice "falta"', async () => {
     const { w } = await abrirReportes('/reportes/productividad', ['gerencia'])
     const tecnicos = filas(w, '#rep-por-tecnico')
     const t02 = textos(tecnicos[1]!)
     expect(t02[2]).toBe('vía egresos')
-    expect(t02[7]).toBe('—')
+    expect(t02[6]).toBe('—')
     expect(tecnicos[1]!.find('.itu-tag').exists()).toBe(false)
     const t03 = tecnicos[2]!
     expect(t03.find('.itu-tag').text()).toBe('falta')
     expect(t03.find('.itu-tag').classes()).toContain('itu-tag--warning')
-    expect(textos(t03).slice(7, 8)).toEqual(['—'])
+    expect(textos(t03).slice(6, 7)).toEqual(['—'])
     expect(w.find('#rep-por-tecnico').text()).toContain(NOTA_HORAS)
   })
 

@@ -112,7 +112,6 @@ function hallazgosDeCliente(
     }
   }
   const hallazgos: Hallazgo[] = []
-  if (correspondencia.advertencia) hallazgos.push(advertencia(correspondencia.advertencia))
   if (cliente.estado !== 'activo') hallazgos.push(error(`El cliente «${cliente.nombre}» está inactivo: actívalo en Clientes`))
   return { hallazgos, clienteId: cliente.id, clienteNombre: cliente.nombre }
 }
@@ -152,15 +151,6 @@ function motivosNoActualizable(
   entorno: Entorno,
 ): Hallazgo[] {
   const motivos: Hallazgo[] = []
-  if (existente.estado === 'anulada') motivos.push(error('Está anulada en SiFi: no se puede actualizar'))
-  const { egresos, tickets, excedentes } = existente.vinculos
-  if (egresos + tickets + excedentes > 0) {
-    motivos.push(
-      error(
-        `Tiene ${egresos} egresos, ${tickets} tickets y ${excedentes} excedentes vinculados: desvincúlalos y vuelve a importar`,
-      ),
-    )
-  }
   const periodos = entorno.contexto.periodos
   if (mesCerrado(existente.fecha, periodos)) {
     motivos.push(error(`${textoMes(existente.fecha)} (mes de la fecha registrada) está cerrado`))

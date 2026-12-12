@@ -9,20 +9,17 @@ import { contarDuplicados, insigniasMenu, kpisAnio, tarjetasPendientes, type Pen
 
 const BASE: PendientesInicio = {
   hoy: '2026-12-05', umbral: 1000,
-  egresos_por_aprobar_n: 0, borradores_n: 0, directos_sin_vinculo_n: 0, directos_sin_vinculo_monto: 0,
-  horas_demanda_tickets: 0, horas_demanda_horas: 0, horas_demanda_monto: 0,
+  egresos_por_aprobar_n: 0, directos_sin_vinculo_n: 0, directos_sin_vinculo_monto: 0,
   contratos_atencion_n: 0, proyectos_sin_presupuesto_n: 0, tecnicos_sin_costo_n: 0, meses_abiertos: [],
 }
 
 describe('tarjetasPendientes: cada tarjeta en 0 vs >0', () => {
   const CASOS: Array<[string, Partial<PendientesInicio>, number, boolean]> = [
     ['por_aprobar', { egresos_por_aprobar_n: 2 }, 0, true],
-    ['borradores', { borradores_n: 2 }, 1, true],
-    ['sin_vinculo', { directos_sin_vinculo_n: 2, directos_sin_vinculo_monto: 500 }, 2, true],
-    ['horas_demanda', { horas_demanda_tickets: 2, horas_demanda_horas: 1.5, horas_demanda_monto: 100 }, 3, true],
-    ['contratos', { contratos_atencion_n: 2 }, 4, false],
-    ['proyectos', { proyectos_sin_presupuesto_n: 2 }, 5, false],
-    ['tecnicos', { tecnicos_sin_costo_n: 2 }, 6, false],
+    ['sin_vinculo', { directos_sin_vinculo_n: 2, directos_sin_vinculo_monto: 500 }, 1, true],
+    ['contratos', { contratos_atencion_n: 2 }, 2, false],
+    ['proyectos', { proyectos_sin_presupuesto_n: 2 }, 3, false],
+    ['tecnicos', { tecnicos_sin_costo_n: 2 }, 4, false],
   ]
 
   it.each(CASOS)('%s: con 0 queda al día y con datos pide resolver', (clave, parcial, posicion, critica) => {
@@ -38,19 +35,13 @@ describe('tarjetasPendientes: cada tarjeta en 0 vs >0', () => {
   })
 
   it('duplicados: con 0 queda al día y con 3 pide resolver', () => {
-    expect(tarjetasPendientes(BASE, 0)[7]).toMatchObject({ clave: 'duplicados', conteo: '0', cta: 'Ver' })
-    expect(tarjetasPendientes(BASE, 3)[7]).toMatchObject({ clave: 'duplicados', conteo: '3', cta: 'Resolver', clase: '' })
-  })
-
-  it('horas a demanda con tickets pero 0 horas sigue contando por tickets (no queda al día)', () => {
-    const t = tarjetasPendientes({ ...BASE, horas_demanda_tickets: 1, horas_demanda_horas: 0, horas_demanda_monto: 0 }, 0)[3]!
-    expect(t.cta).toBe('Resolver')
-    expect(t.nota).toContain('1 ticket ·')
+    expect(tarjetasPendientes(BASE, 0)[5]).toMatchObject({ clave: 'duplicados', conteo: '0', cta: 'Ver' })
+    expect(tarjetasPendientes(BASE, 3)[5]).toMatchObject({ clave: 'duplicados', conteo: '3', cta: 'Resolver', clase: '' })
   })
 })
 
 describe('duplicados con el detector real (D19)', () => {
-  const cliente = (id: number, nombre: string) => ({ id, nombre, unificado_en: null })
+  const cliente = (id: number, nombre: string) => ({ id, nombre })
 
   it('dos pares que comparten un cliente cuentan 3 clientes, no 2 pares', () => {
     // A~B y B~C (y A~C) por una letra de diferencia: el cliente B está en dos pares.
@@ -59,12 +50,7 @@ describe('duplicados con el detector real (D19)', () => {
     expect(dup.pares.length).toBeGreaterThanOrEqual(2)
     expect(contarDuplicados(dup)).toBe(3)
     expect(contarDuplicados(dup)).not.toBe(dup.pares.length)
-    expect(tarjetasPendientes(BASE, contarDuplicados(dup))[7]!.conteo).toBe('3')
-  })
-
-  it('los clientes unificados no cuentan', () => {
-    const dup = detectarDuplicados([cliente(1, 'Reardon Yacht'), { ...cliente(2, 'Reardon Yatch'), unificado_en: 1 }])
-    expect(contarDuplicados(dup)).toBe(0)
+    expect(tarjetasPendientes(BASE, contarDuplicados(dup))[5]!.conteo).toBe('3')
   })
 })
 
@@ -80,7 +66,7 @@ describe('kpisAnio: año sin filas', () => {
 
 describe('insigniasMenu: ceros', () => {
   it('con todo en 0 todas las insignias son 0 (el menú no las muestra)', () => {
-    expect(insigniasMenu(BASE)).toEqual({ inicio: 0, facturacion: 0, egresos: 0, horas: 0, cierre: 0 })
+    expect(insigniasMenu(BASE)).toEqual({ inicio: 0, egresos: 0, cierre: 0 })
   })
 })
 

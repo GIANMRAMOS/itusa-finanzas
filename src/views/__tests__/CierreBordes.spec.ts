@@ -38,14 +38,14 @@ describe('Justificación al cerrar: límite de 10 caracteres', () => {
   beforeEach(() => responderTabla('v_estado_cierre', [OCT_CON_OBS, MES_SEP]))
 
   it('9 caracteres: deshabilitado y "Faltan 1 caracteres"', async () => {
-    await abrirCierre('/cierre/2026-10', ['cierre'])
+    await abrirCierre('/cierre/2026-10', ['finanzas'])
     await escribir('#cie-justificacion', '123456789')
     expect(panel()).toContain('Faltan 1 caracteres')
     expect(deshabilitado('Cerrar Oct 2026')).toBe(true)
   })
 
   it('10 caracteres: habilitado y envía exactamente el texto', async () => {
-    await abrirCierre('/cierre/2026-10', ['cierre'])
+    await abrirCierre('/cierre/2026-10', ['finanzas'])
     await escribir('#cie-justificacion', '1234567890')
     expect(panel()).not.toContain('Faltan')
     expect(deshabilitado('Cerrar Oct 2026')).toBe(false)
@@ -54,7 +54,7 @@ describe('Justificación al cerrar: límite de 10 caracteres', () => {
   })
 
   it('solo espacios: no cuenta, "Faltan 10 caracteres" y sigue deshabilitado', async () => {
-    await abrirCierre('/cierre/2026-10', ['cierre'])
+    await abrirCierre('/cierre/2026-10', ['finanzas'])
     await escribir('#cie-justificacion', '            ')
     expect(panel()).toContain('Faltan 10 caracteres')
     expect(deshabilitado('Cerrar Oct 2026')).toBe(true)
@@ -63,7 +63,7 @@ describe('Justificación al cerrar: límite de 10 caracteres', () => {
   })
 
   it('9 caracteres rodeados de espacios siguen siendo cortos y 10 con espacios se envían recortados', async () => {
-    await abrirCierre('/cierre/2026-10', ['cierre'])
+    await abrirCierre('/cierre/2026-10', ['finanzas'])
     await escribir('#cie-justificacion', '   123456789   ')
     expect(deshabilitado('Cerrar Oct 2026')).toBe(true)
     await escribir('#cie-justificacion', '  1234567890  ')
@@ -74,7 +74,7 @@ describe('Justificación al cerrar: límite de 10 caracteres', () => {
 
   it('sin observaciones no se exige justificación aunque se deje vacía', async () => {
     responderTabla('v_estado_cierre', [MES_OCT, MES_SEP])
-    await abrirCierre('/cierre/2026-10', ['cierre'])
+    await abrirCierre('/cierre/2026-10', ['finanzas'])
     expect(panel()).not.toContain('Faltan')
     expect(deshabilitado('Cerrar Oct 2026')).toBe(false)
   })
@@ -82,7 +82,7 @@ describe('Justificación al cerrar: límite de 10 caracteres', () => {
 
 describe('Motivo al reabrir: límite de 10 caracteres', () => {
   it('9 caracteres: deshabilitado; 10: habilitado; solo espacios: deshabilitado', async () => {
-    await abrirCierre('/cierre/2026-09', ['cierre'])
+    await abrirCierre('/cierre/2026-09', ['admin'])
     await escribir('#cie-motivo', '123456789')
     expect(deshabilitado('Reabrir mes')).toBe(true)
     await escribir('#cie-motivo', '          ')
@@ -92,14 +92,14 @@ describe('Motivo al reabrir: límite de 10 caracteres', () => {
   })
 
   it('el motivo se envía recortado', async () => {
-    await abrirCierre('/cierre/2026-09', ['cierre'])
+    await abrirCierre('/cierre/2026-09', ['admin'])
     await escribir('#cie-motivo', '  Ajuste de ingresos  ')
     await clic('Reabrir mes')
     expect(llamadas('reabrir_mes')[0]![1]).toEqual({ p_mes: '2026-09', p_motivo: 'Ajuste de ingresos' })
   })
 
   it('un motivo corto no llama a la RPC aunque se fuerce el clic', async () => {
-    await abrirCierre('/cierre/2026-09', ['cierre'])
+    await abrirCierre('/cierre/2026-09', ['admin'])
     await escribir('#cie-motivo', 'error')
     await clic('Reabrir mes')
     expect(llamadas('reabrir_mes')).toHaveLength(0)
@@ -112,7 +112,7 @@ describe('Mes en curso, futuro y anterior abierto', () => {
       { ...FILAS_CIERRE[0]!, anterior_abierto: false, bloqueos: 0, directos_sin_vinculo_n: 1, observaciones: 1 },
       MES_SEP,
     ])
-    await abrirCierre('/cierre/2026-12', ['cierre'])
+    await abrirCierre('/cierre/2026-12', ['finanzas'])
     await escribir('#cie-justificacion', 'Costos de proyecto pendientes')
     expect(panel()).toContain('El mes sigue en curso: se cierra cuando termine.')
     expect(deshabilitado('Cerrar Dic 2026')).toBe(true)
@@ -121,14 +121,14 @@ describe('Mes en curso, futuro y anterior abierto', () => {
   })
 
   it('un mes futuro que no está en la lista no existe: sin acciones de cerrar', async () => {
-    await abrirCierre('/cierre/2027-01', ['cierre'])
+    await abrirCierre('/cierre/2027-01', ['finanzas'])
     expect(panel()).toContain('No se encontró el mes 2027-01.')
     expect(textosDeAcciones().some((t) => /^Cerrar [A-Z][a-z]{2} \d{4}$/.test(t))).toBe(false)
   })
 
   it('con el mes anterior abierto no se puede cerrar aunque la justificación sea válida (CP-07.2.5)', async () => {
-    responderTabla('v_estado_cierre', [{ ...MES_NOV, borradores_n: 0, pendientes_n: 0, bloqueos: 1 }, MES_OCT, MES_SEP])
-    await abrirCierre('/cierre/2026-11', ['cierre'])
+    responderTabla('v_estado_cierre', [{ ...MES_NOV, pendientes_n: 0, bloqueos: 1 }, MES_OCT, MES_SEP])
+    await abrirCierre('/cierre/2026-11', ['finanzas'])
     await escribir('#cie-justificacion', 'Costos de proyecto pendientes')
     expect(panel()).toContain('Hay un mes anterior abierto: ciérralo primero')
     expect(panel()).toContain('No se puede cerrar: hay 1 bloqueos.')
@@ -136,8 +136,8 @@ describe('Mes en curso, futuro y anterior abierto', () => {
   })
 
   it('el ítem del mes anterior lleva al panel de Oct, que sí se puede cerrar', async () => {
-    const { router } = await abrirCierre('/cierre/2026-11', ['cierre'])
-    document.querySelectorAll<HTMLAnchorElement>('#cie-lista tbody tr')[2]!.querySelector('a')!.click()
+    const { router } = await abrirCierre('/cierre/2026-11', ['admin'])
+    document.querySelectorAll<HTMLAnchorElement>('#cie-lista tbody tr')[1]!.querySelector('a')!.click()
     await new Promise((r) => setTimeout(r))
     await vi.waitFor(() => expect(router.currentRoute.value.params.ym).toBe('2026-10'))
     await vi.waitFor(() => expect(boton('Cerrar Oct 2026')).toBeDefined())
@@ -147,7 +147,7 @@ describe('Mes en curso, futuro y anterior abierto', () => {
 
 describe('Mes posterior cerrado al reabrir', () => {
   it('Ago no se reabre con Sep cerrado; tras reabrir Sep, Ago ya se puede reabrir', async () => {
-    const { router } = await abrirCierre('/cierre/2026-08', ['cierre'])
+    const { router } = await abrirCierre('/cierre/2026-08', ['admin'])
     await escribir('#cie-motivo', 'Ajuste de ingresos')
     expect(deshabilitado('Reabrir mes')).toBe(true)
     await clic('Reabrir mes')
@@ -168,20 +168,20 @@ describe('Mes posterior cerrado al reabrir', () => {
   })
 
   it('un mes abierto no ofrece "Reabrir mes"', async () => {
-    await abrirCierre('/cierre/2026-10', ['cierre'])
+    await abrirCierre('/cierre/2026-10', ['finanzas'])
     expect(textosDeAcciones()).not.toContain('Reabrir mes')
     expect(document.querySelector('#cie-motivo')).toBeNull()
   })
 
   it('un mes cerrado no ofrece "Cerrar"', async () => {
-    await abrirCierre('/cierre/2026-09', ['cierre'])
+    await abrirCierre('/cierre/2026-09', ['admin'])
     expect(textosDeAcciones().some((t) => /^Cerrar [A-Z][a-z]{2} \d{4}$/.test(t))).toBe(false)
     expect(document.querySelector('#cie-justificacion')).toBeNull()
   })
 })
 
 describe('Roles sin permiso (CP-07.3.4)', () => {
-  it.each(['analista', 'aprobador', 'gerencia', 'maestros', 'admin'])('%s ve el mes cerrado sin "Reabrir mes" ni campo de motivo', async (rol) => {
+  it.each(['finanzas', 'operaciones', 'gerencia'])('%s ve el mes cerrado sin "Reabrir mes" ni campo de motivo', async (rol) => {
     await abrirCierre('/cierre/2026-09', [rol])
     expect(panel()).toContain('Sep 2026 está cerrado desde 2026-10-31.')
     expect(panel()).toContain('$9,400.00')
@@ -189,13 +189,13 @@ describe('Roles sin permiso (CP-07.3.4)', () => {
     expect(document.querySelector('#cie-motivo')).toBeNull()
   })
 
-  it.each(['analista', 'aprobador', 'gerencia', 'maestros', 'admin'])('%s ve el mes abierto sin campo de justificación', async (rol) => {
+  it.each(['operaciones', 'gerencia'])('%s ve el mes abierto sin campo de justificación', async (rol) => {
     await abrirCierre('/cierre/2026-10', [rol])
     expect(document.querySelector('#cie-justificacion')).toBeNull()
     expect(panel()).not.toContain('Cerrar Oct 2026')
   })
 
-  it.each(['analista', 'aprobador', 'gerencia', 'maestros', 'admin'])('%s ve la lista de meses de Cierre', async (rol) => {
+  it.each(['finanzas', 'gerencia', 'admin'])('%s ve la lista de meses de Cierre', async (rol) => {
     const { w } = await abrirCierre('/cierre', [rol])
     expect(w.findAll('#cie-meses tbody tr')).toHaveLength(5)
   })
@@ -213,7 +213,7 @@ describe('Errores del servidor: el panel sigue, no hay aviso y la lista conserva
     ['SIN_PERMISO', '', 'No tienes permiso para esta acción.'],
   ])('al cerrar, %s se muestra traducido', async (codigo, detalle, texto) => {
     responderRpc('cerrar_mes', null, { code: 'P0001', message: codigo, details: detalle })
-    const { router, w } = await abrirCierre('/cierre/2026-10', ['cierre'])
+    const { router, w } = await abrirCierre('/cierre/2026-10', ['finanzas'])
     await clic('Cerrar Oct 2026')
     expect(document.querySelector('.app-drawer .itu-note--error')?.textContent).toContain(texto)
     expect(avisoActual()).toBe('')
@@ -228,7 +228,7 @@ describe('Errores del servidor: el panel sigue, no hay aviso y la lista conserva
     ['MOTIVO_REAPERTURA_CORTO', '', 'El motivo debe tener al menos 10 caracteres.'],
   ])('al reabrir, %s se muestra traducido', async (codigo, detalle, texto) => {
     responderRpc('reabrir_mes', null, { code: 'P0001', message: codigo, details: detalle })
-    const { router } = await abrirCierre('/cierre/2026-09', ['cierre'])
+    const { router } = await abrirCierre('/cierre/2026-09', ['admin'])
     await escribir('#cie-motivo', 'Ajuste de ingresos')
     await clic('Reabrir mes')
     expect(document.querySelector('.app-drawer .itu-note--error')?.textContent).toContain(texto)
@@ -239,7 +239,7 @@ describe('Errores del servidor: el panel sigue, no hay aviso y la lista conserva
 
   it('un fallo de red al cerrar se explica sin jerga y se puede reintentar con éxito', async () => {
     responderRpc('cerrar_mes', null, new TypeError('Failed to fetch'))
-    const { router } = await abrirCierre('/cierre/2026-10', ['cierre'])
+    const { router } = await abrirCierre('/cierre/2026-10', ['finanzas'])
     await clic('Cerrar Oct 2026')
     expect(document.querySelector('.app-drawer .itu-note--error')?.textContent).toContain('No se pudo conectar con el servidor')
     expect(deshabilitado('Cerrar Oct 2026')).toBe(false)
@@ -251,7 +251,7 @@ describe('Errores del servidor: el panel sigue, no hay aviso y la lista conserva
 
   it('tras un rechazo por carrera (MES_YA_CERRADO) la lista del cierre se vuelve a pedir al servidor', async () => {
     responderRpc('cerrar_mes', null, { code: 'P0001', message: 'MES_YA_CERRADO', details: '2026-10' })
-    await abrirCierre('/cierre/2026-10', ['cierre'])
+    await abrirCierre('/cierre/2026-10', ['finanzas'])
     const antes = vi.mocked((await import('@/__tests__/apoyo/supabaseFalso')).supabaseFalso.from).mock.calls.filter((c) => c[0] === 'v_estado_cierre').length
     await clic('Cerrar Oct 2026')
     const despues = vi.mocked((await import('@/__tests__/apoyo/supabaseFalso')).supabaseFalso.from).mock.calls.filter((c) => c[0] === 'v_estado_cierre').length
