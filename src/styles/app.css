@@ -15,7 +15,8 @@ button { cursor: pointer; }
 .app-scen select { height: 36px; max-width: 280px; padding: 0 var(--space-8); border-radius: var(--radius-button); border: var(--border-width) solid var(--color-border-on-dark); background: var(--navy-700); color: var(--color-text-on-brand); font-size: 13px; }
 .app-scen select:focus-visible { outline: var(--border-width-focus) solid var(--color-border-focus); outline-offset: 1px; }
 .app-local { display: inline-flex; align-items: center; gap: var(--space-8); font-size: 12px; color: var(--color-text-on-brand); opacity: .9; }
-.itu-topbar__app, .itu-topbar__module, .app-scen span, .app-local { white-space: nowrap; }
+.app-version { font-size: 12px; color: var(--color-text-on-brand); opacity: .75; margin-left: calc(-1 * var(--space-8)); }
+.itu-topbar__app, .itu-topbar__module, .app-version, .app-scen span, .app-local { white-space: nowrap; }
 @media (max-width: 1200px) { .app-scen span { display: none; } }
 .app-local i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-text-accent-on-dark); }
 
@@ -222,7 +223,7 @@ select.itu-field__value { appearance: none; -webkit-appearance: none; cursor: po
 @media (max-width: 900px) {
   .itu-app__body { grid-template-columns: 1fr; }
   .app-burger { display: grid; }
-  .itu-topbar__app, .app-local { display: none; }
+  .itu-topbar__app, .app-version, .app-local { display: none; }
   .itu-sidenav { position: fixed; left: 0; top: 56px; bottom: 0; height: auto; z-index: 35; box-shadow: var(--elevacion-alta); transform: translateX(-100%); transition: transform .2s ease; }
   #app.nav-open .itu-sidenav { transform: none; }
   .itu-app__main { padding: var(--space-16); }

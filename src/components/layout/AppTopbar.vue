@@ -11,6 +11,9 @@ const route = useRoute()
 const router = useRouter()
 const sesion = useSesionStore()
 
+// Versión del build, p. ej. «v1.0.0 · 9f5563f»
+const versionApp = __COMMIT_APP__ ? `v${__VERSION_APP__} · ${__COMMIT_APP__}` : `v${__VERSION_APP__}`
+
 async function cerrarSesion(): Promise<void> {
   await sesion.salir()
   await router.replace({ name: 'ingresar' })
@@ -31,6 +34,7 @@ async function cerrarSesion(): Promise<void> {
     </button>
     <img class="itu-topbar__logo" :src="logo" alt="IT USA Services" />
     <span class="itu-topbar__app">Sistema financiero</span>
+    <span class="app-version" :title="'Versión ' + versionApp">{{ versionApp }}</span>
     <span class="itu-topbar__module">{{ route.meta.seccion }}</span>
     <div class="itu-topbar__right">
       <span class="app-usuario">{{ sesion.nombre }}</span>
