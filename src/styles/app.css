@@ -145,6 +145,25 @@ select.app-cin { min-width: 160px; }
 /* Formularios */
 .app-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-16); }
 .app-form .s2 { grid-column: span 2; }
+/* Pasos de un formulario por niveles (Categoría → Subcategoría → Conceptos) */
+.app-paso { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-16); padding-top: var(--space-16); border-top: 1px solid var(--color-border-default); }
+.app-paso:first-child { padding-top: 0; border-top: 0; }
+.app-form .app-sec.s2 { grid-column: 1 / -1; }
+.app-paso .s2, .app-paso__titulo { grid-column: span 2; }
+.app-paso__titulo { display: flex; align-items: center; gap: var(--space-8); margin: 0; font-size: 18px; font-weight: 700; color: var(--color-text-strong); }
+.app-paso__num { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--color-bg-brand); color: var(--color-text-on-brand); font-size: 14px; }
+.app-paso__meta { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--color-text-secondary); }
+.app-lista-conceptos { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-border-default); border-radius: var(--radius-card); }
+.app-lista-conceptos li { display: flex; align-items: center; gap: var(--space-12); padding: var(--space-8) var(--space-16); }
+.app-lista-conceptos li + li { border-top: 1px solid var(--color-border-default); }
+.app-lista-conceptos li.inactivo .app-lista-conceptos__nombre { color: var(--color-text-secondary); }
+.app-lista-conceptos__nombre { flex: 1; min-width: 0; color: var(--color-text-strong); }
+.app-lista-conceptos__nombre small { color: var(--color-text-secondary); }
+.app-lista-conceptos__acts { display: flex; gap: var(--space-8); }
+.app-fila-agregar { display: flex; align-items: flex-end; gap: var(--space-12); flex-wrap: wrap; }
+.app-fila-agregar > .itu-field { flex: 1 1 200px; min-width: 0; }
+.app-crear-concepto summary { cursor: pointer; color: var(--color-text-brand); font-weight: 600; padding: var(--space-4) 0; }
+.app-crear-concepto[open] summary { margin-bottom: var(--space-12); }
 .itu-field__box:focus-within { border: var(--border-width-focus) solid var(--color-border-focus); }
 .itu-field--error .itu-field__box:focus-within { border-color: var(--color-border-error); }
 .itu-field__value { width: 100%; }
@@ -232,6 +251,8 @@ select.itu-field__value { appearance: none; -webkit-appearance: none; cursor: po
   #app.nav-open .itu-sidenav { transform: none; }
   .itu-app__main { padding: var(--space-16); }
   .app-form { grid-template-columns: 1fr; } .app-form .s2 { grid-column: auto; }
+  .app-paso { grid-template-columns: 1fr; } .app-paso .s2, .app-paso__titulo { grid-column: auto; }
+  .app-lista-conceptos li { flex-wrap: wrap; }
   .app-dhead, .app-dbody { padding-left: var(--space-16); padding-right: var(--space-16); }
 }
 @media (max-width: 600px) {

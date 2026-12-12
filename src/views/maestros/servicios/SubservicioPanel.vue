@@ -5,7 +5,8 @@ import Campo from '@/components/form/Campo.vue'
 import PanelFormulario from '@/components/form/PanelFormulario.vue'
 import type { OpcionCampo } from '@/components/datos/tipos'
 import { usePermisos } from '@/composables/usePermisos'
-import { LINEAS } from '@/dominio/catalogos'
+import EtiquetaEstado from '@/components/datos/EtiquetaEstado.vue'
+import { LINEAS, TIPOS_SERVICIO } from '@/dominio/catalogos'
 import { traducirError } from '@/dominio/errores'
 import { conResumen, type Hallazgo } from '@/dominio/validacion'
 import { useAvisosStore } from '@/stores/avisos'
@@ -29,7 +30,14 @@ const OPCIONES_ESTADO: OpcionCampo[] = [
   { valor: 'inactivo', texto: 'Inactivo' },
 ]
 const original = computed(() => store.subservicios.find((s) => s.linea === props.linea && s.codigo === props.codigo))
-const usados = computed(() => store.filas.filter((s) => s.linea === props.linea && s.subservicio === props.codigo).length)
+/** Servicios (nivel 3, un tipo cada uno) que cuelgan de este subservicio, en el orden LA · LI · HW. */
+const ORDEN_TIPOS = Object.keys(TIPOS_SERVICIO)
+const tipos = computed(() =>
+  store.filas
+    .filter((s) => s.linea === props.linea && s.subservicio === props.codigo)
+    .sort((a, b) => ORDEN_TIPOS.indexOf(a.tipo) - ORDEN_TIPOS.indexOf(b.tipo)),
+)
+const usados = computed(() => tipos.value.length)
 
 function poblarSiHaceFalta(): void {
   if (poblado || !original.value) return
@@ -77,7 +85,7 @@ onMounted(async () => {
 
 <template>
   <PanelFormulario
-    :titulo="`Subservicio ${codigo}`"
+    :titulo="original ? `Subservicio ${original.nombre}` : `Subservicio ${codigo}`"
     kicker="Servicios"
     :hallazgos="hallazgos"
     :solo-lectura="soloLectura"
@@ -86,10 +94,37 @@ onMounted(async () => {
     @guardar="guardar"
     @cerrar="cerrar"
   >
-    <Campo id="sub-linea" :model-value="`${LINEAS[linea] ?? linea} (${linea})`" etiqueta="Línea" tipo="lectura" />
-    <Campo id="sub-codigo" :model-value="codigo" etiqueta="Código" tipo="lectura" />
-    <Campo id="sub-nombre" v-model="form.nombre" etiqueta="Nombre" requerido ancho2 :deshabilitado="soloLectura" />
-    <Campo id="sub-estado" v-model="form.estado" etiqueta="Estado" tipo="select" :opciones="OPCIONES_ESTADO" :deshabilitado="soloLectura" />
-    <Campo id="sub-servicios" :model-value="String(usados)" etiqueta="Servicios" tipo="lectura" />
+    <!-- Paso 1 · Línea de servicio (nivel 1) -->
+    <section class="app-paso s2" aria-labelledby="paso-linea">
+      <h3 id="paso-linea" class="app-paso__titulo"><span class="app-paso__num">1</span>Servicio</h3>
+      <Campo id="sub-linea" :model-value="`${LINEAS[linea] ?? linea} · ${linea}`" etiqueta="Línea de servicio" tipo="lectura" ancho2 />
+    </section>
+
+    <!-- Paso 2 · Subservicio (nivel 2): lo único editable de este panel -->
+    <section class="app-paso s2" aria-labelledby="paso-subservicio">
+      <h3 id="paso-subservicio" class="app-paso__titulo"><span class="app-paso__num">2</span>Subservicio</h3>
+      <Campo id="sub-codigo" :model-value="codigo" etiqueta="Código" tipo="lectura" />
+      <Campo id="sub-estado" v-model="form.estado" etiqueta="Estado" tipo="select" :opciones="OPCIONES_ESTADO" :deshabilitado="soloLectura" />
+      <Campo id="sub-nombre" v-model="form.nombre" etiqueta="Nombre" requerido ancho2 :deshabilitado="soloLectura" />
+    </section>
+
+    <!-- Paso 3 · Tipos (nivel 3): cada tipo es un servicio con su código completo -->
+    <section class="app-paso s2" aria-labelledby="paso-tipos">
+      <h3 id="paso-tipos" class="app-paso__titulo">
+        <span class="app-paso__num">3</span>Tipos
+        <small id="sub-servicios" class="app-paso__meta">{{ usados }} {{ usados === 1 ? 'servicio' : 'servicios' }}</small>
+      </h3>
+      <p v-if="usados === 0" class="itu-note s2"><span>Este subservicio aún no tiene servicios.</span></p>
+      <ul v-else class="app-lista-conceptos s2">
+        <li v-for="s in tipos" :key="s.codigo" :class="{ inactivo: !s.activo }">
+          <span class="app-lista-conceptos__nombre">{{ TIPOS_SERVICIO[s.tipo] ?? s.tipo }} <small>· {{ s.tipo }}</small></span>
+          <span class="app-lista-conceptos__nombre"><small>{{ s.codigo }}</small> {{ s.nombre }}</span>
+          <EtiquetaEstado :texto="s.activo ? 'activo' : 'inactivo'" />
+          <RouterLink class="itu-btn itu-btn--secondary itu-btn--s" :to="{ name: 'servicios-detalle', params: { codigo: s.codigo } }">
+            {{ soloLectura ? 'Ver' : 'Editar' }}
+          </RouterLink>
+        </li>
+      </ul>
+    </section>
   </PanelFormulario>
 </template>

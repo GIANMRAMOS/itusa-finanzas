@@ -65,30 +65,40 @@ async function crearYAgregar(): Promise<void> {
     await store.agregarConceptoACombinacion(props.categoriaGastoId, codigo)
   }, 'Concepto creado y agregado.')
   if (!error.value) {
-    nuevoCodigo.value = siguienteCodigo('C', store.conceptosGasto.map((c) => c.codigo))
+    codigoPropuesto = siguienteCodigo('C', store.conceptosGasto.map((c) => c.codigo))
+    nuevoCodigo.value = codigoPropuesto
     nuevoNombre.value = ''
   }
 }
 
-/** El concepto nuevo propone el siguiente código libre (el usuario puede cambiarlo). */
+/**
+ * El concepto nuevo propone el siguiente código libre (el usuario puede cambiarlo).
+ * Si el catálogo llega después, la propuesta se recalcula mientras el usuario no la haya editado.
+ */
+let codigoPropuesto = ''
 watch(
   () => store.conceptosGasto,
   (conceptos) => {
-    if (!nuevoCodigo.value) nuevoCodigo.value = siguienteCodigo('C', conceptos.map((c) => c.codigo))
+    if (nuevoCodigo.value && nuevoCodigo.value !== codigoPropuesto) return
+    codigoPropuesto = siguienteCodigo('C', conceptos.map((c) => c.codigo))
+    nuevoCodigo.value = codigoPropuesto
   },
   { immediate: true },
 )
 </script>
 
 <template>
-  <section class="app-sec" aria-labelledby="conceptos-titulo">
-    <h3 id="conceptos-titulo" class="itu-section-title">Conceptos (nivel 3)</h3>
-    <p v-if="propios.length === 0" class="itu-note"><span>Esta subcategoría no tiene conceptos.</span></p>
-    <ul v-else class="app-lista-conceptos">
-      <li v-for="c in propios" :key="c.concepto_codigo">
-        <span>{{ c.nombre }} · {{ c.concepto_codigo }}</span>
+  <section aria-labelledby="conceptos-titulo">
+    <h3 id="conceptos-titulo" class="app-paso__titulo">
+      <span class="app-paso__num">3</span>Conceptos
+      <small class="app-paso__meta">{{ propios.length }} {{ propios.length === 1 ? 'concepto' : 'conceptos' }}</small>
+    </h3>
+    <p v-if="propios.length === 0" class="itu-note s2"><span>Esta subcategoría no tiene conceptos.</span></p>
+    <ul v-else class="app-lista-conceptos s2">
+      <li v-for="c in propios" :key="c.concepto_codigo" :class="{ inactivo: !c.activo }">
+        <span class="app-lista-conceptos__nombre">{{ c.nombre }} <small>· {{ c.concepto_codigo }}</small></span>
         <EtiquetaEstado :texto="textoEstado(c.activo)" />
-        <template v-if="!soloLectura">
+        <span v-if="!soloLectura" class="app-lista-conceptos__acts">
           <button
             type="button"
             class="itu-btn itu-btn--secondary itu-btn--s"
@@ -105,28 +115,35 @@ watch(
           >
             Quitar
           </button>
-        </template>
+        </span>
       </li>
     </ul>
-    <div v-if="error" class="itu-note itu-note--error" role="alert">
+    <div v-if="error" class="itu-note itu-note--error s2" role="alert">
       <div>{{ error }}</div>
     </div>
     <template v-if="!soloLectura">
-      <Campo id="cat-concepto-existente" v-model="existente" etiqueta="Agregar un concepto existente" tipo="select" :opciones="opcionesExistentes" />
-      <button type="button" class="itu-btn itu-btn--secondary itu-btn--s" :disabled="trabajando || !existente" @click="agregarExistente">
-        Agregar concepto
-      </button>
-      <Campo id="cat-concepto-codigo" v-model="nuevoCodigo" etiqueta="Código del concepto nuevo" ayuda="Por ejemplo C248" />
-      <Campo id="cat-concepto-nombre" v-model="nuevoNombre" etiqueta="Nombre del concepto nuevo" />
-      <p v-for="h in hallazgosNuevo" :key="h.texto" class="itu-field__help">{{ h.texto }}</p>
-      <button
-        type="button"
-        class="itu-btn itu-btn--secondary itu-btn--s"
-        :disabled="trabajando || !nuevoNombre.trim() || hallazgosNuevo.length > 0"
-        @click="crearYAgregar"
-      >
-        Crear y agregar concepto
-      </button>
+      <div class="app-fila-agregar s2">
+        <Campo id="cat-concepto-existente" v-model="existente" etiqueta="Agregar un concepto del catálogo" tipo="select" :opciones="opcionesExistentes" />
+        <button type="button" class="itu-btn itu-btn--secondary" :disabled="trabajando || !existente" @click="agregarExistente">
+          Agregar concepto
+        </button>
+      </div>
+      <details class="app-crear-concepto s2">
+        <summary>¿No está en el catálogo? Crear un concepto nuevo</summary>
+        <div class="app-fila-agregar">
+          <Campo id="cat-concepto-codigo" v-model="nuevoCodigo" etiqueta="Código" ayuda="Por ejemplo C248" />
+          <Campo id="cat-concepto-nombre" v-model="nuevoNombre" etiqueta="Nombre" />
+          <button
+            type="button"
+            class="itu-btn itu-btn--secondary"
+            :disabled="trabajando || !nuevoNombre.trim() || hallazgosNuevo.length > 0"
+            @click="crearYAgregar"
+          >
+            Crear y agregar concepto
+          </button>
+        </div>
+        <p v-for="h in hallazgosNuevo" :key="h.texto" class="itu-field__help">{{ h.texto }}</p>
+      </details>
     </template>
   </section>
 </template>

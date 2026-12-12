@@ -169,80 +169,98 @@ onMounted(async () => {
     @guardar="guardar"
     @cerrar="cerrar"
   >
-    <Campo
-      v-if="esEdicion"
-      id="cat-categoria-lectura"
-      :model-value="original ? `${original.categoria} · ${original.categoria_codigo}` : ''"
-      etiqueta="Categoría"
-      tipo="lectura"
-      ayuda="Para cambiar su nombre usa «Editar categoría» en el listado."
-    />
-    <Campo
-      v-else
-      id="cat-categoria"
-      v-model="form.categoriaCodigo"
-      etiqueta="Categoría"
-      tipo="select"
-      :opciones="opcionesDeCategoria"
-      requerido
-      :deshabilitado="soloLectura"
-    />
-    <template v-if="form.categoriaCodigo === CATEGORIA_NUEVA">
-      <Campo id="cat-categoria-nueva-codigo" v-model="form.categoriaNuevaCodigo" etiqueta="Código de la nueva categoría" requerido ayuda="3 caracteres, por ejemplo GAD" :deshabilitado="soloLectura" />
-      <Campo id="cat-categoria-nueva" v-model="form.categoriaNuevaNombre" etiqueta="Nombre de la nueva categoría" requerido :deshabilitado="soloLectura" />
-    </template>
-    <Campo
-      v-if="esEdicion"
-      id="cat-sub-lectura"
-      :model-value="original ? `${original.subcategoria} · ${original.subcategoria_codigo}` : ''"
-      etiqueta="Subcategoría"
-      tipo="lectura"
-    />
-    <Campo
-      v-else
-      id="cat-sub"
-      v-model="form.subcategoriaCodigo"
-      etiqueta="Subcategoría"
-      tipo="select"
-      :opciones="opcionesDeSubcategoria"
-      requerido
-      :deshabilitado="soloLectura"
-    />
-    <template v-if="form.subcategoriaCodigo === SUBCATEGORIA_NUEVA">
-      <Campo id="cat-sub-nueva-codigo" v-model="form.subcategoriaNuevaCodigo" etiqueta="Código de la nueva subcategoría" requerido ayuda="Por ejemplo SUB047" :deshabilitado="soloLectura" />
-      <Campo id="cat-sub-nueva" v-model="form.subcategoriaNuevaNombre" etiqueta="Nombre de la nueva subcategoría" requerido :deshabilitado="soloLectura" />
-    </template>
-    <Campo v-if="original" id="cat-registros" :model-value="String(original.registros)" etiqueta="Registros" tipo="lectura" />
-    <Campo
-      id="cat-naturaleza"
-      v-model="form.naturaleza"
-      etiqueta="Naturaleza"
-      tipo="select"
-      :opciones="opcionesDeNaturaleza"
-      requerido
-      :deshabilitado="soloLectura"
-    />
-    <Campo
-      v-if="form.naturaleza === 'directo'"
-      id="cat-grupo"
-      v-model="form.grupo"
-      etiqueta="Grupo"
-      tipo="select"
-      :opciones="opcionesDeGrupo"
-      requerido
-      :deshabilitado="soloLectura"
-    />
-    <Campo v-else id="cat-grupo-lectura" model-value="Solo para directos" etiqueta="Grupo" tipo="lectura" />
-    <Campo
-      v-if="esEdicion"
-      id="cat-estado"
-      v-model="form.estado"
-      etiqueta="Estado"
-      tipo="select"
-      :opciones="OPCIONES_ESTADO"
-      :deshabilitado="soloLectura"
-    />
-    <ConceptosSubcategoria v-if="esEdicion && idActual !== null" :categoria-gasto-id="idActual" :solo-lectura="soloLectura" />
-    <ZonaEliminar tipo="subcategoria" :clave="idActual" :nombre="original?.subcategoria" @eliminado="alEliminar" />
+    <!-- Paso 1 · Categoría (nivel 1) -->
+    <section class="app-paso s2" aria-labelledby="paso-categoria">
+      <h3 id="paso-categoria" class="app-paso__titulo"><span class="app-paso__num">1</span>Categoría</h3>
+      <Campo
+        v-if="esEdicion"
+        id="cat-categoria-lectura"
+        ancho2
+        :model-value="original ? `${original.categoria} · ${original.categoria_codigo}` : ''"
+        etiqueta="Categoría"
+        tipo="lectura"
+        ayuda="Su nombre se cambia con «Editar categoría» en el listado."
+      />
+      <Campo
+        v-else
+        id="cat-categoria"
+        v-model="form.categoriaCodigo"
+        ancho2
+        etiqueta="Categoría"
+        tipo="select"
+        :opciones="opcionesDeCategoria"
+        requerido
+        :deshabilitado="soloLectura"
+      />
+      <template v-if="form.categoriaCodigo === CATEGORIA_NUEVA">
+        <Campo id="cat-categoria-nueva-codigo" v-model="form.categoriaNuevaCodigo" etiqueta="Código de la nueva categoría" requerido ayuda="3 caracteres, por ejemplo GAD" :deshabilitado="soloLectura" />
+        <Campo id="cat-categoria-nueva" v-model="form.categoriaNuevaNombre" etiqueta="Nombre de la nueva categoría" requerido :deshabilitado="soloLectura" />
+      </template>
+    </section>
+
+    <!-- Paso 2 · Subcategoría (nivel 2) y sus atributos -->
+    <section class="app-paso s2" aria-labelledby="paso-subcategoria">
+      <h3 id="paso-subcategoria" class="app-paso__titulo">
+        <span class="app-paso__num">2</span>Subcategoría
+        <small v-if="original" class="app-paso__meta">{{ original.registros }} egresos registrados</small>
+      </h3>
+      <Campo
+        v-if="esEdicion"
+        id="cat-sub-lectura"
+        ancho2
+        :model-value="original ? `${original.subcategoria} · ${original.subcategoria_codigo}` : ''"
+        etiqueta="Subcategoría"
+        tipo="lectura"
+      />
+      <Campo
+        v-else
+        id="cat-sub"
+        v-model="form.subcategoriaCodigo"
+        ancho2
+        etiqueta="Subcategoría"
+        tipo="select"
+        :opciones="opcionesDeSubcategoria"
+        requerido
+        :deshabilitado="soloLectura"
+      />
+      <template v-if="form.subcategoriaCodigo === SUBCATEGORIA_NUEVA">
+        <Campo id="cat-sub-nueva-codigo" v-model="form.subcategoriaNuevaCodigo" etiqueta="Código de la nueva subcategoría" requerido ayuda="Por ejemplo SUB047" :deshabilitado="soloLectura" />
+        <Campo id="cat-sub-nueva" v-model="form.subcategoriaNuevaNombre" etiqueta="Nombre de la nueva subcategoría" requerido :deshabilitado="soloLectura" />
+      </template>
+      <Campo
+        id="cat-naturaleza"
+        v-model="form.naturaleza"
+        etiqueta="Naturaleza"
+        tipo="select"
+        :opciones="opcionesDeNaturaleza"
+        requerido
+        :deshabilitado="soloLectura"
+      />
+      <!-- El grupo solo existe para costos directos: en los demás casos no se muestra. -->
+      <Campo
+        v-if="form.naturaleza === 'directo'"
+        id="cat-grupo"
+        v-model="form.grupo"
+        etiqueta="Grupo"
+        tipo="select"
+        :opciones="opcionesDeGrupo"
+        requerido
+        :deshabilitado="soloLectura"
+      />
+      <Campo
+        v-if="esEdicion"
+        id="cat-estado"
+        v-model="form.estado"
+        etiqueta="Estado"
+        tipo="select"
+        :opciones="OPCIONES_ESTADO"
+        :deshabilitado="soloLectura"
+      />
+    </section>
+
+    <!-- Paso 3 · Conceptos (nivel 3), solo al editar una combinación existente -->
+    <ConceptosSubcategoria v-if="esEdicion && idActual !== null" class="app-paso s2" :categoria-gasto-id="idActual" :solo-lectura="soloLectura" />
+
+    <ZonaEliminar class="s2" tipo="subcategoria" :clave="idActual" :nombre="original?.subcategoria" @eliminado="alEliminar" />
   </PanelFormulario>
 </template>
