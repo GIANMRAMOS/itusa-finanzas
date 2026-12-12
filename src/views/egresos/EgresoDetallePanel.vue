@@ -72,6 +72,7 @@ const filasAtributos = computed(() => {
   const filas: { atributo: string; valor: string }[] = [
     { atributo: 'Proveedor', valor: proveedor },
     { atributo: 'Categoría / subcategoría', valor: `${f.categoria} / ${f.subcategoria}` },
+    { atributo: 'Concepto', valor: f.concepto ?? '—' },
     { atributo: 'Naturaleza · grupo', valor: [NATURALEZA[f.naturaleza] ?? f.naturaleza, grupo].filter(Boolean).join(' · ') },
     { atributo: 'Cliente', valor: f.cliente_efectivo_nombre ?? '—' },
     { atributo: 'Referencia', valor: f.referencia ?? '—' },

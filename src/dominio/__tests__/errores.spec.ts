@@ -45,6 +45,11 @@ describe('traducirError: códigos de negocio (P0001)', () => {
     ['MONTO_NEGATIVO_SIN_DEVOLUCION', 'Un monto negativo solo es válido si marcas «Es una devolución».'],
     ['SUBCATEGORIA_NO_EXISTE', 'La subcategoría ya no existe. Recarga la lista.'],
     ['SUBCATEGORIA_INACTIVA', 'La subcategoría está inactiva.'],
+    ['CONCEPTO_NO_VALIDO', 'El concepto no pertenece a la subcategoría elegida. Elige otro o déjalo vacío.'],
+    ['CONCEPTO_INACTIVO', 'El concepto está inactivo para esta subcategoría: elige otro o déjalo vacío.'],
+    ['CATEGORIA_NO_EXISTE', 'La categoría no existe en el maestro. Créala primero en Categorías de gasto.'],
+    ['SUBCATEGORIA_MAESTRO_NO_EXISTE', 'La subcategoría no existe en el maestro. Créala primero en Categorías de gasto.'],
+    ['CATALOGO_CODIGO_AMBIGUO', 'Hay códigos de servicio que solo difieren en mayúsculas del catálogo.'],
     ['SUBCATEGORIA_OTRA_CATEGORIA', 'La subcategoría no pertenece a la categoría elegida.'],
     ['VINCULO_INVALIDO', 'Elige el tipo de vínculo.'],
     ['VINCULO_SIN_CLIENTE', 'Elige el cliente del vínculo.'],
@@ -213,6 +218,15 @@ describe('traducirError: códigos de Postgres y PostgREST', () => {
 
   it('un código desconocido da el mensaje genérico', () => {
     expect(traducirError({ code: 'XX999', message: 'boom' })).toBe(GENERICO)
+  })
+
+  it('un 23505 de la pareja categoría-subcategoría o del código de servicio sin distinguir mayúsculas da su texto', () => {
+    expect(traducirError({ code: '23505', message: 'duplicate key value violates unique constraint "categorias_gasto_combinacion_unica"' })).toBe(
+      'Esa subcategoría ya existe en esa categoría.',
+    )
+    expect(traducirError({ code: '23505', message: 'duplicate key value violates unique constraint "servicios_codigo_ci"' })).toBe(
+      'Ya existe un servicio con ese código (sin distinguir mayúsculas).',
+    )
   })
 
   it('un 23505 de proveedores_nombre_unico (en message o en details) da el texto del nombre repetido', () => {

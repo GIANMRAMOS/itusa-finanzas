@@ -24,7 +24,7 @@ let callbackAuth: CallbackAuth | null = null
 
 /** Última escritura (insert o update) hecha contra una tabla, para verificar el payload. */
 export interface EscrituraRegistrada {
-  tipo: 'insert' | 'update'
+  tipo: 'insert' | 'update' | 'delete'
   payload: unknown
   filtros: Array<[string, unknown]>
 }
@@ -50,7 +50,7 @@ function crearConstructor(tabla: string) {
   }
   // Los filtros se anotan solo en la escritura de ESTE constructor (una lectura posterior no los mezcla).
   let propia: EscrituraRegistrada | undefined
-  const registrar = (tipo: 'insert' | 'update', payload: unknown) => {
+  const registrar = (tipo: 'insert' | 'update' | 'delete', payload: unknown) => {
     propia = { tipo, payload, filtros: [] }
     escribio = true
     escrituras[tabla] = propia
@@ -77,6 +77,7 @@ function crearConstructor(tabla: string) {
     }),
     insert: vi.fn((payload: unknown) => registrar('insert', payload)),
     update: vi.fn((payload: unknown) => registrar('update', payload)),
+    delete: vi.fn(() => registrar('delete', null)),
     single: vi.fn(responder),
     maybeSingle: vi.fn(responder),
     // Permite hacer `await from(t).select().eq()`.

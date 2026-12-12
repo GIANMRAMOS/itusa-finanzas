@@ -8,9 +8,12 @@ import { usePermisos } from '@/composables/usePermisos'
 import { GRUPO, NATURALEZA } from '@/dominio/catalogos'
 import {
   CATEGORIA_NUEVA,
-  categoriaElegida,
+  SUBCATEGORIA_NUEVA,
+  categoriaCodigoElegido,
   formSubcategoriaVacio,
   grupoDeGuardado,
+  siguienteCodigo,
+  subcategoriaCodigoElegido,
   validarSubcategoria,
 } from '@/dominio/categoria'
 import { traducirError } from '@/dominio/errores'
@@ -18,6 +21,7 @@ import { OPCIONES_ESTADO, textoEstado } from '@/dominio/estadoActivo'
 import { conResumen } from '@/dominio/validacion'
 import { useAvisosStore } from '@/stores/avisos'
 import { useCategoriasStore } from '@/stores/maestros/categorias'
+import ConceptosSubcategoria from './ConceptosSubcategoria.vue'
 
 const props = defineProps<{ id?: string }>()
 
@@ -35,14 +39,22 @@ const guardando = ref(false)
 const errorServidor = ref<string | null>(null)
 let poblado = false
 
-const opcionesDeCategoria = computed(() => {
-  const nombres = [...new Set(store.filas.map((c) => c.categoria))].sort((a, b) => a.localeCompare(b))
-  return [
-    { valor: '', texto: 'Elige una categoría' },
-    ...nombres.map((n) => ({ valor: n, texto: n })),
-    { valor: CATEGORIA_NUEVA, texto: 'Nueva categoría…' },
-  ]
-})
+const opcionesDeCategoria = computed(() => [
+  { valor: '', texto: 'Elige una categoría' },
+  ...store.categoriasGasto
+    .filter((c) => c.activo)
+    .map((c) => ({ valor: c.codigo, texto: `${c.nombre} · ${c.codigo}` }))
+    .sort((a, b) => a.texto.localeCompare(b.texto, 'es')),
+  { valor: CATEGORIA_NUEVA, texto: 'Nueva categoría…' },
+])
+const opcionesDeSubcategoria = computed(() => [
+  { valor: '', texto: 'Elige una subcategoría' },
+  ...store.subcategoriasGasto
+    .filter((c) => c.activo)
+    .map((c) => ({ valor: c.codigo, texto: `${c.nombre} · ${c.codigo}` }))
+    .sort((a, b) => a.texto.localeCompare(b.texto, 'es')),
+  { valor: SUBCATEGORIA_NUEVA, texto: 'Nueva subcategoría…' },
+])
 const opcionesDeNaturaleza = Object.entries(NATURALEZA).map(([valor, texto]) => ({ valor, texto }))
 const opcionesDeGrupo = [
   { valor: '', texto: 'Elige un grupo' },
@@ -54,9 +66,8 @@ function poblarSiHaceFalta(): void {
   const fila = original.value
   if (!fila) return
   Object.assign(form, {
-    categoria: fila.categoria,
-    categoriaNueva: '',
-    subcategoria: fila.subcategoria,
+    categoriaCodigo: fila.categoria_codigo,
+    subcategoriaCodigo: fila.subcategoria_codigo,
     naturaleza: fila.naturaleza,
     grupo: fila.grupo ?? '',
     estado: textoEstado(fila.activo),
@@ -71,6 +82,15 @@ watch(
     if (naturaleza !== 'directo') form.grupo = ''
   },
 )
+// Un nivel nuevo propone el siguiente código libre (se puede cambiar).
+watch(
+  () => form.subcategoriaCodigo,
+  (valor) => {
+    if (valor === SUBCATEGORIA_NUEVA && !form.subcategoriaNuevaCodigo) {
+      form.subcategoriaNuevaCodigo = siguienteCodigo('SUB', store.subcategoriasGasto.map((s) => s.codigo))
+    }
+  },
+)
 
 const hallazgos = computed(() =>
   conResumen(
@@ -79,6 +99,7 @@ const hallazgos = computed(() =>
       store.filas,
       original.value ?? null,
       original.value ?? null,
+      { categorias: store.categoriasGasto, subcategorias: store.subcategoriasGasto },
     ),
   ),
 )
@@ -97,13 +118,26 @@ async function guardar(): Promise<void> {
   guardando.value = true
   errorServidor.value = null
   try {
-    await store.guardar(idActual.value, {
-      categoria: categoriaElegida(form),
-      subcategoria: form.subcategoria.trim(),
-      naturaleza: form.naturaleza,
-      grupo: grupoDeGuardado(form),
-      activo: form.estado === 'activo',
-    })
+    const grupo = grupoDeGuardado(form)
+    const activo = form.estado === 'activo'
+    if (idActual.value !== null) {
+      await store.guardar(idActual.value, { naturaleza: form.naturaleza, grupo, activo })
+    } else {
+      // Los niveles nuevos se crean antes que la combinación que los usa.
+      if (form.categoriaCodigo === CATEGORIA_NUEVA) {
+        await store.crearNivel('gasto_categorias', categoriaCodigoElegido(form), form.categoriaNuevaNombre.trim())
+      }
+      if (form.subcategoriaCodigo === SUBCATEGORIA_NUEVA) {
+        await store.crearNivel('gasto_subcategorias', subcategoriaCodigoElegido(form), form.subcategoriaNuevaNombre.trim())
+      }
+      await store.crear({
+        categoria_codigo: categoriaCodigoElegido(form),
+        subcategoria_codigo: subcategoriaCodigoElegido(form),
+        naturaleza: form.naturaleza,
+        grupo,
+        activo: true,
+      })
+    }
     avisos.mostrar('Subcategoría guardada.')
     cerrar()
   } catch (e) {
@@ -115,7 +149,11 @@ async function guardar(): Promise<void> {
 
 watch(() => store.filas, poblarSiHaceFalta)
 onMounted(async () => {
-  await store.cargar()
+  try {
+    await Promise.all([store.cargar(), store.cargarNiveles(), store.cargarConceptos()])
+  } catch (e) {
+    errorServidor.value = traducirError(e)
+  }
   poblarSiHaceFalta()
 })
 </script>
@@ -132,30 +170,49 @@ onMounted(async () => {
     @cerrar="cerrar"
   >
     <Campo
+      v-if="esEdicion"
+      id="cat-categoria-lectura"
+      :model-value="original ? `${original.categoria} · ${original.categoria_codigo}` : ''"
+      etiqueta="Categoría"
+      tipo="lectura"
+      ayuda="Para cambiar su nombre usa «Editar categoría» en el listado."
+    />
+    <Campo
+      v-else
       id="cat-categoria"
-      v-model="form.categoria"
+      v-model="form.categoriaCodigo"
       etiqueta="Categoría"
       tipo="select"
       :opciones="opcionesDeCategoria"
       requerido
       :deshabilitado="soloLectura"
     />
+    <template v-if="form.categoriaCodigo === CATEGORIA_NUEVA">
+      <Campo id="cat-categoria-nueva-codigo" v-model="form.categoriaNuevaCodigo" etiqueta="Código de la nueva categoría" requerido ayuda="3 caracteres, por ejemplo GAD" :deshabilitado="soloLectura" />
+      <Campo id="cat-categoria-nueva" v-model="form.categoriaNuevaNombre" etiqueta="Nombre de la nueva categoría" requerido :deshabilitado="soloLectura" />
+    </template>
     <Campo
-      v-if="form.categoria === CATEGORIA_NUEVA"
-      id="cat-categoria-nueva"
-      v-model="form.categoriaNueva"
-      etiqueta="Nombre de la nueva categoría"
+      v-if="esEdicion"
+      id="cat-sub-lectura"
+      :model-value="original ? `${original.subcategoria} · ${original.subcategoria_codigo}` : ''"
+      etiqueta="Subcategoría"
+      tipo="lectura"
+    />
+    <Campo
+      v-else
+      id="cat-sub"
+      v-model="form.subcategoriaCodigo"
+      etiqueta="Subcategoría"
+      tipo="select"
+      :opciones="opcionesDeSubcategoria"
       requerido
       :deshabilitado="soloLectura"
     />
-    <Campo
-      v-else-if="original"
-      id="cat-registros"
-      :model-value="String(original.registros)"
-      etiqueta="Registros"
-      tipo="lectura"
-    />
-    <Campo id="cat-sub" v-model="form.subcategoria" etiqueta="Subcategoría" requerido :deshabilitado="soloLectura" />
+    <template v-if="form.subcategoriaCodigo === SUBCATEGORIA_NUEVA">
+      <Campo id="cat-sub-nueva-codigo" v-model="form.subcategoriaNuevaCodigo" etiqueta="Código de la nueva subcategoría" requerido ayuda="Por ejemplo SUB047" :deshabilitado="soloLectura" />
+      <Campo id="cat-sub-nueva" v-model="form.subcategoriaNuevaNombre" etiqueta="Nombre de la nueva subcategoría" requerido :deshabilitado="soloLectura" />
+    </template>
+    <Campo v-if="original" id="cat-registros" :model-value="String(original.registros)" etiqueta="Registros" tipo="lectura" />
     <Campo
       id="cat-naturaleza"
       v-model="form.naturaleza"
@@ -185,6 +242,7 @@ onMounted(async () => {
       :opciones="OPCIONES_ESTADO"
       :deshabilitado="soloLectura"
     />
+    <ConceptosSubcategoria v-if="esEdicion && idActual !== null" :categoria-gasto-id="idActual" :solo-lectura="soloLectura" />
     <ZonaEliminar tipo="subcategoria" :clave="idActual" :nombre="original?.subcategoria" @eliminado="alEliminar" />
   </PanelFormulario>
 </template>

@@ -155,13 +155,21 @@ describe('Clientes: alta y edición (CP-05.1.1, 05.1.3, 05.1.5)', () => {
 describe('Servicios (CP-05.3.1, 05.3.5)', () => {
   it('alta de CI:BK:LA: deduce la línea, inserta y avisa', async () => {
     responderTabla('servicios', [])
-    responderTabla('servicios', [])
+    responderTabla('subservicios', [])
     await abrirMaestro('/maestros/servicios/nuevo', ['admin'])
-    await escribir('#srv-codigo', 'ci:bk:la')
+    await escribir('#srv-linea-sel', 'CI')
+    await escribir('#srv-subservicio', '__nuevo__')
+    await escribir('#srv-sub-codigo', 'BK')
+    await escribir('#srv-sub-nombre', 'Backup')
+    await escribir('#srv-tipo', 'LA')
     await escribir('#srv-nombre', 'Restauración de respaldo')
     await escribir('#srv-precio', '350')
     expect(document.body.textContent).toContain('Cloud IT Services for Business · Mano de obra')
     await clic('Guardar')
+    expect(ultimaEscritura('subservicios')).toMatchObject({
+      tipo: 'insert',
+      payload: { linea: 'CI', codigo: 'BK', nombre: 'Backup' },
+    })
     expect(ultimaEscritura('servicios')).toMatchObject({
       tipo: 'insert',
       payload: { codigo: 'CI:BK:LA', nombre: 'Restauración de respaldo', unidad: 'Servicio', precio_ref: 350, notas: null },
@@ -169,9 +177,24 @@ describe('Servicios (CP-05.3.1, 05.3.5)', () => {
     expect(avisoActual()).toBe('Servicio CI:BK:LA guardado.')
   })
 
+  it('A1: el alta con un subservicio existente de 3 caracteres con minúscula compone IN:NSu:LA', async () => {
+    await abrirMaestro('/maestros/servicios/nuevo', ['admin'])
+    await escribir('#srv-linea-sel', 'IN')
+    await escribir('#srv-subservicio', 'NSu')
+    await escribir('#srv-tipo', 'LA')
+    await escribir('#srv-nombre', 'Network Support · Mano de obra')
+    await escribir('#srv-precio', '95')
+    expect(document.body.textContent).toContain('IN:NSu:LA')
+    await clic('Guardar')
+    expect(ultimaEscritura('servicios')).toMatchObject({ tipo: 'insert', payload: { codigo: 'IN:NSu:LA' } })
+    expect(ultimaEscritura('subservicios')).toBeUndefined()
+  })
+
   it('un código repetido bloquea Guardar con el texto exacto', async () => {
     await abrirMaestro('/maestros/servicios/nuevo', ['admin'])
-    await escribir('#srv-codigo', 'MI:HD:LA')
+    await escribir('#srv-linea-sel', 'MI')
+    await escribir('#srv-subservicio', 'HD')
+    await escribir('#srv-tipo', 'LA')
     await escribir('#srv-nombre', 'Otro servicio')
     await escribir('#srv-precio', '10')
     expect(textoValidacion()).toContain('El código MI:HD:LA ya existe.')
@@ -184,6 +207,20 @@ describe('Servicios (CP-05.3.1, 05.3.5)', () => {
     await w.findAll('.itu-chip').find((c) => c.text() === 'Network Cabling (NC)')!.trigger('click')
     expect(w.findAll('tbody tr')).toHaveLength(1)
     expect(w.find('tbody').text()).toContain('NC:CB:LA')
+  })
+
+  it('el listado agrupa por línea (una sección por línea) y muestra el nombre del subservicio', async () => {
+    const { w } = await abrirMaestro('/maestros/servicios', ['finanzas'])
+    const titulos = w.findAll('.itu-section-title').map((t) => t.text())
+    expect(titulos).toEqual(['Managed IT Services for Business (MI)', 'Network Cabling Services for Business (NC)'])
+    expect(w.text()).toContain('Help Desk · HD')
+    expect(w.text()).toContain('Cableado · CB')
+  })
+
+  it('el chip Inactivos oculta las secciones sin servicios', async () => {
+    const { w } = await abrirMaestro('/maestros/servicios', ['finanzas'])
+    await w.findAll('.itu-chip').find((c) => c.text() === 'Inactivos')!.trigger('click')
+    expect(w.findAll('.itu-section-title')).toHaveLength(0)
   })
 })
 
@@ -337,7 +374,7 @@ describe('Categorías de gasto (CP-06.2.1, 06.2.4 aviso D6)', () => {
     await clic('Guardar')
     expect(ultimaEscritura('categorias_gasto')).toMatchObject({
       tipo: 'update',
-      payload: { categoria: 'Compras', subcategoria: 'Hardware', naturaleza: 'general', grupo: null },
+      payload: { naturaleza: 'general', grupo: null, activo: true },
       filtros: [['id', 1]],
     })
     expect(avisoActual()).toBe('Subcategoría guardada.')
@@ -345,8 +382,8 @@ describe('Categorías de gasto (CP-06.2.1, 06.2.4 aviso D6)', () => {
 
   it('nueva subcategoría directa sin grupo bloquea Guardar (CP-06.2.2)', async () => {
     await abrirMaestro('/maestros/categorias/nueva', ['admin'])
-    await escribir('#cat-categoria', 'Compras')
-    await escribir('#cat-sub', 'Viáticos de proyecto')
+    await escribir('#cat-categoria', 'GCO')
+    await escribir('#cat-sub', 'SUB002')
     expect(textoValidacion()).toContain('Una subcategoría directa necesita grupo.')
     expect(boton('Guardar')?.disabled).toBe(true)
     await escribir('#cat-grupo', 'otros_directos')
@@ -355,9 +392,40 @@ describe('Categorías de gasto (CP-06.2.1, 06.2.4 aviso D6)', () => {
 
   it('subcategoría repetida (CP-06.2.3)', async () => {
     await abrirMaestro('/maestros/categorias/nueva', ['admin'])
-    await escribir('#cat-categoria', 'Compras')
-    await escribir('#cat-sub', 'hardware')
-    expect(textoValidacion()).toContain('La subcategoría «hardware» ya existe.')
+    await escribir('#cat-categoria', 'GCO')
+    await escribir('#cat-sub', 'SUB001')
+    expect(textoValidacion()).toContain('Esa subcategoría ya existe en esa categoría.')
+  })
+
+  it('la misma subcategoría bajo otra categoría es válida (SUB001 en Gastos Administrativos)', async () => {
+    await abrirMaestro('/maestros/categorias/nueva', ['admin'])
+    await escribir('#cat-categoria', 'GAD')
+    await escribir('#cat-sub', 'SUB001')
+    await escribir('#cat-grupo', 'hardware_materiales')
+    expect(textoValidacion()).not.toContain('ya existe')
+    expect(boton('Guardar')?.disabled).toBe(false)
+    await clic('Guardar')
+    expect(ultimaEscritura('categorias_gasto')).toMatchObject({
+      tipo: 'insert',
+      payload: { categoria_codigo: 'GAD', subcategoria_codigo: 'SUB001', naturaleza: 'directo', grupo: 'hardware_materiales' },
+    })
+  })
+
+  it('el listado agrupa por categoría y muestra el número de conceptos', async () => {
+    const { w } = await abrirMaestro('/maestros/categorias', ['finanzas'])
+    expect(w.findAll('.itu-section-title').map((t) => t.text())).toEqual(['Compras · GCO'])
+    expect(w.find('tbody').text()).toContain('SUB001')
+  })
+
+  it('el panel de edición lista los conceptos de la combinación y agrega uno existente', async () => {
+    await abrirMaestro('/maestros/categorias/1', ['admin'])
+    expect(document.body.textContent).toContain('Amazon · C001')
+    await escribir('#cat-concepto-existente', 'C002')
+    await clic('Agregar concepto')
+    expect(ultimaEscritura('categoria_gasto_conceptos')).toMatchObject({
+      tipo: 'insert',
+      payload: { categoria_gasto_id: 1, concepto_codigo: 'C002' },
+    })
   })
 })
 

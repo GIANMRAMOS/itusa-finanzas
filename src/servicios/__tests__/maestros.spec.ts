@@ -6,10 +6,27 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reiniciarSupabaseFalso, responderRpc, responderTabla, supabaseFalso, ultimaEscritura } from '@/__tests__/apoyo/supabaseFalso'
 import { traducirError } from '@/dominio/errores'
-import { actualizarSubcategoria, crearSubcategoria, listarCategorias } from '../categorias'
+import {
+  actualizarNivelGasto,
+  actualizarSubcategoria,
+  agregarConcepto,
+  cambiarEstadoConcepto,
+  crearNivelGasto,
+  crearSubcategoria,
+  listarCategorias,
+  listarConceptosCombinaciones,
+  quitarConcepto,
+} from '../categorias'
 import { actualizarContrato, crearContrato, listarContratos } from '../contratos'
 import { actualizarProyecto, crearProyecto, listarProyectos } from '../proyectos'
-import { actualizarServicio, crearServicio, listarServicios } from '../servicios'
+import {
+  actualizarServicio,
+  actualizarSubservicio,
+  crearServicio,
+  crearSubservicio,
+  listarServicios,
+  listarSubservicios,
+} from '../servicios'
 import { actualizarTecnico, crearTecnico, listarTecnicos } from '../tecnicos'
 import { fechaHoy, guardarParametros, leerParametros } from '../parametros'
 
@@ -106,16 +123,65 @@ describe('técnicos', () => {
 })
 
 describe('categorías de gasto', () => {
-  const datos = { categoria: 'Proyectos', subcategoria: 'Viáticos de proyecto', naturaleza: 'directo', grupo: 'otros_directos', activo: true }
-  it('crear y actualizar contra categorias_gasto', async () => {
+  const datos = { categoria_codigo: 'GPR', subcategoria_codigo: 'SUB047', naturaleza: 'directo', grupo: 'otros_directos', activo: true }
+  it('crear y actualizar contra categorias_gasto (los textos salen del maestro de niveles)', async () => {
     await crearSubcategoria(datos)
     expect(ultimaEscritura('categorias_gasto')).toMatchObject({ tipo: 'insert', payload: datos })
-    await actualizarSubcategoria(1, { ...datos, naturaleza: 'general', grupo: null })
+    await actualizarSubcategoria(1, { naturaleza: 'general', grupo: null, activo: true })
     expect(ultimaEscritura('categorias_gasto')).toMatchObject({ tipo: 'update', payload: { grupo: null }, filtros: [['id', 1]] })
   })
   it('listar lee v_categorias', async () => {
     responderTabla('v_categorias', [{ id: 1 }])
     expect(await listarCategorias()).toEqual([{ id: 1 }])
+  })
+})
+
+describe('subservicios (nivel 2 de servicios)', () => {
+  it('crear y actualizar contra subservicios, con la clave (línea, código)', async () => {
+    await crearSubservicio('IN', 'NSu', 'Network Support')
+    expect(ultimaEscritura('subservicios')).toMatchObject({ tipo: 'insert', payload: { linea: 'IN', codigo: 'NSu', nombre: 'Network Support' } })
+    await actualizarSubservicio('IN', 'NSu', { nombre: 'Network Support 24/7', activo: false })
+    expect(ultimaEscritura('subservicios')).toMatchObject({
+      tipo: 'update',
+      payload: { nombre: 'Network Support 24/7', activo: false },
+      filtros: [['linea', 'IN'], ['codigo', 'NSu']],
+    })
+  })
+  it('listar lee la tabla subservicios', async () => {
+    responderTabla('subservicios', [{ linea: 'IN', codigo: 'NSu', nombre: 'Network Support', activo: true }])
+    expect(await listarSubservicios()).toHaveLength(1)
+  })
+})
+
+describe('niveles y conceptos de gasto (tres niveles)', () => {
+  it('crear y renombrar un nivel contra su tabla', async () => {
+    await crearNivelGasto('gasto_conceptos', 'C248', 'Nuevo concepto')
+    expect(ultimaEscritura('gasto_conceptos')).toMatchObject({ tipo: 'insert', payload: { codigo: 'C248', nombre: 'Nuevo concepto' } })
+    await actualizarNivelGasto('gasto_categorias', 'GAD', { nombre: 'Gastos Admin', activo: true })
+    expect(ultimaEscritura('gasto_categorias')).toMatchObject({ tipo: 'update', filtros: [['codigo', 'GAD']] })
+  })
+  it('agregar, cambiar de estado y quitar un concepto de una combinación', async () => {
+    await agregarConcepto(7, 'C057')
+    expect(ultimaEscritura('categoria_gasto_conceptos')).toMatchObject({ tipo: 'insert', payload: { categoria_gasto_id: 7, concepto_codigo: 'C057' } })
+    await cambiarEstadoConcepto(7, 'C057', false)
+    expect(ultimaEscritura('categoria_gasto_conceptos')).toMatchObject({
+      tipo: 'update',
+      payload: { activo: false },
+      filtros: [['categoria_gasto_id', 7], ['concepto_codigo', 'C057']],
+    })
+    await quitarConcepto(7, 'C057')
+    expect(ultimaEscritura('categoria_gasto_conceptos')).toMatchObject({
+      tipo: 'delete',
+      filtros: [['categoria_gasto_id', 7], ['concepto_codigo', 'C057']],
+    })
+  })
+  it('listar los conceptos aplana el nombre del concepto embebido', async () => {
+    responderTabla('categoria_gasto_conceptos', [
+      { categoria_gasto_id: 7, concepto_codigo: 'C057', activo: true, gasto_conceptos: { nombre: 'Amazon', activo: false } },
+    ])
+    expect(await listarConceptosCombinaciones()).toEqual([
+      { categoria_gasto_id: 7, concepto_codigo: 'C057', activo: true, nombre: 'Amazon', concepto_activo: false },
+    ])
   })
 })
 

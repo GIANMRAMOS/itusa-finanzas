@@ -10,7 +10,7 @@ import PanelLateral from '@/components/layout/PanelLateral.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import { GRUPO, NATURALEZA } from '@/dominio/catalogos'
 import { formatoMoneda } from '@/dominio/dinero'
-import { formEgresoVacio, validarEgreso, type FormEgreso } from '@/dominio/egreso'
+import { conceptosOfrecibles, formEgresoVacio, validarEgreso, type FormEgreso } from '@/dominio/egreso'
 import { traducirError } from '@/dominio/errores'
 import {
   buscarProveedores,
@@ -113,11 +113,27 @@ const opcionesSubcategoria = computed<OpcionCampo[]>(() => [
     .map((c) => ({ valor: String(c.id), texto: c.subcategoria })),
 ])
 
-/** Al cambiar la categoría, la subcategoría anterior ya no aplica. */
+/** Al cambiar la categoría, la subcategoría y el concepto anteriores ya no aplican. */
 function cambiarCategoria(categoria: string): void {
   form.categoria = categoria
   form.subcategoriaId = ''
+  form.conceptoCodigo = ''
 }
+
+/** Conceptos activos de la subcategoría elegida (opcional, DC-4). */
+const conceptos = computed(() => (subcategoria.value ? conceptosOfrecibles(categorias.conceptosCombinaciones, subcategoria.value.id) : []))
+const opcionesConcepto = computed<OpcionCampo[]>(() => [
+  { valor: '', texto: conceptos.value.length > 0 ? 'Sin concepto' : 'Sin conceptos' },
+  ...conceptos.value.map((c) => ({ valor: c.concepto_codigo, texto: c.nombre })),
+])
+
+// Cambiar de subcategoría limpia el concepto.
+watch(
+  () => form.subcategoriaId,
+  () => {
+    form.conceptoCodigo = ''
+  },
+)
 
 const naturalezaTexto = computed(() => (subcategoria.value ? (NATURALEZA[subcategoria.value.naturaleza] ?? subcategoria.value.naturaleza) : '—'))
 const grupoTexto = computed(() => {
@@ -139,6 +155,7 @@ function armarDatos(): DatosEgresoRpc {
     devolucion: form.devolucion,
     subcategoria_id: form.subcategoriaId ? Number(form.subcategoriaId) : null,
     categoria: form.categoria,
+    concepto_codigo: form.conceptoCodigo || null,
   }
 }
 
@@ -245,6 +262,14 @@ onUnmounted(() => {
           tipo="select"
           :opciones="opcionesSubcategoria"
           requerido
+        />
+        <Campo
+          id="egr-concepto"
+          v-model="form.conceptoCodigo"
+          etiqueta="Concepto (opcional)"
+          tipo="select"
+          :opciones="opcionesConcepto"
+          :deshabilitado="conceptos.length === 0"
         />
         <Campo id="egr-naturaleza" :model-value="naturalezaTexto" etiqueta="Naturaleza" tipo="lectura" ayuda="Se deduce de la subcategoría" />
         <Campo id="egr-grupo" :model-value="grupoTexto" etiqueta="Grupo" tipo="lectura" />

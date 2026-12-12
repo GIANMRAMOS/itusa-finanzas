@@ -3,7 +3,7 @@
  * o código), elegidas por el usuario o pendientes, con sugerencias.
  */
 import { normalizar, normalizarComoBd, sonParecidos } from '../../texto'
-import { REGEX_CODIGO } from '../../servicio'
+import { normalizarCodigo, REGEX_CODIGO } from '../../servicio'
 import type {
   AliasServicioCarga,
   ClienteCarga,
@@ -81,7 +81,8 @@ export function resolverServicios(
   return productosQbo.map((productoQbo): CorrespondenciaServicio => {
     const texto = productoQbo.trim()
     const normalizado = normalizarComoBd(texto)
-    const porCodigo = servicios.find((s) => s.codigo === texto.toUpperCase())
+    // El código se compara sin distinguir mayúsculas: IN:NSu:LA y in:nsu:la son el mismo servicio.
+    const porCodigo = servicios.find((s) => s.codigo.toUpperCase() === texto.toUpperCase())
     if (porCodigo) return { productoQbo, estado: 'automatica', servicio: porCodigo, via: 'codigo', sugeridos: [] }
     const alias = aliasServicios.find((a) => normalizarComoBd(a.alias) === normalizado)
     const porAlias = alias ? servicios.find((s) => s.codigo === alias.servicioCodigo) : undefined
@@ -89,7 +90,7 @@ export function resolverServicios(
     const codigoElegido = elegidos[productoQbo]
     const elegido = codigoElegido === undefined ? undefined : servicios.find((s) => s.codigo === codigoElegido)
     if (elegido) return { productoQbo, estado: 'elegida', servicio: elegido, via: 'elegido', sugeridos: [] }
-    if (REGEX_CODIGO.test(texto.toUpperCase())) {
+    if (REGEX_CODIGO.test(normalizarCodigo(texto)) || REGEX_CODIGO.test(texto.toUpperCase())) {
       return { productoQbo, estado: 'inexistente', servicio: null, via: null, sugeridos: [] }
     }
     return {

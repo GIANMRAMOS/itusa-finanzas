@@ -64,6 +64,7 @@ export const useEgresosStore = defineStore('egresos', () => {
   async function cargarApoyo(): Promise<void> {
     await Promise.all([
       categorias.cargar(),
+      categorias.cargarConceptos(),
       proveedores.cargar(),
       clientes.cargar(),
       contratos.cargar(),
@@ -85,6 +86,7 @@ export const useEgresosStore = defineStore('egresos', () => {
       hoy,
       periodos: periodos.filas,
       categorias: categorias.filas,
+      conceptos: categorias.conceptosCombinaciones,
       egresos: filas.value,
       umbral,
       proveedores: proveedores.filas,

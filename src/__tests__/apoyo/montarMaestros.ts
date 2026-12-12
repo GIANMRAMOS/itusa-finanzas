@@ -17,6 +17,7 @@ import PersonalView from '@/views/maestros/PersonalView.vue'
 import ProveedoresView from '@/views/maestros/ProveedoresView.vue'
 import ProyectosView from '@/views/maestros/ProyectosView.vue'
 import ServiciosView from '@/views/maestros/ServiciosView.vue'
+import NivelGastoPanel from '@/views/maestros/categorias/NivelGastoPanel.vue'
 import SubcategoriaPanel from '@/views/maestros/categorias/SubcategoriaPanel.vue'
 import ClienteDetallePanel from '@/views/maestros/clientes/ClienteDetallePanel.vue'
 import ClienteFormPanel from '@/views/maestros/clientes/ClienteFormPanel.vue'
@@ -26,6 +27,7 @@ import ProveedorPanel from '@/views/maestros/proveedores/ProveedorPanel.vue'
 import ProyectoDetallePanel from '@/views/maestros/proyectos/ProyectoDetallePanel.vue'
 import ProyectoFormPanel from '@/views/maestros/proyectos/ProyectoFormPanel.vue'
 import ServicioPanel from '@/views/maestros/servicios/ServicioPanel.vue'
+import SubservicioPanel from '@/views/maestros/servicios/SubservicioPanel.vue'
 
 export const CLIENTES = [
   { id: 1, codigo: 'C001', nombre: 'Reardon Yacht', tipo: 'recurrente', estado: 'activo', industria: null, contacto: null, correo: null, notas: null, migrado: false, alias: [], facturas: 4, facturado: 8000 },
@@ -34,8 +36,14 @@ export const CLIENTES = [
 ]
 
 export const SERVICIOS = [
-  { codigo: 'MI:HD:LA', linea: 'MI', tipo: 'LA', nombre: 'Mesa de ayuda', unidad: 'Mes', precio_ref: 1200, notas: null, activo: true },
-  { codigo: 'NC:CB:LA', linea: 'NC', tipo: 'LA', nombre: 'Cableado estructurado', unidad: 'Punto', precio_ref: 90, notas: null, activo: true },
+  { codigo: 'MI:HD:LA', linea: 'MI', tipo: 'LA', subservicio: 'HD', nombre: 'Mesa de ayuda', unidad: 'Mes', precio_ref: 1200, notas: null, activo: true },
+  { codigo: 'NC:CB:LA', linea: 'NC', tipo: 'LA', subservicio: 'CB', nombre: 'Cableado estructurado', unidad: 'Punto', precio_ref: 90, notas: null, activo: true },
+]
+
+export const SUBSERVICIOS = [
+  { linea: 'MI', codigo: 'HD', nombre: 'Help Desk', activo: true },
+  { linea: 'NC', codigo: 'CB', nombre: 'Cableado', activo: true },
+  { linea: 'IN', codigo: 'NSu', nombre: 'Network Support', activo: true },
 ]
 
 export const CONTRATOS = [
@@ -52,7 +60,20 @@ export const TECNICOS = [
 ]
 
 export const CATEGORIAS = [
-  { id: 1, categoria: 'Compras', subcategoria: 'Hardware', naturaleza: 'directo', grupo: 'hardware_materiales', activo: true, registros: 3, monto_aprobado: 4500, abiertos_n: 2, abiertos_monto: 1500, abiertos_vinculados: 1 },
+  { id: 1, categoria: 'Compras', categoria_codigo: 'GCO', subcategoria: 'Hardware', subcategoria_codigo: 'SUB001', conceptos_n: 1, naturaleza: 'directo', grupo: 'hardware_materiales', activo: true, registros: 3, monto_aprobado: 4500, abiertos_n: 2, abiertos_monto: 1500, abiertos_vinculados: 1 },
+]
+
+export const CATEGORIAS_GASTO = [
+  { codigo: 'GCO', nombre: 'Compras', activo: true },
+  { codigo: 'GAD', nombre: 'Gastos Administrativos', activo: true },
+]
+export const SUBCATEGORIAS_GASTO = [
+  { codigo: 'SUB001', nombre: 'Hardware', activo: true },
+  { codigo: 'SUB002', nombre: 'Licencias', activo: true },
+]
+export const CONCEPTOS_GASTO = [
+  { codigo: 'C001', nombre: 'Amazon', activo: true },
+  { codigo: 'C002', nombre: 'Dell', activo: true },
 ]
 
 export const PARAMETROS = { umbral: 1000, alerta_dias: 30, migrado_hasta: '2026-08-01', actualizado_en: '2026-12-01T00:00:00Z' }
@@ -61,10 +82,15 @@ export const PARAMETROS = { umbral: 1000, alerta_dias: 30, migrado_hasta: '2026-
 export function datosDeMaestros(): void {
   responderTabla('v_clientes_listado', CLIENTES)
   responderTabla('servicios', SERVICIOS)
+  responderTabla('subservicios', SUBSERVICIOS)
   responderTabla('v_contratos', CONTRATOS)
   responderTabla('v_proyectos', PROYECTOS)
   responderTabla('tecnicos', TECNICOS)
   responderTabla('v_categorias', CATEGORIAS)
+  responderTabla('gasto_categorias', CATEGORIAS_GASTO)
+  responderTabla('gasto_subcategorias', SUBCATEGORIAS_GASTO)
+  responderTabla('gasto_conceptos', CONCEPTOS_GASTO)
+  responderTabla('categoria_gasto_conceptos', [{ categoria_gasto_id: 1, concepto_codigo: 'C001', activo: true, gasto_conceptos: { nombre: 'Amazon', activo: true } }])
   responderTabla('parametros', PARAMETROS)
   responderTabla('v_proveedores', PROVEEDORES)
   responderTabla('proveedores', null)
@@ -93,6 +119,7 @@ export async function abrirMaestro(ruta: string, roles: string[]): Promise<{ w: 
     servicios: ServiciosView,
     'servicios-nuevo': ServicioPanel,
     'servicios-detalle': ServicioPanel,
+    'servicios-subservicio': SubservicioPanel,
     contratos: ContratosView,
     'contratos-nuevo': ContratoPanel,
     'contratos-detalle': ContratoPanel,
@@ -106,6 +133,7 @@ export async function abrirMaestro(ruta: string, roles: string[]): Promise<{ w: 
     categorias: CategoriasView,
     'categorias-nueva': SubcategoriaPanel,
     'categorias-detalle': SubcategoriaPanel,
+    'categorias-nivel': NivelGastoPanel,
     proveedores: ProveedoresView,
     'proveedores-nuevo': ProveedorPanel,
     'proveedores-detalle': ProveedorPanel,

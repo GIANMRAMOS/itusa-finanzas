@@ -21,6 +21,9 @@ export interface FilaEgreso {
   subcategoria_id: number
   categoria: string
   subcategoria: string
+  /** Concepto (nivel 3) opcional. */
+  concepto_codigo: string | null
+  concepto: string | null
   /** Naturaleza efectiva (la congelada en el cierre, si existe). */
   naturaleza: string
   grupo: string | null
@@ -69,18 +72,21 @@ export interface DatosEgresoRpc {
   devolucion: boolean
   subcategoria_id: number | null
   categoria: string | null
+  /** Concepto (nivel 3) opcional de la subcategoría elegida. */
+  concepto_codigo?: string | null
 }
 
 export type VinculoEgresoRpc =
   | { modo: 'referencia'; cliente_id: number | null; contrato_id: number | null; proyecto_id: number | null }
   | { modo: 'ninguno' }
 
-function prepararDatos(datos: DatosEgresoRpc): DatosEgresoRpc {
+function prepararDatos({ concepto_codigo: conceptoCodigo, ...datos }: DatosEgresoRpc): DatosEgresoRpc {
   return {
     ...datos,
     descripcion: textoONulo(datos.descripcion),
     monto: numeroParaBd(datos.monto) ?? '',
     categoria: textoONulo(datos.categoria),
+    ...(conceptoCodigo ? { concepto_codigo: conceptoCodigo } : {}),
   }
 }
 

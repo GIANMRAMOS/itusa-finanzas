@@ -124,6 +124,13 @@ export const rutas: RouteRecordRaw[] = [
             meta: { titulo: 'Nuevo servicio', seccion: 'Maestros', panel: true, roles: ['admin'] },
           },
           {
+            path: 'subservicio/:linea/:codigo',
+            name: 'servicios-subservicio',
+            component: () => import('@/views/maestros/servicios/SubservicioPanel.vue'),
+            props: true,
+            meta: { titulo: 'Subservicio', seccion: 'Maestros', panel: true },
+          },
+          {
             path: ':codigo',
             name: 'servicios-detalle',
             component: () => import('@/views/maestros/servicios/ServicioPanel.vue'),
@@ -217,6 +224,13 @@ export const rutas: RouteRecordRaw[] = [
             component: () => import('@/views/maestros/categorias/SubcategoriaPanel.vue'),
             props: true,
             meta: { titulo: 'Nueva subcategoría', seccion: 'Maestros', panel: true, roles: ['admin'] },
+          },
+          {
+            path: 'nivel/:tipo/:codigo',
+            name: 'categorias-nivel',
+            component: () => import('@/views/maestros/categorias/NivelGastoPanel.vue'),
+            props: true,
+            meta: { titulo: 'Categoría de gasto', seccion: 'Maestros', panel: true },
           },
           {
             path: ':id',

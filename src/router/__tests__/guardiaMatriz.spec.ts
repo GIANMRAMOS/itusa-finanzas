@@ -33,6 +33,7 @@ const TABLA: [string, Rol[]][] = [
   ['/carga', SIN_CONSULTA], ['/carga/lotes/3', SIN_CONSULTA],
   ['/maestros/clientes', SIN_CONSULTA], ['/maestros/clientes/7', SIN_CONSULTA],
   ['/maestros/servicios', SIN_CONSULTA], ['/maestros/servicios/MI:HD:LA', SIN_CONSULTA],
+  ['/maestros/servicios/subservicio/IN/NSu', SIN_CONSULTA], ['/maestros/categorias/nivel/categoria/GAD', SIN_CONSULTA],
   ['/maestros/contratos', SIN_CONSULTA], ['/maestros/contratos/1', SIN_CONSULTA],
   ['/maestros/proyectos', SIN_CONSULTA], ['/maestros/proyectos/1', SIN_CONSULTA],
   ['/maestros/personal', SIN_CONSULTA], ['/maestros/personal/1', SIN_CONSULTA],

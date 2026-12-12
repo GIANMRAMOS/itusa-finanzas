@@ -105,6 +105,37 @@ describe('Registro con vínculo a contrato', () => {
     expect(router.currentRoute.value.name).toBe('egresos')
   })
 
+  it('el concepto (opcional): se ofrecen los activos de la subcategoría, se limpia al cambiarla y viaja en la RPC', async () => {
+    responderRpc('registrar_egreso', 99)
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
+    await llenarBase('cdw', '186.50', CATEGORIA_PROYECTOS, '1')
+    await vincularACtr007()
+    const opciones = Array.from(el<HTMLSelectElement>('#egr-concepto').options).map((o) => o.text)
+    // Amazon y Dell están activos; «Proveedor retirado» tiene la combinación inactiva y no se ofrece.
+    expect(opciones).toEqual(['Sin concepto', 'Amazon', 'Dell'])
+    await escribir('#egr-concepto', 'C002')
+    expect(textoValidacion()).toContain('Listo para registrar.')
+    await escribir('#egr-subcategoria', '2')
+    expect(el<HTMLSelectElement>('#egr-concepto').value).toBe('')
+    await escribir('#egr-subcategoria', '1')
+    await escribir('#egr-concepto', 'C002')
+    await clic('Registrar egreso')
+    const [, argumentos] = llamadas('registrar_egreso')[0] as [string, Record<string, unknown>]
+    expect(argumentos.p_datos).toMatchObject({ subcategoria_id: 1, concepto_codigo: 'C002' })
+  })
+
+  it('sin concepto el payload no lleva concepto_codigo y la subcategoría sin conceptos deshabilita el selector', async () => {
+    responderRpc('registrar_egreso', 99)
+    await abrirEgresos('/egresos/nuevo', ['finanzas'])
+    await llenarBase('cdw', '186.50', CATEGORIA_PROYECTOS, '3')
+    expect(el<HTMLSelectElement>('#egr-concepto').disabled).toBe(true)
+    await escribir('#egr-subcategoria', '1')
+    await vincularACtr007()
+    await clic('Registrar egreso')
+    const [, argumentos] = llamadas('registrar_egreso')[0] as [string, Record<string, unknown>]
+    expect(argumentos.p_datos).not.toHaveProperty('concepto_codigo')
+  })
+
   it('un monto desde el umbral queda pendiente y el aviso lo dice (CP-02.1.2)', async () => {
     responderRpc('registrar_egreso', 100)
     await abrirEgresos('/egresos/nuevo', ['finanzas'])

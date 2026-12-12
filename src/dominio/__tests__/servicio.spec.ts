@@ -10,6 +10,9 @@ import {
   lineaDeChip,
   normalizarCodigo,
   validarServicio,
+  validarSubservicio,
+  agruparPorLinea,
+  componerCodigo,
   type FormServicio,
 } from '../servicio'
 
@@ -28,8 +31,9 @@ describe('validarServicio', () => {
     expect(validarServicio(form({}), existentes)).toEqual([])
   })
 
-  it('el código se normaliza con trim y mayúsculas', () => {
+  it('el código se normaliza con trim y mayúsculas; el segmento mixto (NSu) se conserva', () => {
     expect(normalizarCodigo('  ci:bk:la ')).toBe('CI:BK:LA')
+    expect(normalizarCodigo('in:NSu:la')).toBe('IN:NSu:LA')
     expect(textos(form({ codigo: ' ci:bk:la ' }))).toEqual([])
   })
 
@@ -39,8 +43,11 @@ describe('validarServicio', () => {
     ])
   })
 
-  it('subservicio de más de 2 letras o con números se rechaza (alineado con la BD)', () => {
-    expect(textos(form({ codigo: 'CI:BKX:LA' }))[0]).toMatch(/^El código debe tener el formato/)
+  it('A1: el subservicio de 3 caracteres con minúscula (IN:NSu:LA) es válido; de 4, con números o 1 carácter se rechaza', () => {
+    expect(textos(form({ codigo: 'IN:NSu:LA' }))).toEqual([])
+    expect(textos(form({ codigo: 'in:NSu:la' }))).toEqual([])
+    expect(textos(form({ codigo: 'IN:NSUX:LA' }))[0]).toMatch(/^El código debe tener el formato/)
+    expect(textos(form({ codigo: 'IN:N:LA' }))[0]).toMatch(/^El código debe tener el formato/)
     expect(textos(form({ codigo: 'CI:B1:LA' }))[0]).toMatch(/^El código debe tener el formato/)
   })
 
@@ -54,6 +61,8 @@ describe('validarServicio', () => {
 
   it('código repetido "BI:PC:LA" (CP-05.3.5), pero editar el mismo no cuenta', () => {
     expect(textos(form({ codigo: 'bi:pc:la' }))).toEqual(['El código BI:PC:LA ya existe.'])
+    // Sin distinguir mayúsculas: IN:NSU:LA choca con IN:NSu:LA (índice único de la base).
+    expect(validarServicio(form({ codigo: 'IN:NSU:LA' }), ['IN:NSu:LA']).map((h) => h.texto)).toEqual(['El código IN:NSU:LA ya existe.'])
     expect(textos(form({ codigo: 'BI:PC:LA' }), 'BI:PC:LA')).toEqual([])
   })
 
@@ -138,5 +147,36 @@ describe('chips y filtro (CP-05.3.6)', () => {
     expect(filtrarServicios(filas, 'Todas', 'pc').map((s) => s.codigo)).toEqual(['BI:PC:LA'])
     expect(filtrarServicios(filas, 'Todas', 'MATERIAL').map((s) => s.codigo)).toEqual(['NC:CB:HW'])
     expect(filtrarServicios(filas, 'BI', 'cableado')).toEqual([])
+  })
+})
+
+describe('subservicios (nivel 2)', () => {
+  const subs = [
+    { linea: 'IN', codigo: 'NSu', nombre: 'Network Support', activo: true },
+    { linea: 'IN', codigo: 'FW', nombre: 'Firewall', activo: true },
+    { linea: 'MI', codigo: 'HD', nombre: 'Help Desk', activo: true },
+  ]
+  it('componerCodigo une línea, subservicio y tipo', () => {
+    expect(componerCodigo('IN', 'NSu', 'LA')).toBe('IN:NSu:LA')
+  })
+  it('validarSubservicio: formato, nombre y único por línea sin distinguir mayúsculas', () => {
+    const textosSub = (codigo: string, nombre: string, linea = 'IN') => validarSubservicio({ codigo, nombre }, linea, subs).map((h) => h.texto)
+    expect(textosSub('Nw', 'Networking')).toEqual([])
+    expect(textosSub('nsu', 'x')[0]).toMatch(/^El código del subservicio tiene 2 o 3 letras/)
+    expect(textosSub('NSU', 'Otro nombre')).toEqual(['El subservicio NSU ya existe en la línea IN.'])
+    expect(textosSub('NSu', 'Otro nombre', 'MI')).toEqual([])
+    expect(textosSub('Nw', ' ')).toEqual(['Indica el nombre del subservicio.'])
+  })
+  it('agruparPorLinea: línea → subservicio (por nombre) → tipo; omite líneas vacías', () => {
+    const fila = (codigo: string) => {
+      const [linea = '', subservicio = '', tipo = ''] = codigo.split(':')
+      return { codigo, linea, subservicio, tipo }
+    }
+    const grupos = agruparPorLinea(
+      [fila('MI:HD:LA'), fila('IN:NSu:HW'), fila('IN:FW:LI'), fila('IN:NSu:LA'), fila('IN:NSu:LI'), fila('IN:FW:LA')],
+      subs,
+    )
+    expect(grupos.map((g) => g.titulo)).toEqual(['Managed IT Services for Business (MI)', 'IT Networking Services (IN)'])
+    expect(grupos[1]?.filas.map((x) => x.codigo)).toEqual(['IN:FW:LA', 'IN:FW:LI', 'IN:NSu:LA', 'IN:NSu:LI', 'IN:NSu:HW'])
   })
 })

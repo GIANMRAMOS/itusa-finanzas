@@ -40,7 +40,7 @@ const columnas: Columna<FilaEgreso>[] = [
   { clave: 'fecha', etiqueta: 'Fecha', valor: (f) => f.fecha },
   { clave: 'proveedor', etiqueta: 'Proveedor', valor: (f) => f.proveedor },
   { clave: 'categoria', etiqueta: 'Categoría', valor: (f) => f.categoria },
-  { clave: 'subcategoria', etiqueta: 'Subcategoría', valor: (f) => f.subcategoria },
+  { clave: 'subcategoria', etiqueta: 'Subcategoría', valor: (f) => f.subcategoria, sub: (f) => f.concepto ?? '' },
   { clave: 'naturaleza', etiqueta: 'Naturaleza', valor: (f) => NATURALEZA[f.naturaleza] ?? f.naturaleza },
   { clave: 'cliente', etiqueta: 'Cliente', valor: (f) => f.cliente_efectivo_nombre ?? '—' },
   { clave: 'vinculo', etiqueta: 'Vínculo', valor: (f) => textoVinculo(f) },

@@ -23,6 +23,8 @@ export interface FormEgreso {
   descripcion: string
   categoria: string
   subcategoriaId: string
+  /** Concepto (nivel 3) opcional; vacío = sin concepto. */
+  conceptoCodigo: string
   modo: ModoVinculo
   clienteId: string
   /** Código del contrato (CTR-007) o del proyecto (PRY-1287); vacío si no se eligió. */
@@ -39,6 +41,17 @@ export interface CategoriaEgreso {
   activo: boolean
 }
 
+/** Concepto (nivel 3) válido de una combinación categoría-subcategoría, tal como lo necesita el formulario. */
+export interface ConceptoEgreso {
+  categoria_gasto_id: number
+  concepto_codigo: string
+  nombre: string
+  /** La combinación concepto-subcategoría está activa. */
+  activo: boolean
+  /** El concepto está activo en el maestro. */
+  concepto_activo: boolean
+}
+
 /** Lo mínimo de un egreso para detectar duplicados. */
 export interface EgresoResumen {
   codigo: string
@@ -53,6 +66,8 @@ export interface ContextoEgreso {
   hoy: string
   periodos: readonly PeriodoMes[]
   categorias: readonly CategoriaEgreso[]
+  /** Conceptos de todas las combinaciones; sin ellos no se valida el concepto elegido. */
+  conceptos?: readonly ConceptoEgreso[]
   egresos: readonly EgresoResumen[]
   umbral: number
   /** Proveedores del maestro (activos o no): sirven para detectar uno desactivado o que ya no existe. */
@@ -96,10 +111,18 @@ export function formEgresoVacio(hoy: string): FormEgreso {
     descripcion: '',
     categoria: '',
     subcategoriaId: '',
+    conceptoCodigo: '',
     modo: 'referencia',
     clienteId: '',
     referencia: '',
   }
+}
+
+/** Conceptos que se ofrecen para una subcategoría: los activos (de la combinación y del maestro), por nombre. */
+export function conceptosOfrecibles(conceptos: readonly ConceptoEgreso[], categoriaGastoId: number): ConceptoEgreso[] {
+  return conceptos
+    .filter((c) => c.categoria_gasto_id === categoriaGastoId && c.activo && c.concepto_activo)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 }
 
 /** Monto con signo y en centavos: con devolución es -|m|; null si el texto no es un número. */
@@ -199,6 +222,11 @@ export function validarEgreso(form: FormEgreso, contexto: ContextoEgreso): Resul
     subcategoria = elegida
   }
 
+  if (subcategoria && form.conceptoCodigo) {
+    const concepto = conceptosOfrecibles(contexto.conceptos ?? [], subcategoria.id).find((c) => c.concepto_codigo === form.conceptoCodigo)
+    if (!concepto) agregar('err', `El concepto elegido no es válido para ${subcategoria.subcategoria}: elige otro o déjalo vacío.`)
+  }
+
   if (subcategoria?.naturaleza === 'directo') {
     if (form.modo === 'referencia') {
       validarVinculoReferencia(form, contexto, agregar)
@@ -245,6 +273,8 @@ export interface EgresoListado {
   descripcion: string | null
   monto: number
   subcategoria: string
+  /** Concepto (nivel 3); null si no se eligió o es histórico. */
+  concepto?: string | null
   naturaleza: string
   estado: string
   motivo_rechazo: string | null
@@ -289,7 +319,7 @@ export function filtrarEgresos<T extends EgresoListado>(
     .filter(
       (f) =>
         !q ||
-        normalizar(`${f.proveedor} ${f.proveedor_codigo ?? ''} ${f.descripcion ?? ''} ${f.subcategoria}`).includes(q) ||
+        normalizar(`${f.proveedor} ${f.proveedor_codigo ?? ''} ${f.descripcion ?? ''} ${f.subcategoria} ${f.concepto ?? ''}`).includes(q) ||
         f.codigo.toLowerCase().includes(codigo),
     )
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id)

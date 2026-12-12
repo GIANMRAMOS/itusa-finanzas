@@ -82,4 +82,15 @@ describe('resolverServicios', () => {
   it('Esc. 8: con formato de código pero inexistente queda «inexistente»', () => {
     expect(resolverServicios(['ZZ:ZZ:ZZ'], servicios, alias, {})[0]).toMatchObject({ estado: 'inexistente', servicio: null })
   })
+
+  it('A1 (016): IN:NSu:LA con minúscula en el medio casa por código, aunque exista un alias viejo que lo apunta a otro', () => {
+    const conNsu = [...servicios, srv('IN:NSu:LA')]
+    for (const texto of ['IN:NSu:LA', 'in:nsu:la']) {
+      expect(resolverServicios([texto], conNsu, alias, {})[0]).toMatchObject({ estado: 'automatica', via: 'codigo', servicio: { codigo: 'IN:NSu:LA' } })
+    }
+  })
+
+  it('un código válido de 3 caracteres que no existe (IN:NSu:HW) queda «inexistente»', () => {
+    expect(resolverServicios(['IN:NSu:HW'], [...servicios, srv('IN:NSu:LA')], [], {})[0]).toMatchObject({ estado: 'inexistente' })
+  })
 })

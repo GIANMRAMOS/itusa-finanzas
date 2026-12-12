@@ -17,15 +17,23 @@ import { PROVEEDORES } from './montarProveedores'
 import { CLIENTES, CONTRATOS, PERIODOS, PROYECTOS } from './montarFacturacion'
 import { configurarUsuario, responderRpc, responderTabla, sesionGuardada } from './supabaseFalso'
 
-const categoriaBase = { registros: 0, monto_aprobado: 0, abiertos_n: 0, abiertos_monto: 0, abiertos_vinculados: 0 }
+const categoriaBase = { registros: 0, monto_aprobado: 0, abiertos_n: 0, abiertos_monto: 0, abiertos_vinculados: 0, conceptos_n: 0 }
 
 export const CATEGORIAS: FilaCategoria[] = [
-  { ...categoriaBase, id: 1, categoria: 'Gastos de Proyectos', subcategoria: 'Hardware', naturaleza: 'directo', grupo: 'hardware_materiales', activo: true },
-  { ...categoriaBase, id: 2, categoria: 'Gastos de Proyectos', subcategoria: 'Licencias', naturaleza: 'directo', grupo: 'licencias', activo: true },
-  { ...categoriaBase, id: 3, categoria: 'Gastos de Proyectos', subcategoria: 'Subcontratistas', naturaleza: 'directo', grupo: 'tecnicos_subcontratistas', activo: true },
-  { ...categoriaBase, id: 4, categoria: 'Gastos Administrativos', subcategoria: 'Telefonía e internet', naturaleza: 'general', grupo: null, activo: true },
-  { ...categoriaBase, id: 5, categoria: 'Gastos Financieros', subcategoria: 'Intereses', naturaleza: 'no_operativo', grupo: null, activo: true },
-  { ...categoriaBase, id: 6, categoria: 'Gastos de Proyectos', subcategoria: 'Equipo en desuso', naturaleza: 'directo', grupo: 'otros_directos', activo: false },
+  { ...categoriaBase, id: 1, categoria: 'Gastos de Proyectos', categoria_codigo: 'GPR', subcategoria: 'Hardware', subcategoria_codigo: 'SUB001', naturaleza: 'directo', grupo: 'hardware_materiales', activo: true, conceptos_n: 2 },
+  { ...categoriaBase, id: 2, categoria: 'Gastos de Proyectos', categoria_codigo: 'GPR', subcategoria: 'Licencias', subcategoria_codigo: 'SUB002', naturaleza: 'directo', grupo: 'licencias', activo: true, conceptos_n: 1 },
+  { ...categoriaBase, id: 3, categoria: 'Gastos de Proyectos', categoria_codigo: 'GPR', subcategoria: 'Subcontratistas', subcategoria_codigo: 'SUB003', naturaleza: 'directo', grupo: 'tecnicos_subcontratistas', activo: true },
+  { ...categoriaBase, id: 4, categoria: 'Gastos Administrativos', categoria_codigo: 'GAD', subcategoria: 'Telefonía e internet', subcategoria_codigo: 'SUB004', naturaleza: 'general', grupo: null, activo: true },
+  { ...categoriaBase, id: 5, categoria: 'Gastos Financieros', categoria_codigo: 'GFN', subcategoria: 'Intereses', subcategoria_codigo: 'SUB005', naturaleza: 'no_operativo', grupo: null, activo: true },
+  { ...categoriaBase, id: 6, categoria: 'Gastos de Proyectos', categoria_codigo: 'GPR', subcategoria: 'Equipo en desuso', subcategoria_codigo: 'SUB006', naturaleza: 'directo', grupo: 'otros_directos', activo: false },
+]
+
+/** Conceptos por combinación, como los devuelve categoria_gasto_conceptos con el concepto embebido. */
+export const CONCEPTOS_COMBINACION = [
+  { categoria_gasto_id: 1, concepto_codigo: 'C001', activo: true, gasto_conceptos: { nombre: 'Amazon', activo: true } },
+  { categoria_gasto_id: 1, concepto_codigo: 'C002', activo: true, gasto_conceptos: { nombre: 'Dell', activo: true } },
+  { categoria_gasto_id: 1, concepto_codigo: 'C003', activo: false, gasto_conceptos: { nombre: 'Proveedor retirado', activo: true } },
+  { categoria_gasto_id: 2, concepto_codigo: 'C004', activo: true, gasto_conceptos: { nombre: 'Microsoft', activo: true } },
 ]
 
 const egresoBase: FilaEgreso = {
@@ -37,7 +45,7 @@ const egresoBase: FilaEgreso = {
   observacion: null, directo_sin_vinculo: false, cliente_id: null,
   contrato_id: null, proyecto_id: null, contrato_codigo: null, proyecto_codigo: null, vinculo: null, referencia: null, segmento: null,
   cliente_efectivo_id: null, cliente_efectivo_nombre: null, lote_codigo: null, registrado_por_nombre: 'Ana Pérez',
-  aprobado_por_nombre: null, anulado_por_nombre: null, mes_cerrado: false,
+  aprobado_por_nombre: null, anulado_por_nombre: null, mes_cerrado: false, concepto_codigo: null, concepto: null,
 }
 
 /** Egreso vinculado al contrato CTR-007 de Brickell. */
@@ -82,6 +90,7 @@ export const EGRESOS: FilaEgreso[] = ([
 export function datosDeEgresos(): void {
   responderTabla('v_egresos_listado', EGRESOS)
   responderTabla('v_categorias', CATEGORIAS)
+  responderTabla('categoria_gasto_conceptos', CONCEPTOS_COMBINACION)
   responderTabla('v_proveedores', PROVEEDORES)
   responderTabla('v_clientes_listado', CLIENTES)
   responderTabla('v_contratos', CONTRATOS)

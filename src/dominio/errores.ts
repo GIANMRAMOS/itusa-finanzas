@@ -36,6 +36,11 @@ export type CodigoNegocio =
   | 'SUBCATEGORIA_NO_EXISTE'
   | 'SUBCATEGORIA_INACTIVA'
   | 'SUBCATEGORIA_OTRA_CATEGORIA'
+  | 'CONCEPTO_NO_VALIDO'
+  | 'CONCEPTO_INACTIVO'
+  | 'CATEGORIA_NO_EXISTE'
+  | 'SUBCATEGORIA_MAESTRO_NO_EXISTE'
+  | 'CATALOGO_CODIGO_AMBIGUO'
   | 'VINCULO_INVALIDO'
   | 'VINCULO_SIN_CLIENTE'
   | 'VINCULO_SIN_REFERENCIA'
@@ -140,6 +145,11 @@ export const MENSAJES_NEGOCIO: Record<CodigoNegocio, string> = {
   SUBCATEGORIA_NO_EXISTE: 'La subcategoría ya no existe. Recarga la lista.',
   SUBCATEGORIA_INACTIVA: 'La subcategoría está inactiva.',
   SUBCATEGORIA_OTRA_CATEGORIA: 'La subcategoría no pertenece a la categoría elegida.',
+  CONCEPTO_NO_VALIDO: 'El concepto no pertenece a la subcategoría elegida. Elige otro o déjalo vacío.',
+  CONCEPTO_INACTIVO: 'El concepto está inactivo para esta subcategoría: elige otro o déjalo vacío.',
+  CATEGORIA_NO_EXISTE: 'La categoría no existe en el maestro. Créala primero en Categorías de gasto.',
+  SUBCATEGORIA_MAESTRO_NO_EXISTE: 'La subcategoría no existe en el maestro. Créala primero en Categorías de gasto.',
+  CATALOGO_CODIGO_AMBIGUO: 'Hay códigos de servicio que solo difieren en mayúsculas del catálogo.',
   VINCULO_INVALIDO: 'Elige el tipo de vínculo.',
   VINCULO_SIN_CLIENTE: 'Elige el cliente del vínculo.',
   VINCULO_SIN_REFERENCIA: 'Elige el contrato o proyecto.',
@@ -219,6 +229,11 @@ const MENSAJES_CODIGO: Record<string, string> = {
 /** Restricciones únicas que tienen un mensaje propio (se busca su nombre en el error 23505). */
 const MENSAJES_RESTRICCION: Record<string, string> = {
   proveedores_nombre_unico: 'Ya existe un proveedor con ese nombre.',
+  categorias_gasto_combinacion_unica: 'Esa subcategoría ya existe en esa categoría.',
+  servicios_codigo_ci: 'Ya existe un servicio con ese código (sin distinguir mayúsculas).',
+  subservicios_codigo_ci: 'Ya existe un subservicio con ese código en la línea (sin distinguir mayúsculas).',
+  gasto_categorias_nombre_unico: 'Ya existe una categoría con ese nombre.',
+  gasto_subcategorias_nombre_unico: 'Ya existe una subcategoría con ese nombre.',
 }
 
 /** Mensaje de la restricción violada en un 23505, o null si no es una de las conocidas. */
