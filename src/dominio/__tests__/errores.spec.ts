@@ -84,6 +84,12 @@ describe('traducirError: códigos de negocio (P0001)', () => {
     ['FECHA_ANTERIOR_A_SISTEMA', 'La fecha es anterior al inicio del sistema.'],
     ['CARGA_FECHA_ANTERIOR_A_SISTEMA', 'Un documento tiene una fecha anterior al inicio del sistema.'],
     ['CLIENTE_ES_ALIAS_DE_OTRO', 'El nombre coincide con un alias de otro cliente.'],
+    ['COBRO_SIN_FACTURAS', 'Selecciona al menos una factura.'],
+    ['COBRO_DEMASIADAS', 'Selecciona como máximo 1000 facturas por vez.'],
+    ['FACTURA_NO_EXISTE', 'Una factura seleccionada ya no existe. Recarga la lista.'],
+    ['FACTURA_YA_COBRADA', 'Alguna factura seleccionada ya estaba pagada. Recarga la lista.'],
+    ['FACTURA_NO_COBRADA', 'Alguna factura seleccionada ya estaba pendiente de pago. Recarga la lista.'],
+    ['COBRO_ANTES_DE_FACTURA', 'La fecha de cobro no puede ser anterior a la fecha de la factura.'],
     ['CARGA_MES_CERRADO', 'Un documento cae en un mes cerrado.'],
     ['CARGA_CLIENTE_INVALIDO', 'Un documento tiene un cliente que no existe o está inactivo.'],
     ['CARGA_REFERENCIA_INVALIDA', 'Un documento tiene un contrato o proyecto no válido.'],
@@ -111,6 +117,14 @@ describe('traducirError: códigos de negocio (P0001)', () => {
 
   it('el catálogo no deja ningún código de negocio sin mensaje', () => {
     expect(Object.keys(MENSAJES_NEGOCIO).sort()).toEqual(casos.map(([c]) => c).sort())
+  })
+
+  it.each([
+    ['FACTURA_YA_COBRADA', '4001, 4002', 'Facturas ya pagadas: 4001, 4002. Recarga la lista.'],
+    ['FACTURA_NO_COBRADA', '4003', 'Facturas ya pendientes de pago: 4003. Recarga la lista.'],
+    ['COBRO_ANTES_DE_FACTURA', '4004', 'La fecha de cobro es anterior a la fecha de las facturas: 4004.'],
+  ])('%s con el número en details lo nombra', (message, details, texto) => {
+    expect(traducirError({ code: 'P0001', message, details })).toBe(texto)
   })
 
   it.each([

@@ -2,21 +2,37 @@
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BarraFiltros from '@/components/datos/BarraFiltros.vue'
+import EtiquetaEstado from '@/components/datos/EtiquetaEstado.vue'
 import TablaDatos from '@/components/datos/TablaDatos.vue'
 import type { Columna } from '@/components/datos/tipos'
 import EncabezadoPantalla from '@/components/layout/EncabezadoPantalla.vue'
+import { usePermisos } from '@/composables/usePermisos'
 import { formatoMoneda } from '@/dominio/dinero'
-import { ANIO_TODOS, segmentoCorto, textoOrigen, vacioListado } from '@/dominio/factura'
+import {
+  ANIO_TODOS,
+  claseFilaCobro,
+  estadoCobro,
+  ETIQUETA_COBRO,
+  FILTRO_COBRO,
+  segmentoCorto,
+  textoOrigen,
+  vacioListado,
+} from '@/dominio/factura'
 import type { FilaFactura } from '@/servicios/facturas'
 import { useFacturacionStore } from '@/stores/facturacion'
 import { useParametrosStore } from '@/stores/maestros/parametros'
+import AccionesCobro from './AccionesCobro.vue'
 
 const store = useFacturacionStore()
 const parametros = useParametrosStore()
 const router = useRouter()
 const route = useRoute()
+const { puede } = usePermisos()
 
-const columnas: Columna<FilaFactura>[] = [
+/** Solo finanzas y admin marcan o quitan «pagada»; el resto ve los colores y la columna «Pago». */
+const puedeCobrar = computed(() => puede('factura.cobro'))
+
+const columnasBase: Columna<FilaFactura>[] = [
   { clave: 'num', etiqueta: 'Factura', valor: (f) => f.num, orden: (f) => f.num },
   { clave: 'fecha', etiqueta: 'Fecha', valor: (f) => f.fecha },
   { clave: 'cliente', etiqueta: 'Cliente', valor: (f) => f.cliente_efectivo_nombre },
@@ -24,12 +40,29 @@ const columnas: Columna<FilaFactura>[] = [
   { clave: 'origen', etiqueta: 'Origen', valor: (f) => textoOrigen(f.origen, f.lote_codigo) },
   { clave: 'lineas', etiqueta: 'Líneas', numerica: true, valor: (f) => f.n_lineas, orden: (f) => f.n_lineas },
   { clave: 'total', etiqueta: 'Total', numerica: true, valor: (f) => formatoMoneda(f.total), orden: (f) => f.total },
+  {
+    clave: 'cobro',
+    etiqueta: 'Pago',
+    valor: (f) => ETIQUETA_COBRO[estadoCobro(f)],
+    sub: (f) => (f.cobrada_el ? `el ${f.cobrada_el}` : ''),
+    orden: (f) => f.cobrada_el ?? '',
+  },
 ]
 
-/** Pie con el total de las filas visibles; alineado con las columnas. */
-const pie = computed(() => ['Total', '', '', '', '', '', formatoMoneda(store.totales.total)])
+/** Columna de selección (sin encabezado ni orden), solo para quien puede marcar o quitar «pagada». */
+const columnaSeleccion: Columna<FilaFactura> = { clave: 'sel', etiqueta: '', sinOrden: true, valor: () => '' }
 
-const resumen = computed(() => `${store.totales.n.toLocaleString('en-US')} facturas`)
+const columnas = computed(() => (puedeCobrar.value ? [columnaSeleccion, ...columnasBase] : columnasBase))
+
+/** Pie con el total de las filas visibles; alineado con las columnas. */
+const pie = computed(() =>
+  columnas.value.map((c) => (c.clave === 'num' ? 'Total' : c.clave === 'total' ? formatoMoneda(store.totales.total) : '')),
+)
+
+const resumen = computed(() => {
+  const { n, pendientes, pagadas } = store.totales
+  return `${n.toLocaleString('en-US')} facturas · ${pendientes.toLocaleString('en-US')} pendientes de pago · ${pagadas.toLocaleString('en-US')} pagadas`
+})
 const vacio = computed(() => {
   const { titulo, sugerencia } = vacioListado()
   return { titulo, sub: sugerencia }
@@ -54,7 +87,7 @@ onMounted(async () => {
   <EncabezadoPantalla
     kicker="Operación"
     titulo="Facturación"
-    subtitulo="Las facturas llegan por la carga de QuickBooks y son de solo lectura."
+    subtitulo="Las facturas llegan por la carga de QuickBooks; solo se puede marcar si están pagadas."
   />
   <div class="app-grid">
     <section class="itu-card itu-card--bordered app-sec w12">
@@ -71,16 +104,39 @@ onMounted(async () => {
             <option v-for="anio in store.aniosDisponibles" :key="anio" :value="anio">{{ anio }}</option>
           </select>
         </label>
+        <label class="itu-filter app-fsel">
+          <span class="itu-filter__label">Pago:</span>
+          <select v-model="store.filtroCobro">
+            <option v-for="o in FILTRO_COBRO" :key="o.valor" :value="o.valor">{{ o.texto }}</option>
+          </select>
+        </label>
       </BarraFiltros>
+      <AccionesCobro v-if="puedeCobrar" />
       <TablaDatos
         :columnas="columnas"
         :filas="store.visibles"
         :clave-fila="(f) => f.id"
+        :clase-fila="claseFilaCobro"
         :pie="pie"
         :cargando="store.estado === 'cargando'"
         :vacio="vacio"
         @abrir="abrir"
-      />
+      >
+        <template #celda-sel="{ fila }">
+          <label class="itu-check" :class="{ 'itu-check--on': store.seleccion.has(fila.id) }" @click.stop>
+            <input
+              type="checkbox"
+              :checked="store.seleccion.has(fila.id)"
+              :aria-label="`Seleccionar factura ${fila.num}`"
+              @change="store.alternar(fila.id)"
+            />
+            <span class="itu-check__box"></span>
+          </label>
+        </template>
+        <template #celda-cobro="{ fila }">
+          <EtiquetaEstado :texto="ETIQUETA_COBRO[estadoCobro(fila)]" :tono="fila.cobrada_el ? 'ink' : undefined" />
+        </template>
+      </TablaDatos>
     </section>
   </div>
   <RouterView />

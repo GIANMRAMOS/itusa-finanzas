@@ -1,5 +1,5 @@
 /**
- * Listado de facturas (solo lectura): filtros combinados de año y búsqueda sin tildes ni mayúsculas, estados vacíos,
+ * Listado de facturas: filtros combinados de año, pago y búsqueda sin tildes ni mayúsculas, estados vacíos,
  * pie y acceso por rol. Cubre HU-01.5 Esc. 1 a 3 y CP-01.5.1 a CP-01.5.4.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,7 +31,7 @@ const CINCO = [
 ]
 
 const filas = (w: VueWrapper): string[] => w.findAll('tbody tr').map((f) => f.text())
-const numeros = (w: VueWrapper): string[] => w.findAll('tbody tr').map((f) => f.findAll('td')[0]?.text() ?? '')
+const numeros = (w: VueWrapper): string[] => w.findAll('tbody tr').map((f) => f.find('td[data-label="Factura"]').text())
 const buscar = async (w: VueWrapper, texto: string) => {
   await w.find('input[type=search]').setValue(texto)
   await flushPromises()
@@ -86,6 +86,46 @@ describe('Año y búsqueda combinados (Esc. 1, CP-01.5.1)', () => {
     expect(numeros(w)).toEqual(['3902'])
     await buscar(w, 'soporte')
     expect(numeros(w)).toEqual(['3901'])
+  })
+})
+
+describe('Filtro «Pago» combinado con año y búsqueda (F11)', () => {
+  const pagada = { cobrada_el: '2026-11-30', cobrada: true }
+  const MEZCLA = [
+    fila({ id: 21, num: 3901, cliente_efectivo_nombre: 'Brickell Dental Group', total: 1000, ...pagada }),
+    fila({ id: 22, num: 3902, cliente_efectivo_nombre: 'Doral Logistics', total: 500 }),
+    fila({ id: 23, num: 3903, cliente_efectivo_nombre: 'Brickell Dental Group', total: 700 }),
+    fila({ id: 25, num: 3700, fecha: '2025-12-10', mes: '2025-12-01', cliente_efectivo_nombre: 'Brickell Dental Group', total: 900, ...pagada, cobrada_el: '2025-12-20' }),
+  ]
+  const pago = async (w: VueWrapper, valor: string) => {
+    await w.findAll('.app-fsel select')[1]!.setValue(valor)
+    await flushPromises()
+  }
+  beforeEach(() => responderTabla('v_facturas_listado', MEZCLA))
+
+  it('el resumen cuenta pendientes de pago y pagadas del año', async () => {
+    const { w } = await abrirFacturacion('/facturacion', ['finanzas'])
+    expect(w.text()).toContain('3 facturas · 2 pendientes de pago · 1 pagadas')
+  })
+
+  it('«Pendientes de pago» y «Pagadas» filtran, y el pie se recalcula', async () => {
+    const { w } = await abrirFacturacion('/facturacion', ['finanzas'])
+    await pago(w, 'pendientes')
+    expect(numeros(w)).toEqual(['3903', '3902'])
+    expect(w.find('tfoot').text()).toContain('$1,200.00')
+    await pago(w, 'pagadas')
+    expect(numeros(w)).toEqual(['3901'])
+  })
+
+  it('se combina con el año y con la búsqueda', async () => {
+    const { w } = await abrirFacturacion('/facturacion', ['finanzas'])
+    await pago(w, 'pagadas')
+    await anio(w, 'Todos')
+    expect(numeros(w)).toEqual(['3901', '3700'])
+    await buscar(w, 'doral')
+    expect(w.text()).toContain('No hay facturas con estos filtros')
+    await buscar(w, 'brickell')
+    expect(numeros(w)).toEqual(['3901', '3700'])
   })
 })
 

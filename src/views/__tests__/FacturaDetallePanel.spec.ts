@@ -44,6 +44,17 @@ describe('Detalle de una factura', () => {
     expect(supabaseFalso.from).toHaveBeenCalledWith('v_factura_lineas')
   })
 
+  it('el atributo «Pago» dice quién y cuándo la marcó, o que está pendiente de pago (solo lectura)', async () => {
+    await abrirFacturacion('/facturacion/3884', ['finanzas'])
+    expect(panel()).toContain('Pagada el 2026-11-28 · por Finanzas Demo')
+    expect(document.querySelector('.app-drawer .itu-tag--info')?.textContent).toBe('Pagada')
+    desmontar()
+    datosDeFacturacion()
+    await abrirFacturacion('/facturacion/3889', ['gerencia'])
+    expect(panel()).toContain('Pendiente de pago')
+    expect(document.querySelector('.app-drawer .itu-tag--warning')?.textContent).toBe('Pendiente de pago')
+  })
+
   it('una factura de lote muestra su código de lote como origen', async () => {
     await abrirFacturacion('/facturacion/3888', ['finanzas'])
     expect(panel()).toContain('L-001')

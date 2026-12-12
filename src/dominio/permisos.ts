@@ -7,6 +7,7 @@ export type Accion =
   | 'egreso.vincular'
   | 'carga.contabilizar'
   | 'lote.revertir'
+  | 'factura.cobro'
   | 'egreso.aprobar'
   | 'egreso.eliminar'
   | 'egreso.anular'
@@ -28,6 +29,8 @@ export const MATRIZ_PERMISOS: Readonly<Record<Accion, readonly Rol[]>> = {
   'egreso.vincular': ['finanzas', 'admin'],
   'carga.contabilizar': ['finanzas', 'admin'],
   'lote.revertir': ['finanzas', 'admin'],
+  // Marcar y quitar «pagada» en Facturación (F11): la única edición permitida sobre una factura importada.
+  'factura.cobro': ['finanzas', 'admin'],
   // Incluye aprobar, rechazar y los propios: finanzas hace todo el ciclo del egreso (X9).
   'egreso.aprobar': ['finanzas', 'admin'],
   'egreso.eliminar': ['finanzas', 'admin'],

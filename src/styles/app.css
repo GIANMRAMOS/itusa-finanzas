@@ -32,6 +32,7 @@ button { cursor: pointer; }
 /* Encabezado de página */
 .app-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-16); flex-wrap: wrap; }
 .app-head .itu-kicker { display: block; margin-bottom: var(--space-4); font-size: 12px; }
+.app-cobro { display: flex; flex-direction: column; gap: var(--space-12); }
 .app-acts { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: center; }
 
 /* Grilla de secciones (12 columnas) */
@@ -81,6 +82,9 @@ button { cursor: pointer; }
 .itu-table tr.rerr td { background: var(--color-status-error-bg); }
 .itu-table tr.rwarn td { background: var(--color-status-pendiente-bg); }
 .itu-table tr.hl td { background: var(--color-bg-brand-subtle); }
+/* Facturación: pendiente de pago (amarillo tenue) y pagada (celeste tenue). El color acompaña a la etiqueta «Pago», no la reemplaza. */
+.itu-table tr.rporcobrar td { background: var(--color-status-pendiente-bg); }
+.itu-table tr.rpagada td { background: var(--color-bg-brand-subtle); }
 .itu-table td .csub { display: block; font-size: 12px; color: var(--color-text-secondary); margin-top: var(--space-2); }
 .itu-table td.neg, .itu-table td.neg .ct { color: var(--color-text-error); font-weight: 600; }
 .itu-table td.warnt { color: var(--color-text-warning); font-weight: 600; }
@@ -277,6 +281,8 @@ select.itu-field__value { appearance: none; -webkit-appearance: none; cursor: po
   .itu-table.app-cards tr.rerr, .itu-table.app-cards tr.rerr td { background: var(--color-status-error-bg); }
   .itu-table.app-cards tr.rwarn, .itu-table.app-cards tr.rwarn td { background: var(--color-status-pendiente-bg); }
   .itu-table.app-cards tr.hl, .itu-table.app-cards tr.hl td { background: var(--color-bg-subtle); }
+  .itu-table.app-cards tr.rporcobrar, .itu-table.app-cards tr.rporcobrar td { background: var(--color-status-pendiente-bg); }
+  .itu-table.app-cards tr.rpagada, .itu-table.app-cards tr.rpagada td { background: var(--color-bg-brand-subtle); }
   .itu-table.app-cards td::before { content: attr(data-label); flex: none; max-width: 45%; text-align: left; font-size: 12px; font-weight: 500; color: var(--color-text-secondary); }
   .itu-table.app-cards td[data-label=""]::before { display: none; }
   .itu-table.app-cards td[data-label=""] { justify-content: flex-end; }

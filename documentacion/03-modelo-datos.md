@@ -17,7 +17,8 @@
 > - Migración 012 de carga de QuickBooks (HU-04.6) [`supabase/migrations/20261208120000_carga_quickbooks.sql`](../supabase/migrations/20261208120000_carga_quickbooks.sql) y su rollback en `supabase/rollback/`.
 > - Migración 013 de limpieza de alcance (X1 a X10) [`supabase/migrations/20261211120000_limpieza_alcance.sql`](../supabase/migrations/20261211120000_limpieza_alcance.sql) y su rollback en `supabase/rollback/`.
 > - Migración 014 de correcciones QA de la 013 (QA-FUN-01, 02, 03 y 05) [`supabase/migrations/20261212120000_correcciones_qa.sql`](../supabase/migrations/20261212120000_correcciones_qa.sql) y su rollback en `supabase/rollback/`.
-> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17 (esquema inicial), **51 de 51** en `humo_maestros.sql`, **126 de 126** en `humo_facturacion.sql`, **151 de 151** en `humo_egresos.sql`, **141 de 141** en `humo_horas.sql` **117 de 117** en `humo_cierre.sql`, **80 de 80** en `humo_inicio.sql` **52 de 52** en `humo_reportes.sql`, **73 de 73** en `humo_proveedores.sql` **11 de 11** en `humo_proveedores_relleno.sql` **153 de 153** en `humo_limpieza_alcance.sql` (013) y **175 de 175** en `humo_correcciones_qa.sql` (014).
+> - Migración 015 de cobro de facturas (F11) [`supabase/migrations/20261212180000_cobro_facturas.sql`](../supabase/migrations/20261212180000_cobro_facturas.sql) y su rollback en `supabase/rollback/` (**destructivo**: borra las marcas de cobro).
+> - Pruebas de humo en [`supabase/tests/`](../supabase/tests/): **32 de 32 casos ✅** en Postgres 17 (esquema inicial), **51 de 51** en `humo_maestros.sql`, **126 de 126** en `humo_facturacion.sql`, **151 de 151** en `humo_egresos.sql`, **141 de 141** en `humo_horas.sql` **117 de 117** en `humo_cierre.sql`, **80 de 80** en `humo_inicio.sql` **52 de 52** en `humo_reportes.sql`, **73 de 73** en `humo_proveedores.sql` **11 de 11** en `humo_proveedores_relleno.sql` **153 de 153** en `humo_limpieza_alcance.sql` (013) **175 de 175** en `humo_correcciones_qa.sql` (014) y **101 de 101** en `humo_cobro_facturas.sql` (015).
 
 ## Contexto del dominio
 
@@ -199,6 +200,8 @@ Todo ocurre en una sola transacción: o se hace completo o no se hace nada.
 | `revertir_lote` | ~~analista~~ `finanzas`, `admin` (013; sin `LOTE_CON_EGRESOS` ni `LOTE_CON_TICKETS`) | **Implementada (migración 012).** `(p_id bigint, p_motivo text) returns void`. Hoy solo lotes `tipo = 'facturas'`. Borra lo creado por el lote y devuelve lo actualizado a su foto «antes» (fecha, cliente, líneas, origen, lote y estado), en una sola transacción, y deja el lote `revertido`. Los alias creados por la carga no se revierten. El bloqueo sale de `interno.bloqueo_reversion_lote()`, la misma función que alimenta `v_lotes.bloqueo_reversion`. Errores, en este orden: `SIN_PERMISO`, `MOTIVO_CORTO`, `LOTE_NO_EXISTE`, `LOTE_TIPO_NO_SOPORTADO`, `LOTE_NO_CONTABILIZADO`, `LOTE_SUPERADO` (detail `F:9002 (L-007), …`: otra carga lo actualizó después o el documento ya no existe), `LOTE_MES_CERRADO` (detail `YYYY-MM,…`), `LOTE_CON_EGRESOS` (detail = códigos `E-00001,…`, también anulados y rechazados), `LOTE_CON_TICKETS` (detail = códigos de ticket) y `LOTE_CON_NOTAS` (detail `NC:9031,…`: una nota de otro lote apunta a una factura creada por este). Bitácora «Revertir carga» con el archivo, el motivo y los números |
 | `cerrar_mes` | ~~cierre~~ `finanzas`, `admin` (013; congela solo `costo_hora_cierre`) | **Implementada (migración 006).** `(p_mes text, p_justificacion text default null) returns void`; `p_mes` es `'YYYY-MM'`. Orden: `SIN_PERMISO`, `MES_INVALIDO` (detail = texto recibido o `(vacío)`; también un mes anterior al primero de la serie), `lock table` de `periodos`, `facturas`, `factura_lineas`, `egresos` y `tickets` (H-C2), `MES_FUTURO`, `MES_EN_CURSO` (D16), `MES_YA_CERRADO`, `MES_ANTERIOR_ABIERTO` (detail = primer mes abierto; se valida contra la serie de `v_periodos`, H-C1), `MES_CON_BLOQUEOS` (detail = borradores + egresos pendientes), `JUSTIFICACION_CORTA` (detail = caracteres que faltan; solo si hay observaciones, si no la justificación se ignora). Luego **congela** los `_cierre` de tickets y egresos del mes, hace *upsert* de la fila de `periodos` como `cerrado` y deja la bitácora `Cerrar mes` (registro `Oct 2026`, `datos` con observaciones, ingresos, utilidad operativa y conteos congelados). El detail de los errores de mes es `YYYY-MM` |
 | `reabrir_mes` | ~~cierre~~ **solo `admin`** (013, D2) | **Implementada (migración 006).** `(p_mes text, p_motivo text) returns void`. Orden: `SIN_PERMISO`, `MES_INVALIDO`, `MOTIVO_REAPERTURA_CORTO` (menos de 10 caracteres), `MES_NO_CERRADO`, `MES_POSTERIOR_CERRADO` (detail = el posterior cerrado más reciente). Marca el mes `abierto` (el motivo queda en `periodos.justificacion`; `cerrado_en` y `cerrado_por` quedan nulos) y **después vacía los `_cierre`** del mes (D7, D12). Bitácora `Reabrir mes` con `justificacion_anterior` y los conteos liberados |
+| `marcar_facturas_cobradas` | `finanzas`, `admin` (015) | **Implementada (migración 015, F11).** `(p_ids bigint[], p_fecha text) returns integer` (cuántas marcó). Marca como cobradas (en pantalla, «pagadas») todas las facturas dadas con una misma fecha; todo o nada. Los ids se deduplican (máximo 1000). Se permite aunque el mes esté cerrado. Errores, en este orden: `SIN_PERMISO`, `COBRO_SIN_FACTURAS`, `COBRO_DEMASIADAS` (detail = cuántas), `FECHA_INVALIDA`, `FECHA_ANTERIOR_A_SISTEMA`, `FECHA_FUTURA`, `FACTURA_NO_EXISTE` (detail = ids), `FACTURA_YA_COBRADA` (detail = números), `COBRO_ANTES_DE_FACTURA` (detail = números de las facturas posteriores a la fecha). Bitácora: «Marcar factura como pagada», una entrada por factura |
+| `quitar_cobro_facturas` | `finanzas`, `admin` (015) | **Implementada (migración 015, F11).** `(p_ids bigint[], p_motivo text) returns integer`. Quita la marca de cobro; todo o nada. El motivo (mínimo 5 caracteres) queda solo en la bitácora. Errores: `SIN_PERMISO`, `MOTIVO_CORTO`, `COBRO_SIN_FACTURAS`, `COBRO_DEMASIADAS`, `FACTURA_NO_EXISTE`, `FACTURA_NO_COBRADA` (detail = números). Bitácora: «Quitar pagada de factura», una entrada por factura, con la fecha y el usuario anteriores |
 | `guardar_usuario` | admin | Perfil y roles con la sesión del admin (H5). La Edge Function solo crea la cuenta en Auth |
 
 ---
@@ -629,12 +632,55 @@ Hallazgos para Data/DBA:
 | Por API: `v_estado_cierre` | Ingresos y utilidad completos; `pendientes` y `directos sin vínculo` en 0 (la pantalla Cierre no es visible para consulta) |
 | Por API: `v_categorias`, `v_reporte_servicios_mes`, `v_reporte_contratos_mes`, `v_reporte_categorias_mes` | Parciales: solo la parte que sale de tickets |
 
-**Prueba.** [`humo_correcciones_qa.sql`](../supabase/tests/humo_correcciones_qa.sql), sobre stub + 001 a 014: 175 casos. Cubre cada hallazgo (camino feliz y bordes: la cota exacta, un día antes y 1900; alias con variantes, caso inverso, renombrar al propio alias, atomicidad; decimales en egresos, vínculo y carga), a `consulta` leyendo las 4 vistas agregadas igual que admin (`except` en las dos direcciones) pero 0 filas en las 8 tablas, al inactivo con 0 filas en las 4 vistas, a `anon` con `permission denied`, la lista cerrada de vistas sin `security_invoker`, y la bajada y reaplicación sobre una base con datos (solo cambia lo esperado y los datos no se mueven). También comprueba que la 014 aborta con `CORRECCIONES_FECHAS_ANTERIORES` y `CORRECCIONES_ALIAS_CRUZADOS` sin dejar nada. `humo_roles_013.sql` no se modifica: corre sobre 001 a 013.
+**Prueba.** [`humo_correcciones_qa.sql`](../supabase/tests/humo_correcciones_qa.sql), sobre stub + 001 a 014: 175 casos. Cubre cada hallazgo (camino feliz y bordes: la cota exacta, un día antes y 1900; alias con variantes, caso inverso, renombrar al propio alias, atomicidad; decimales en egresos, vínculo y carga), a `consulta` leyendo las 4 vistas agregadas igual que admin (`except` en las dos direcciones) pero 0 filas en las 8 tablas, al inactivo con 0 filas en las 4 vistas, a `anon` con `permission denied`, la lista cerrada de vistas sin `security_invoker`, y la bajada y reaplicación sobre una base con datos (solo cambia lo esperado y los datos no se mueven). También comprueba que la 014 aborta con `CORRECCIONES_FECHAS_ANTERIORES` y `CORRECCIONES_ALIAS_CRUZADOS` sin dejar nada. `humo_roles_013.sql` no se modifica en la 014 (corre sobre 001 a 013; desde la 015, sobre 001 a 015).
 
 **Hallazgos y riesgos de la 014.**
 - **Linter de Supabase:** marcará las 4 vistas agregadas como 0010 (`security_definer_view`). Es la excepción aprobada; no hay que «corregirla».
 - **Nueva carga de horas (NinjaOne):** debe aplicar la misma cota `interno.fecha_inicio_sistema()` a `tickets`; si no, reabre QA-FUN-01 por otra vía.
 - **Tarjetas de pendientes:** enlazan a Egresos, que `consulta` no puede abrir. Conviene revisar los enlaces por rol.
+
+### Migración 015 · Cobro de facturas (F11)
+
+| | |
+|---|---|
+| **SQL** | [`20261212180000_cobro_facturas.sql`](../supabase/migrations/20261212180000_cobro_facturas.sql): las facturas pueden marcarse como cobradas (en pantalla, «Pagada» / «Pendiente de pago»). Diseño: [`HU-F11-facturas-pagadas-micro-plan.md`](planes/HU-F11-facturas-pagadas-micro-plan.md) |
+| **Reversible** | **SÍ**, con [`20261212180000_cobro_facturas.down.sql`](../supabase/rollback/20261212180000_cobro_facturas.down.sql). La entrada de bitácora «Cobro de facturas» queda |
+| **Destructiva** | La migración **NO**. **La bajada SÍ: borra las tres columnas de cobro y con ellas todas las marcas de «pagada».** Las entradas de bitácora «Marcar factura como pagada» y «Quitar pagada de factura» son inmutables y permiten reconstruirlas |
+| **Dependencias** | Las migraciones 001 a 014 |
+| **GATE 1** | **Aprobado** (6 decisiones): colores con tokens del sistema de diseño; textos «Pagada» / «Pendiente de pago» en pantalla y «cobro» en base de datos; revertir un lote con facturas cobradas se permite (la marca se pierde y queda en la bitácora; no existe `LOTE_CON_COBROS`); se pueden marcar todas las facturas (`carga`, `historico` y `sistema`); una sola fecha de cobro por acción masiva, y si es anterior a alguna factura se rechaza todo; la bajada destructiva |
+| **Despliegue** | Sale junto con el front. Un front viejo contra la 015 funciona (ignora las columnas nuevas) |
+
+**Columnas nuevas de `facturas`.**
+
+| Columna | Tipo | Regla |
+|---|---|---|
+| `cobrada_el` | `date null` | Fecha de cobro. Nulo = pendiente de pago |
+| `cobro_registrado_por` | `uuid null` → `perfiles` | Quién la marcó |
+| `cobro_registrado_en` | `timestamptz null` | Cuándo la marcó |
+
+Restricciones: `facturas_cobro_completo` (`cobrada_el` y `cobro_registrado_en` van juntos) y `facturas_cobro_desde_sistema` (`cobrada_el >= 2025-01-01`, igual que `interno.fecha_inicio_sistema()`). La regla «el cobro no es anterior a la fecha de la factura» vive en la RPC y no en la tabla, para que una recarga que mueva la fecha de la factura no choque con un error de restricción poco claro. Índice parcial `facturas_por_cobrar_idx` sobre `mes` donde `cobrada_el is null`. Precondición: si las columnas ya existen, la migración aborta con `COBRO_YA_APLICADO`.
+
+**Segunda excepción por columnas al candado de mes cerrado (A8).** `interno.exigir_mes_abierto()` se recrea con el texto de la 013 y una rama nueva, calcada de la de egresos (D11): un `UPDATE` de `facturas` que solo cambia `cobrada_el`, `cobro_registrado_por` y `cobro_registrado_en` pasa aunque el mes esté cerrado (se comparan `to_jsonb(new)` y `to_jsonb(old)` sin esas columnas ni las generadas `mes` y `segmento`). Cualquier otro cambio, o el cobro junto con otra columna, sigue dando `MES_CERRADO`. No cambia montos, líneas, `_cierre` ni los reportes del mes. Las tablas siguen sin permiso de escritura para `authenticated`: el cobro solo se escribe por las dos RPC.
+
+**Lo importado de QuickBooks ya no es de solo lectura absoluta:** marcar o quitar el cobro es la **única edición permitida** sobre una factura importada.
+
+**Recarga y reversión de lotes (no se modifican `contabilizar_lote_facturas` ni `revertir_lote`).** Sus `UPDATE` usan una lista explícita de columnas que no incluye las de cobro, así que:
+
+| Caso | Qué pasa |
+|---|---|
+| Recarga «actualizar» de una factura pagada | La marca de cobro se conserva |
+| Recarga idéntica | `CARGA_SIN_CAMBIOS`: no escribe nada |
+| Revertir un lote que **actualizó** una factura pagada | La factura vuelve a sus líneas anteriores y conserva la marca |
+| Revertir un lote que **creó** una factura ya pagada | Se permite: la factura se borra y **la marca se pierde**; la entrada «Marcar factura como pagada» queda en la bitácora |
+| Mes cerrado | La recarga ya lo rechazaba (`CARGA_MES_CERRADO`); marcar y quitar el cobro sí se permiten |
+
+**Las notas de crédito no se cobran:** las RPC solo reciben ids de `facturas` y `notas_credito` no tiene columnas de cobro.
+
+**`v_facturas_listado`** agrega al final (sin tocar `v_facturas`, que se creó con `f.*` antes de las columnas nuevas): `cobrada_el`, `cobrada`, `cobro_registrado_en` y `cobro_registrado_por_nombre`. Sigue siendo `security_invoker`, así que la lectura por rol del grupo A (014) aplica.
+
+**Front.** Permiso `factura.cobro` (`finanzas`, `admin`; `permisosVsSql.spec.ts` lo compara con la guarda de las dos RPC y con las filas de `humo_roles_013.sql`). Facturación pinta cada fila en amarillo tenue (`--color-status-pendiente-bg`) si está pendiente de pago y en celeste tenue (`--color-bg-brand-subtle`) si está pagada, con la columna «Pago» y el filtro «Pago» (el color no es la única señal). Solo `finanzas` y `admin` ven las casillas y las acciones masivas «Marcar como pagada» (una fecha de cobro, hoy por defecto) y «Quitar pagada» (con motivo). `gerencia` y `operaciones` ven colores y estado; `consulta` no abre Facturación.
+
+**Prueba.** [`humo_cobro_facturas.sql`](../supabase/tests/humo_cobro_facturas.sql), sobre stub + 001 a 015: 101 casos. Cubre el camino feliz (marcar en lote, quitar con motivo, mes cerrado sin cambiar líneas ni resultado del mes, la vista del listado por rol), los bordes (permisos de los 4 roles sin acceso y del inactivo, ids vacíos, repetidos y más de 1000, fechas inválidas, futuras y anteriores al sistema o a la factura, motivo corto, todo o nada, el candado de mes cerrado intacto, sin escritura directa y las dos restricciones), la recarga y reversión de lotes, y la bajada y reaplicación sobre una base con datos (solo cambian lo esperado, las marcas se pierden y la bitácora no). También comprueba que reaplicar la 015 sin bajar aborta con `COBRO_YA_APLICADO`. `humo_roles_013.sql` ahora corre sobre 001 a 015 (2 reglas nuevas, 191 casos).
 
 > **Nota (013, X6):** el generador SQL, el cuadre y `scripts/migracion/` se retiraron; los pasos de abajo quedan como referencia histórica. Solo se conserva `revertir_migracion.sql` como fixture de los humos.
 

@@ -95,6 +95,12 @@ export type CodigoNegocio =
   | 'FECHA_ANTERIOR_A_SISTEMA'
   | 'CARGA_FECHA_ANTERIOR_A_SISTEMA'
   | 'CLIENTE_ES_ALIAS_DE_OTRO'
+  | 'COBRO_SIN_FACTURAS'
+  | 'COBRO_DEMASIADAS'
+  | 'FACTURA_NO_EXISTE'
+  | 'FACTURA_YA_COBRADA'
+  | 'FACTURA_NO_COBRADA'
+  | 'COBRO_ANTES_DE_FACTURA'
 
 const MENSAJE_GENERICO = 'No se pudo completar la acción. Intenta de nuevo.'
 const MENSAJE_CONEXION = 'No se pudo conectar con el servidor. Revisa tu conexión.'
@@ -194,6 +200,12 @@ export const MENSAJES_NEGOCIO: Record<CodigoNegocio, string> = {
   FECHA_ANTERIOR_A_SISTEMA: 'La fecha es anterior al inicio del sistema.',
   CARGA_FECHA_ANTERIOR_A_SISTEMA: 'Un documento tiene una fecha anterior al inicio del sistema.',
   CLIENTE_ES_ALIAS_DE_OTRO: 'El nombre coincide con un alias de otro cliente.',
+  COBRO_SIN_FACTURAS: 'Selecciona al menos una factura.',
+  COBRO_DEMASIADAS: 'Selecciona como máximo 1000 facturas por vez.',
+  FACTURA_NO_EXISTE: 'Una factura seleccionada ya no existe. Recarga la lista.',
+  FACTURA_YA_COBRADA: 'Alguna factura seleccionada ya estaba pagada. Recarga la lista.',
+  FACTURA_NO_COBRADA: 'Alguna factura seleccionada ya estaba pendiente de pago. Recarga la lista.',
+  COBRO_ANTES_DE_FACTURA: 'La fecha de cobro no puede ser anterior a la fecha de la factura.',
 }
 
 const MENSAJES_CODIGO: Record<string, string> = {
@@ -270,6 +282,12 @@ function enriquecerMensaje(codigo: CodigoNegocio, detalles: string | undefined):
       const mes = mesDeDetalle(detalle)
       return mes ? `La fecha es anterior al inicio del sistema (${mes}).` : null
     }
+    case 'FACTURA_YA_COBRADA':
+      return detalle ? `Facturas ya pagadas: ${detalle}. Recarga la lista.` : null
+    case 'FACTURA_NO_COBRADA':
+      return detalle ? `Facturas ya pendientes de pago: ${detalle}. Recarga la lista.` : null
+    case 'COBRO_ANTES_DE_FACTURA':
+      return detalle ? `La fecha de cobro es anterior a la fecha de las facturas: ${detalle}.` : null
     case 'SERVICIO_NO_EXISTE':
       return detalle ? `El código de servicio ${detalle} no existe.` : null
     case 'MES_EN_CURSO': {

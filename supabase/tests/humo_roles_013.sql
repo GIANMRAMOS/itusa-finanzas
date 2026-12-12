@@ -1,9 +1,9 @@
--- Matriz rol x acción de la base final (X9): qué rol puede cada RPC y cada escritura con RLS tras la 013.
--- Se ejecuta sobre base nueva con stub + 001 a 013 aplicadas, desde la raíz del repositorio:
+-- Matriz rol x acción de la base final (X9): qué rol puede cada RPC y cada escritura con RLS tras la 013 (y la 015, que agrega las RPC de cobro).
+-- Se ejecuta sobre base nueva con stub + 001 a 015 aplicadas, desde la raíz del repositorio:
 --   psql -d <base> -f supabase/tests/humo_roles_013.sql
 -- No repite lo que ya prueba humo_limpieza_alcance.sql (semilla de migración, esquema, rollback). Aquí solo se prueba,
 -- con un usuario por cada rol nuevo (admin, finanzas, operaciones, gerencia, consulta), que:
---   1. cada RPC protegida da SIN_PERMISO exactamente a los roles que no figuran en su regla (15 sentencias x 5 roles);
+--   1. cada RPC protegida da SIN_PERMISO exactamente a los roles que no figuran en su regla (17 sentencias x 5 roles);
 --   2. toda función pública que exige rol en la base está en la tabla de arriba (detecta una RPC nueva sin cobertura);
 --   3. las políticas RLS de escritura de los maestros dejan pasar solo a los roles esperados (inserción y edición);
 --   4. cerrar mes lo hace finanzas, reabrir solo admin, y contabilizar/revertir un lote de carga lo hace finanzas o admin.
@@ -69,7 +69,9 @@ insert into reglas values
   ('maestros.eliminar', 'eliminar_maestro', $$select public.eliminar_maestro('cliente', '1')$$, '{admin}'),
   ('maestros.eliminar', 'eliminar_maestro', $$select public.eliminar_maestro('tecnico', '1')$$, '{admin}'),
   ('referencias.editar', 'eliminar_maestro', $$select public.eliminar_maestro('contrato', '1')$$, '{admin,operaciones}'),
-  ('referencias.editar', 'eliminar_maestro', $$select public.eliminar_maestro('proyecto', '1')$$, '{admin,operaciones}');
+  ('referencias.editar', 'eliminar_maestro', $$select public.eliminar_maestro('proyecto', '1')$$, '{admin,operaciones}'),
+  ('factura.cobro', 'marcar_facturas_cobradas', $$select public.marcar_facturas_cobradas(array[1]::bigint[], '2026-01-01')$$, '{finanzas,admin}'),
+  ('factura.cobro', 'quitar_cobro_facturas', $$select public.quitar_cobro_facturas(array[1]::bigint[], 'Motivo de prueba')$$, '{finanzas,admin}');
 grant select on reglas, usuarios_rol to public;
 
 -- Ejecuta una sentencia como el usuario, siempre deshaciéndola. Devuelve el mensaje del error ('OK' si no hubo).
@@ -121,7 +123,7 @@ begin
     case when err <> '' then err else format('filas tocadas: %s', got) end);
 end $f$;
 
--- ---------- 1. RPC protegidas: 15 sentencias x 5 roles ----------
+-- ---------- 1. RPC protegidas: 17 sentencias x 5 roles ----------
 select pg_temp.puerta('R1. ' || r.rol || ' × ' || x.funcion || ' ' || left(regexp_replace(x.sentencia, '^select public\.[a-z_]+', ''), 28),
                       r.rol, x.sentencia, r.rol = any (x.roles))
 from reglas x cross join usuarios_rol r

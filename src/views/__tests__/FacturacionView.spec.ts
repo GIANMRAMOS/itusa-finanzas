@@ -17,12 +17,12 @@ afterEach(desmontar)
 
 const filas = (w: VueWrapper): string[] => w.findAll('tbody tr').map((f) => f.text())
 
-describe('Facturación: solo lectura, sin acciones de alta', () => {
+describe('Facturación: sin acciones de alta; solo se marca el pago', () => {
   it.each(['finanzas', 'gerencia', 'admin'])('el rol %s no ve "Nueva factura"', async (rol) => {
     const { w } = await abrirFacturacion('/facturacion', [rol])
     expect(textosDeAcciones()).not.toContain('Nueva factura')
     expect(w.text()).not.toContain('Nueva factura')
-    expect(w.text()).toContain('Las facturas llegan por la carga de QuickBooks y son de solo lectura.')
+    expect(w.text()).toContain('Las facturas llegan por la carga de QuickBooks; solo se puede marcar si están pagadas.')
   })
 })
 
@@ -30,12 +30,18 @@ describe('Facturación: listado (CP-01.5.1 a CP-01.5.4)', () => {
   it('muestra el año actual con sus columnas, sin estado ni costos, y el pie con el total', async () => {
     const { w } = await abrirFacturacion('/facturacion', ['finanzas'])
     const encabezados = w.findAll('thead th').map((t) => t.text())
-    expect(encabezados).toEqual(['Factura', 'Fecha', 'Cliente', 'Segmento', 'Origen', 'Líneas', 'Total'])
+    expect(encabezados).toEqual(['', 'Factura', 'Fecha', 'Cliente', 'Segmento', 'Origen', 'Líneas', 'Total', 'Pago'])
     expect(filas(w)).toHaveLength(4)
-    expect(w.text()).toContain('4 facturas')
+    expect(w.text()).toContain('4 facturas · 2 pendientes de pago · 2 pagadas')
     const pie = w.find('tfoot').text()
     expect(pie).toContain('Total')
     expect(pie).toContain('$5,000.00')
+  })
+
+  it('gerencia ve las mismas columnas sin la de selección', async () => {
+    const { w } = await abrirFacturacion('/facturacion', ['gerencia'])
+    expect(w.findAll('thead th').map((t) => t.text())).toEqual(['Factura', 'Fecha', 'Cliente', 'Segmento', 'Origen', 'Líneas', 'Total', 'Pago'])
+    expect(w.find('tfoot').text()).toContain('$5,000.00')
   })
 
   it('la búsqueda sin tildes ni mayúsculas filtra y recalcula el pie', async () => {

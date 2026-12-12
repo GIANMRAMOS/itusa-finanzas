@@ -1,12 +1,13 @@
-/** Cubre el acceso a datos de facturación (solo lectura): lecturas de vistas, paginación y propagación de errores. */
+/** Cubre el acceso a datos de facturación: lecturas de vistas, paginación, las RPC de pago y propagación de errores. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   reiniciarSupabaseFalso,
+  responderRpc,
   responderTabla,
   responderTablaPaginada,
   supabaseFalso,
 } from '@/__tests__/apoyo/supabaseFalso'
-import { listarFacturas, listarLineas } from '../facturas'
+import { listarFacturas, listarLineas, marcarFacturasPagadas, quitarPagoFacturas } from '../facturas'
 import { listarPeriodos } from '../periodos'
 
 vi.mock('@/servicios/supabase', async () => ({
@@ -64,5 +65,27 @@ describe('lecturas', () => {
     responderTabla('v_periodos', [{ mes: '2026-09-01', estado: 'cerrado' }])
     expect(await listarPeriodos()).toEqual([{ mes: '2026-09-01', estado: 'cerrado' }])
     expect(constructorDe().order).toHaveBeenCalledWith('mes')
+  })
+})
+
+describe('pago de facturas (F11)', () => {
+  it('marcarFacturasPagadas llama a marcar_facturas_cobradas con los ids y la fecha, y devuelve cuántas marcó', async () => {
+    responderRpc('marcar_facturas_cobradas', 2)
+    expect(await marcarFacturasPagadas([3, 5], '2026-12-05')).toBe(2)
+    expect(supabaseFalso.rpc).toHaveBeenCalledWith('marcar_facturas_cobradas', { p_ids: [3, 5], p_fecha: '2026-12-05' })
+  })
+
+  it('quitarPagoFacturas llama a quitar_cobro_facturas con los ids y el motivo, y devuelve cuántas quitó', async () => {
+    responderRpc('quitar_cobro_facturas', 1)
+    expect(await quitarPagoFacturas([1], 'Pago rechazado por el banco')).toBe(1)
+    expect(supabaseFalso.rpc).toHaveBeenCalledWith('quitar_cobro_facturas', { p_ids: [1], p_motivo: 'Pago rechazado por el banco' })
+  })
+
+  it.each([
+    ['marcar_facturas_cobradas', () => marcarFacturasPagadas([1], '2026-12-05')],
+    ['quitar_cobro_facturas', () => quitarPagoFacturas([1], 'Motivo suficiente')],
+  ])('%s propaga el error crudo para que el store lo traduzca', async (rpc, llamar) => {
+    responderRpc(rpc, null, { code: 'P0001', message: 'FACTURA_YA_COBRADA', details: '3884' })
+    await expect(llamar()).rejects.toMatchObject({ code: 'P0001', message: 'FACTURA_YA_COBRADA' })
   })
 })

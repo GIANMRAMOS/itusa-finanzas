@@ -30,6 +30,11 @@ export interface FilaFactura {
   n_lineas: number
   descripciones: string | null
   mes_cerrado: boolean
+  /** Fecha de cobro; null = pendiente de pago. */
+  cobrada_el: string | null
+  cobrada: boolean
+  cobro_registrado_en: string | null
+  cobro_registrado_por_nombre: string | null
 }
 
 /** Fila de v_factura_lineas. */
@@ -62,4 +67,18 @@ export async function listarLineas(facturaId: number): Promise<FilaLinea[]> {
     .order('n')
   if (error) throw error
   return (data ?? []) as FilaLinea[]
+}
+
+/** Marca como pagadas las facturas con una misma fecha de cobro (todo o nada). Devuelve cuántas marcó. */
+export async function marcarFacturasPagadas(ids: readonly number[], fecha: string): Promise<number> {
+  const { data, error } = await supabase.rpc('marcar_facturas_cobradas', { p_ids: [...ids], p_fecha: fecha })
+  if (error) throw error
+  return data as number
+}
+
+/** Quita la marca de pagada (todo o nada); el motivo queda en la bitácora. Devuelve cuántas quitó. */
+export async function quitarPagoFacturas(ids: readonly number[], motivo: string): Promise<number> {
+  const { data, error } = await supabase.rpc('quitar_cobro_facturas', { p_ids: [...ids], p_motivo: motivo })
+  if (error) throw error
+  return data as number
 }

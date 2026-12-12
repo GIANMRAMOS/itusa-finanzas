@@ -50,13 +50,18 @@ const facturaBase = {
   lote_id: null, registrado_por: null, creado_en: '2026-11-01T00:00:00Z', emitida_en: null, estado: 'emitida',
   cliente_nombre: 'Brickell Dental Group', cliente_efectivo_id: 1, cliente_efectivo_nombre: 'Brickell Dental Group',
   contrato_codigo: null, proyecto_codigo: null, referencia: null, lote_codigo: null, n_lineas: 1, descripciones: 'Servicio administrado',
-  mes_cerrado: false,
+  mes_cerrado: false, cobrada_el: null, cobrada: false, cobro_registrado_en: null, cobro_registrado_por_nombre: null,
 }
 
+/** Datos de una factura ya pagada (la marcó un usuario de prueba). */
+const pagadaEl = (fecha: string) => ({
+  cobrada_el: fecha, cobrada: true, cobro_registrado_en: `${fecha}T15:00:00Z`, cobro_registrado_por_nombre: 'Finanzas Demo',
+})
+
 export const FACTURAS = [
-  { ...facturaBase, id: 1, num: 3884, fecha: '2026-11-20', origen: 'historico', total: 1000, referencia: 'CTR-007', contrato_codigo: 'CTR-007', contrato_id: 1 },
+  { ...facturaBase, id: 1, num: 3884, fecha: '2026-11-20', origen: 'historico', total: 1000, referencia: 'CTR-007', contrato_codigo: 'CTR-007', contrato_id: 1, ...pagadaEl('2026-11-28') },
   { ...facturaBase, id: 3, num: 3888, fecha: '2026-11-22', origen: 'carga', lote_id: 1, lote_codigo: 'L-001', total: 800 },
-  { ...facturaBase, id: 4, num: 3870, fecha: '2026-09-15', mes: '2026-09-01', origen: 'sistema', total: 1200, mes_cerrado: true },
+  { ...facturaBase, id: 4, num: 3870, fecha: '2026-09-15', mes: '2026-09-01', origen: 'sistema', total: 1200, mes_cerrado: true, ...pagadaEl('2026-09-30') },
   { ...facturaBase, id: 5, num: 3889, fecha: '2026-11-25', origen: 'sistema', total: 2000, descripciones: 'Soporte mensual' },
 ]
 

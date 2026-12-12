@@ -9,8 +9,8 @@ import PanelLateral from '@/components/layout/PanelLateral.vue'
 import { TIPOS_SERVICIO } from '@/dominio/catalogos'
 import { formatoMoneda } from '@/dominio/dinero'
 import { traducirError } from '@/dominio/errores'
-import { segmentoCorto, textoOrigen } from '@/dominio/factura'
-import type { FilaLinea } from '@/servicios/facturas'
+import { estadoCobro, ETIQUETA_COBRO, segmentoCorto, textoOrigen } from '@/dominio/factura'
+import type { FilaFactura, FilaLinea } from '@/servicios/facturas'
 import { useFacturacionStore } from '@/stores/facturacion'
 
 const props = defineProps<{ num: string }>()
@@ -30,6 +30,12 @@ const kpis = computed(() => {
   return [{ etiqueta: 'total', valor: formatoMoneda(f.total), nota: `${f.n_lineas} líneas`, clave: true }]
 })
 
+/** 'Pagada el 2026-11-28 · por Nombre' o 'Pendiente de pago'. */
+function textoPago(f: FilaFactura): string {
+  if (!f.cobrada_el) return ETIQUETA_COBRO.pendiente
+  return f.cobro_registrado_por_nombre ? `Pagada el ${f.cobrada_el} · por ${f.cobro_registrado_por_nombre}` : `Pagada el ${f.cobrada_el}`
+}
+
 const filasAtributos = computed(() => {
   const f = factura.value
   if (!f) return []
@@ -39,6 +45,7 @@ const filasAtributos = computed(() => {
     { atributo: 'Segmento', valor: segmentoCorto(f.segmento) },
     { atributo: 'Referencia', valor: f.referencia ?? 'Sin referencia' },
     { atributo: 'Origen', valor: textoOrigen(f.origen, f.lote_codigo) },
+    { atributo: 'Pago', valor: textoPago(f) },
   ]
 })
 
@@ -107,6 +114,7 @@ onMounted(async () => {
         <div class="app-acts">
           <EtiquetaEstado :texto="segmentoCorto(factura.segmento)" />
           <EtiquetaEstado :texto="textoOrigen(factura.origen, factura.lote_codigo)" />
+          <EtiquetaEstado :texto="ETIQUETA_COBRO[estadoCobro(factura)]" :tono="factura.cobrada_el ? 'ink' : undefined" />
         </div>
         <TarjetasKpi :items="kpis" />
         <TablaDatos
