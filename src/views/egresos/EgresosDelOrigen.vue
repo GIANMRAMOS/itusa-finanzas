@@ -74,9 +74,19 @@ watch(() => [props.tipo, props.id], () => void cargar(), { immediate: true })
       :vacio="{ titulo: 'Todavía no hay egresos vinculados', sub: 'Usa «Registrar egreso» para agregar el primero.' }"
       @abrir="abrir"
     >
+      <template #celda-codigo="{ fila }">
+        <span class="egr-origen-cod">{{ fila.codigo }}</span>
+      </template>
       <template #celda-estado="{ fila }">
         <EtiquetaEstado :texto="ESTADO_EGRESO[fila.estado] ?? fila.estado" />
       </template>
     </TablaDatos>
   </section>
 </template>
+
+<style scoped>
+/* El código (E-24427) no se parte en dos líneas. */
+.egr-origen-cod {
+  white-space: nowrap;
+}
+</style>

@@ -81,6 +81,20 @@ export async function listarLineas(facturaId: number): Promise<FilaLinea[]> {
   return (data ?? []) as FilaLinea[]
 }
 
+/** Líneas de factura asignadas a un proyecto o contrato (su facturado), de la factura más nueva a la más antigua. */
+export function listarLineasDeOrigen(tipo: 'proyecto' | 'contrato', id: number): Promise<FilaLinea[]> {
+  const columna = tipo === 'proyecto' ? 'proyecto_id' : 'contrato_id'
+  return leerTodasLasFilas<FilaLinea>((desde, hasta) =>
+    supabase
+      .from('v_factura_lineas')
+      .select('*')
+      .eq(columna, id)
+      .order('num', { ascending: false })
+      .order('n')
+      .range(desde, hasta),
+  )
+}
+
 /** Marca como pagadas las facturas con una misma fecha de cobro (todo o nada). Devuelve cuántas marcó. */
 export async function marcarFacturasPagadas(ids: readonly number[], fecha: string): Promise<number> {
   const { data, error } = await supabase.rpc('marcar_facturas_cobradas', { p_ids: [...ids], p_fecha: fecha })

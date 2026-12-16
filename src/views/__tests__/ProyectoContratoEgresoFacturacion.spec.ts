@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { abrirVinculo, datosDeVinculo, desmontarVinculo, textosDeAcciones } from '@/__tests__/apoyo/montarVinculoLineas'
 import { EGRESOS } from '@/__tests__/apoyo/montarEgresos'
+import { LINEAS_CLIENTE } from '@/__tests__/apoyo/montarVinculoLineas'
 import { reiniciarSupabaseFalso, responderTabla, supabaseFalso } from '@/__tests__/apoyo/supabaseFalso'
 
 vi.mock('@/servicios/supabase', async () => ({
@@ -104,5 +105,47 @@ describe('egresos vinculados en la ficha', () => {
     desmontarVinculo()
     await abrirVinculo('/maestros/contratos/nuevo', ['finanzas'])
     expect(seccion()).toBe('')
+  })
+})
+
+describe('facturas vinculadas en la ficha', () => {
+  const seccion = (): string => document.querySelector('[aria-labelledby="facturas-origen-titulo"]')?.textContent ?? ''
+  const filtrosLineas = (): unknown[][] =>
+    supabaseFalso.from.mock.results
+      .filter((_, i) => supabaseFalso.from.mock.calls[i]?.[0] === 'v_factura_lineas')
+      .flatMap((r) => (r.value as { eq: { mock: { calls: unknown[][] } } }).eq.mock.calls)
+  const propias = LINEAS_CLIENTE.filter((l) => l.proyecto_id === 1)
+
+  it('el proyecto muestra la factura y la línea asignadas, con cuántas son y el total facturado', async () => {
+    responderTabla('v_factura_lineas', propias)
+    await abrirVinculo('/maestros/proyectos/1', ['finanzas'])
+    expect(seccion()).toContain('Facturas del proyecto')
+    expect(seccion()).toContain('1 factura · 1 línea')
+    expect(seccion()).toContain('3888')
+    expect(seccion()).toContain('Migración fase 1')
+    expect(seccion()).toContain('Total facturado')
+    expect(seccion()).toContain('$800.00')
+    expect(filtrosLineas()).toContainEqual(['proyecto_id', 1])
+  })
+
+  it('sin líneas sugiere usar «Facturación»', async () => {
+    responderTabla('v_factura_lineas', [])
+    await abrirVinculo('/maestros/proyectos/1', ['finanzas'])
+    expect(seccion()).toContain('Todavía no hay líneas de factura')
+  })
+
+  it('si la lectura falla avisa sin romper la ficha', async () => {
+    responderTabla('v_factura_lineas', null, { message: 'caída' })
+    await abrirVinculo('/maestros/proyectos/1', ['finanzas'])
+    expect(document.querySelector('[aria-labelledby="facturas-origen-titulo"] .itu-note--error')).not.toBeNull()
+    expect(document.body.textContent).toContain('Composición del costo')
+  })
+
+  it('el contrato en edición filtra por contrato_id', async () => {
+    responderTabla('v_factura_lineas', LINEAS_CLIENTE.filter((l) => l.contrato_id === 1))
+    await abrirVinculo('/maestros/contratos/1', ['finanzas'])
+    expect(seccion()).toContain('Facturas del contrato')
+    expect(seccion()).toContain('3884')
+    expect(filtrosLineas()).toContainEqual(['contrato_id', 1])
   })
 })
