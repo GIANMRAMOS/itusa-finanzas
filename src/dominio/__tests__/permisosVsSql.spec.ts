@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { ROLES, ROLES_SIN_CONSULTA, type Rol } from '../roles'
 import { MATRIZ_PERMISOS, type Accion } from '../permisos'
-// Se leen como texto: las migraciones 013, 014 y 015 (fuente de la verdad de los permisos reales) y el humo de roles.
+// Se leen como texto: las migraciones 013, 014, 015 y 017 (fuente de la verdad de los permisos reales) y el humo de roles.
 import sql013 from '../../../supabase/migrations/20261211120000_limpieza_alcance.sql?raw'
 import sql014 from '../../../supabase/migrations/20261212120000_correcciones_qa.sql?raw'
 import sql015 from '../../../supabase/migrations/20261212180000_cobro_facturas.sql?raw'
+import sql017 from '../../../supabase/migrations/20261215120000_vinculo_lineas_factura.sql?raw'
 import humoRoles from '../../../supabase/tests/humo_roles_013.sql?raw'
 
 /*
@@ -26,6 +27,7 @@ const ACCION_A_RPC: Partial<Record<Accion, string[]>> = {
   'mes.reabrir': ['reabrir_mes'],
   'maestros.editar': ['guardar_cliente'],
   'factura.cobro': ['marcar_facturas_cobradas', 'quitar_cobro_facturas'],
+  'factura.asignar': ['asignar_lineas_factura', 'quitar_lineas_factura'],
 }
 
 /** Funciones públicas con regla de rol que no tienen una acción propia (se cubren por política o por regla especial). */
@@ -65,7 +67,7 @@ function guardaDeRol(cuerpo: string): string | null {
 }
 
 /** La última definición gana: lo que la 014 recrea (registrar_egreso, contabilizar_lote_facturas) reemplaza a la 013. */
-const FUNCIONES = new Map<string, string>([...funcionesPublicas(sql013), ...funcionesPublicas(sql014), ...funcionesPublicas(sql015)])
+const FUNCIONES = new Map<string, string>([...funcionesPublicas(sql013), ...funcionesPublicas(sql014), ...funcionesPublicas(sql015), ...funcionesPublicas(sql017)])
 const CON_GUARDA = new Map<string, string>(
   [...FUNCIONES].flatMap(([nombre, cuerpo]) => {
     const guarda = guardaDeRol(cuerpo)
@@ -163,6 +165,33 @@ describe('la 015 solo agrega las dos RPC de cobro y no cambia guardas de RPC ant
     for (const nombre of en015.keys()) {
       expect(en013.has(nombre) || en014.has(nombre), `public.${nombre} ya existía`).toBe(false)
     }
+  })
+})
+
+describe('la 017 agrega las dos RPC de líneas y recrea la carga sin cambiar sus guardas', () => {
+  const en013 = funcionesPublicas(sql013)
+  const en014 = funcionesPublicas(sql014)
+  const en017 = funcionesPublicas(sql017)
+
+  it('las funciones públicas de la 017 son las dos nuevas y las dos recreadas de la carga, todas con guarda de rol', () => {
+    expect([...en017.keys()].sort()).toEqual(['asignar_lineas_factura', 'contabilizar_lote_facturas', 'quitar_lineas_factura', 'revertir_lote'])
+    for (const [nombre, cuerpo] of en017) expect(guardaDeRol(cuerpo), `public.${nombre}`).not.toBeNull()
+  })
+
+  it.each(['contabilizar_lote_facturas', 'revertir_lote'])('public.%s conserva la guarda de rol de la 013/014', (nombre) => {
+    expect(guardaDeRol(en017.get(nombre) ?? '')).toBe(guardaDeRol(en014.get(nombre) ?? en013.get(nombre) ?? ''))
+  })
+
+  it('las dos RPC nuevas exigen exactamente los roles de factura.asignar', () => {
+    for (const nombre of ['asignar_lineas_factura', 'quitar_lineas_factura']) {
+      expect(rolesEn(guardaDeRol(en017.get(nombre) ?? '') ?? ''), nombre).toEqual(ordenados(MATRIZ_PERMISOS['factura.asignar']))
+    }
+  })
+
+  it('operaciones, gerencia y consulta no pueden asignar líneas', () => {
+    expect(MATRIZ_PERMISOS['factura.asignar']).not.toContain('operaciones')
+    expect(MATRIZ_PERMISOS['factura.asignar']).not.toContain('gerencia')
+    expect(MATRIZ_PERMISOS['factura.asignar']).not.toContain('consulta')
   })
 })
 

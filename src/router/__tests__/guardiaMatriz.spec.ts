@@ -42,6 +42,8 @@ const TABLA: [string, Rol[]][] = [
   ['/maestros/parametros', SIN_CONSULTA], ['/cierre', SIN_CONSULTA], ['/cierre/2026-11', SIN_CONSULTA], ['/bitacora', SIN_CONSULTA],
   // Paneles de escritura
   ['/egresos/nuevo', FINANZAS],
+  // Facturación de un proyecto o contrato (factura.asignar)
+  ['/maestros/proyectos/1/facturacion', FINANZAS], ['/maestros/contratos/1/facturacion', FINANZAS],
   ['/maestros/clientes/nuevo', ADMIN], ['/maestros/clientes/7/editar', ADMIN],
   ['/maestros/servicios/nuevo', ADMIN], ['/maestros/categorias/nueva', ADMIN], ['/maestros/proveedores/nuevo', ADMIN],
   ['/maestros/contratos/nuevo', REFERENCIAS], ['/maestros/proyectos/nuevo', REFERENCIAS], ['/maestros/proyectos/1/editar', REFERENCIAS],
@@ -126,6 +128,8 @@ describe('guardia: paneles de escritura = acción de la matriz de permisos', () 
     'proyectos-nuevo': 'referencias.editar',
     'proyectos-editar': 'referencias.editar',
     'personal-nuevo': 'personal.editar',
+    'proyectos-facturacion': 'factura.asignar',
+    'contratos-facturacion': 'factura.asignar',
     usuarios: 'usuarios.administrar',
   }
 

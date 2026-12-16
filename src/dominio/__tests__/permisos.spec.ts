@@ -13,6 +13,7 @@ const ESPERADO: Record<Accion, Rol[]> = {
   'carga.contabilizar': FINANZAS,
   'lote.revertir': FINANZAS,
   'factura.cobro': FINANZAS,
+  'factura.asignar': FINANZAS,
   'egreso.aprobar': FINANZAS,
   'egreso.eliminar': FINANZAS,
   'egreso.anular': FINANZAS,
@@ -75,7 +76,7 @@ describe('gerencia y consulta: solo lectura', () => {
   it('ni gerencia ni consulta registran, aprueban, cierran, reabren ni editan', () => {
     for (const rol of ['gerencia', 'consulta'] as Rol[]) {
       for (const accion of [
-        'egreso.registrar', 'egreso.aprobar', 'factura.cobro', 'mes.cerrar', 'mes.reabrir', 'maestros.editar', 'referencias.editar', 'personal.editar',
+        'egreso.registrar', 'egreso.aprobar', 'factura.cobro', 'factura.asignar', 'mes.cerrar', 'mes.reabrir', 'maestros.editar', 'referencias.editar', 'personal.editar',
       ] as Accion[]) {
         expect(puede([rol], accion)).toBe(false)
       }

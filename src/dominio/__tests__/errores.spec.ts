@@ -114,6 +114,15 @@ describe('traducirError: códigos de negocio (P0001)', () => {
       'No se puede revertir: hay notas de crédito de otro lote que apuntan a facturas de este lote. Revierte primero el lote de esas notas.',
     ],
     ['CARGAS_QUICKBOOKS_EXISTEN', 'Hay cargas de QuickBooks registradas: revierte los lotes desde la aplicación antes de deshacer esta migración.'],
+    ['SELECCION_VACIA', 'Selecciona al menos una línea.'],
+    ['SELECCION_EXCEDE_TOPE', 'Selecciona como máximo 1000 líneas por vez.'],
+    ['DESTINO_INVALIDO', 'Elige un proyecto o un contrato (solo uno).'],
+    ['DESTINO_NO_EXISTE', 'El proyecto o contrato ya no existe. Recarga la lista.'],
+    ['LINEA_NO_EXISTE', 'Una línea seleccionada ya no existe. Recarga la lista.'],
+    ['CLIENTE_DISTINTO', 'Las líneas deben ser de facturas del mismo cliente del proyecto o contrato.'],
+    ['LINEA_YA_ASIGNADA', 'Una línea ya está asignada a otro destino. Quítala primero y vuelve a asignarla.'],
+    ['LINEA_SIN_ASIGNAR', 'Una línea seleccionada no tiene destino asignado. Recarga la lista.'],
+    ['FACTURA_DESTINO_DERIVADO', 'El destino de una factura se asigna por líneas.'],
   ]
 
   it.each(casos)('%s se traduce a su texto en español', (codigo, texto) => {

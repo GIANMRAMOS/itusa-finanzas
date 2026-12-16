@@ -52,6 +52,9 @@ export const FILTRO_COBRO: readonly { valor: FiltroCobro; texto: string }[] = [
 /** Tope de facturas por acción masiva; es el mismo de las RPC marcar_facturas_cobradas y quitar_cobro_facturas. */
 export const MAX_SELECCION_COBRO = 1000
 
+/** Tope de líneas por acción; es el mismo de las RPC asignar_lineas_factura y quitar_lineas_factura. */
+export const MAX_SELECCION_LINEAS = 1000
+
 export const estadoCobro = (f: Pick<FacturaListada, 'cobrada_el'>): EstadoCobro => (f.cobrada_el ? 'pagada' : 'pendiente')
 
 /** Clase de fila: amarillo tenue si está pendiente de pago, celeste tenue si está pagada. */
@@ -129,6 +132,62 @@ export function validarFechaCobro(
     return { valido: false, error: `Las facturas ${numeros} son más recientes: la fecha de cobro no puede ser anterior` }
   }
   return { valido: true, error: null }
+}
+
+/** Segmento del listado y del detalle; una factura repartida entre varios destinos se muestra como «Repartida». */
+export function segmentoFactura(f: { segmento: string; destino?: string | null }): string {
+  return f.destino === 'repartida' ? 'Repartida' : segmentoCorto(f.segmento)
+}
+
+/** Destino al que se asignan líneas: un proyecto o un contrato del cliente. */
+export interface DestinoLineas {
+  tipo: 'proyecto' | 'contrato'
+  id: number
+  codigo: string
+}
+
+/** Campos de v_factura_lineas que decide la asignación. */
+export interface LineaAsignable {
+  proyecto_id: number | null
+  contrato_id: number | null
+  mes_cerrado: boolean
+}
+
+/** 'libre' = sin destino, 'propia' = ya en este destino, 'ajena' = en otro destino, 'mes_cerrado' = no se puede cambiar. */
+export type EstadoAsignacion = 'libre' | 'propia' | 'ajena' | 'mes_cerrado'
+
+export function estadoAsignacion(linea: LineaAsignable, destino: Pick<DestinoLineas, 'tipo' | 'id'>): EstadoAsignacion {
+  if (linea.mes_cerrado) return 'mes_cerrado'
+  if (linea.proyecto_id === null && linea.contrato_id === null) return 'libre'
+  const propio = destino.tipo === 'proyecto' ? linea.proyecto_id === destino.id : linea.contrato_id === destino.id
+  return propio ? 'propia' : 'ajena'
+}
+
+/** Solo las líneas libres (para asignar) y las propias (para quitar) se pueden elegir. */
+export const esSeleccionable = (estado: EstadoAsignacion): boolean => estado === 'libre' || estado === 'propia'
+
+/** Reparte la selección: las libres se pueden asignar al destino y las propias se pueden quitar. */
+export function dividirLineas<T extends LineaAsignable & { id: number }>(
+  lineas: readonly T[],
+  ids: ReadonlySet<number>,
+  destino: Pick<DestinoLineas, 'tipo' | 'id'>,
+): { asignables: T[]; quitables: T[] } {
+  const elegidas = lineas.filter((l) => ids.has(l.id))
+  return {
+    asignables: elegidas.filter((l) => estadoAsignacion(l, destino) === 'libre'),
+    quitables: elegidas.filter((l) => estadoAsignacion(l, destino) === 'propia'),
+  }
+}
+
+/** Destino de una línea para pantalla: su código o «Sin asignar». */
+export const textoDestino = (linea: { destino_codigo: string | null }): string => linea.destino_codigo ?? 'Sin asignar'
+
+/** Texto de la columna «Destino» del panel de asignación: dónde está la línea frente al destino abierto. */
+export function textoAsignacion(estado: EstadoAsignacion, linea: { destino_codigo: string | null }, destino: Pick<DestinoLineas, 'codigo'>): string {
+  if (estado === 'propia') return `Asignada a ${destino.codigo}`
+  if (estado === 'ajena') return `Asignada a ${linea.destino_codigo ?? 'otro destino'}`
+  if (estado === 'mes_cerrado') return linea.destino_codigo ? `${linea.destino_codigo} · mes cerrado` : 'Mes cerrado'
+  return 'Sin asignar'
 }
 
 /** Título y sugerencia del listado sin resultados. */

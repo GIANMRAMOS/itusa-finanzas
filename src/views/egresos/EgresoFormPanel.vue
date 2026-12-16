@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import type { OpcionCampo } from '@/components/datos/tipos'
 import PanelValidacion from '@/components/feedback/PanelValidacion.vue'
 import Campo from '@/components/form/Campo.vue'
@@ -10,7 +10,7 @@ import PanelLateral from '@/components/layout/PanelLateral.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import { GRUPO, NATURALEZA } from '@/dominio/catalogos'
 import { formatoMoneda } from '@/dominio/dinero'
-import { conceptosOfrecibles, formEgresoVacio, validarEgreso, type FormEgreso } from '@/dominio/egreso'
+import { conceptosOfrecibles, formEgresoVacio, origenDeConsulta, validarEgreso, type FormEgreso, type OrigenEgreso } from '@/dominio/egreso'
 import { traducirError } from '@/dominio/errores'
 import {
   buscarProveedores,
@@ -29,6 +29,7 @@ import { useProveedoresStore } from '@/stores/maestros/proveedores'
 import { useProyectosStore } from '@/stores/maestros/proyectos'
 
 const router = useRouter()
+const route = useRoute()
 const store = useEgresosStore()
 const categorias = useCategoriasStore()
 const contratos = useContratosStore()
@@ -44,6 +45,10 @@ const listo = ref(false)
 const confirmado = ref(false)
 const guardando = ref(false)
 const errorServidor = ref<string | null>(null)
+/** Proyecto o contrato desde el que se abrió el formulario: el vínculo queda fijo y solo se ofrecen costos directos. */
+const origen = ref<OrigenEgreso | null>(null)
+/** Código pedido en la consulta que no existe (el formulario se abre normal y avisa). */
+const origenNoEncontrado = ref<string | null>(null)
 
 /** El componente de vínculo lee y escribe los campos del vínculo directamente sobre el formulario. */
 const vinculo = computed<VinculoForm>({
@@ -99,16 +104,21 @@ const textoAyuda = computed<string | null>(() => {
   return null
 })
 
+/** Subcategorías activas que se ofrecen: con un origen solo las de costo directo (R9). */
+const subcategoriasOfrecibles = computed(() =>
+  categorias.filas.filter((c) => c.activo && (!origen.value || c.naturaleza === 'directo')),
+)
+
 const opcionesCategoria = computed<OpcionCampo[]>(() => {
-  const nombres = [...new Set(categorias.filas.filter((c) => c.activo).map((c) => c.categoria))].sort((a, b) => a.localeCompare(b))
+  const nombres = [...new Set(subcategoriasOfrecibles.value.map((c) => c.categoria))].sort((a, b) => a.localeCompare(b))
   return [{ valor: '', texto: 'Elige una categoría' }, ...nombres.map((n) => ({ valor: n, texto: n }))]
 })
 
 /** Solo subcategorías activas de la categoría elegida. */
 const opcionesSubcategoria = computed<OpcionCampo[]>(() => [
   { valor: '', texto: 'Elige una subcategoría' },
-  ...categorias.filas
-    .filter((c) => c.activo && c.categoria === form.categoria)
+  ...subcategoriasOfrecibles.value
+    .filter((c) => c.categoria === form.categoria)
     .sort((a, b) => a.subcategoria.localeCompare(b.subcategoria))
     .map((c) => ({ valor: String(c.id), texto: c.subcategoria })),
 ])
@@ -142,8 +152,18 @@ const grupoTexto = computed(() => {
 })
 const notaMonto = computed(() => (subcategoria.value ? `${naturalezaTexto.value} · ${subcategoria.value.subcategoria}` : 'Elige una subcategoría'))
 
+/** Cierra el panel; si se abrió desde un proyecto o contrato, vuelve a su ficha. */
 function cerrar(): void {
-  void router.push({ name: 'egresos' })
+  if (origen.value) void router.push({ name: origen.value.tipo === 'proyecto' ? 'proyectos-detalle' : 'contratos-detalle', params: { id: origen.value.id } })
+  else void router.push({ name: 'egresos' })
+}
+
+/** Fija el vínculo del formulario al proyecto o contrato de la consulta (si existe). */
+function aplicarOrigen(): void {
+  const resuelto = origenDeConsulta(route.query, contratos.filas, proyectos.filas)
+  origen.value = resuelto.origen
+  origenNoEncontrado.value = resuelto.origen ? null : resuelto.solicitado
+  if (resuelto.origen) Object.assign(form, { modo: 'referencia', clienteId: String(resuelto.origen.clienteId), referencia: resuelto.origen.codigo })
 }
 
 function armarDatos(): DatosEgresoRpc {
@@ -196,6 +216,7 @@ onMounted(async () => {
   await parametros.cargar()
   if (!form.fecha) form.fecha = parametros.hoy ?? ''
   await store.cargarApoyo()
+  aplicarOrigen()
   listo.value = true
   window.addEventListener('focus', recargarProveedores)
   document.addEventListener('visibilitychange', recargarProveedores)
@@ -209,6 +230,12 @@ onUnmounted(() => {
 
 <template>
   <PanelLateral kicker="Egresos" titulo="Registrar egreso" dos-columnas @cerrar="cerrar">
+    <div v-if="origenNoEncontrado" class="itu-note itu-note--warning s2" role="status">
+      <div>No se encontró {{ origenNoEncontrado }}: elige el vínculo manualmente.</div>
+    </div>
+    <div v-if="origen" class="itu-note s2" role="note">
+      <div>Desde un {{ origen.tipo }} solo se registran costos directos: el egreso queda vinculado a {{ origen.codigo }}.</div>
+    </div>
     <section class="itu-card itu-card--bordered app-sec w12">
       <div class="app-sec-head"><div><h2 class="itu-section-title">Datos del egreso</h2></div></div>
       <div class="app-form">
@@ -281,7 +308,10 @@ onUnmounted(() => {
     </section>
     <section v-if="esDirecto" class="itu-card itu-card--bordered app-sec w12">
       <div class="app-sec-head"><div><h2 class="itu-section-title">Vínculo del costo directo</h2></div></div>
-      <VinculoEgreso v-model="vinculo" />
+      <div v-if="origen" class="app-form">
+        <Campo id="egr-vinculo-origen" :model-value="origen.codigo" etiqueta="Contrato o proyecto" tipo="lectura" ayuda="Fijo: viene de la ficha desde la que abriste el formulario" />
+      </div>
+      <VinculoEgreso v-else v-model="vinculo" />
     </section>
 
     <template #lateral>

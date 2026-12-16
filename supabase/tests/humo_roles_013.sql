@@ -1,9 +1,9 @@
--- Matriz rol x acción de la base final (X9): qué rol puede cada RPC y cada escritura con RLS tras la 013 (y la 015, que agrega las RPC de cobro).
--- Se ejecuta sobre base nueva con stub + 001 a 015 aplicadas, desde la raíz del repositorio:
+-- Matriz rol x acción de la base final (X9): qué rol puede cada RPC y cada escritura con RLS tras la 013 (y la 015 y la 017, que agregan las RPC de cobro y de vínculo de líneas).
+-- Se ejecuta sobre base nueva con stub + 001 a 017 aplicadas, desde la raíz del repositorio:
 --   psql -d <base> -f supabase/tests/humo_roles_013.sql
 -- No repite lo que ya prueba humo_limpieza_alcance.sql (semilla de migración, esquema, rollback). Aquí solo se prueba,
 -- con un usuario por cada rol nuevo (admin, finanzas, operaciones, gerencia, consulta), que:
---   1. cada RPC protegida da SIN_PERMISO exactamente a los roles que no figuran en su regla (17 sentencias x 5 roles);
+--   1. cada RPC protegida da SIN_PERMISO exactamente a los roles que no figuran en su regla (19 sentencias x 5 roles);
 --   2. toda función pública que exige rol en la base está en la tabla de arriba (detecta una RPC nueva sin cobertura);
 --   3. las políticas RLS de escritura de los maestros dejan pasar solo a los roles esperados (inserción y edición);
 --   4. cerrar mes lo hace finanzas, reabrir solo admin, y contabilizar/revertir un lote de carga lo hace finanzas o admin.
@@ -32,16 +32,16 @@ insert into usuario_roles (usuario_id, rol) values
   (pg_temp.uid('01')::uuid,'admin'),(pg_temp.uid('02')::uuid,'finanzas'),(pg_temp.uid('03')::uuid,'operaciones'),
   (pg_temp.uid('04')::uuid,'gerencia'),(pg_temp.uid('05')::uuid,'consulta');
 
-insert into servicios (codigo, nombre, unidad, precio_ref) values ('MI:HD:LA','Help desk','Hora',65),('BI:OS:LA','Visita en sitio','Hora',150);
+-- Desde la 016 los servicios son los del catálogo: MI:IM:LA y BI:AL:LA ya existen.
 insert into clientes (nombre) values ('Cliente Uno SA'),('Cliente Dos SA');
-insert into contratos (cliente_id, servicio_codigo, inicio, fin, fee) values (1,'MI:HD:LA','2026-01-01','2027-12-31',1850);
+insert into contratos (cliente_id, servicio_codigo, inicio, fin, fee) values (1,'MI:IM:LA','2026-01-01','2027-12-31',1850);
 insert into proyectos (cliente_id, nombre, inicio, estado, venta_presup) values (2,'Proyecto X','2026-01-01','en_curso',5000);
-insert into categorias_gasto (categoria, subcategoria, naturaleza, grupo) values ('Gastos de Proyectos','Licencias','directo','licencias');
+-- Desde la 016 la subcategoría 1 (Gastos de Proyectos · TRAN FEE) ya viene del catálogo.
 insert into proveedores (nombre) values ('Prov Uno');
 insert into tecnicos (nombre, puesto, tipo, costo_hora) values ('Carlos Medina','Soporte','planilla',34.70);
 -- Un movimiento en el mes pasado para que exista como mes cerrable (v_periodos parte del primer movimiento).
 insert into facturas (num, fecha, cliente_id, contrato_id, estado, origen, emitida_en) values (3001, pg_temp.dia(1,5), 1, 1, 'emitida', 'sistema', now());
-insert into factura_lineas (factura_id, n, servicio_codigo, descripcion, cantidad, precio) select id, 1, 'MI:HD:LA', 'Servicio', 1, 1850 from facturas where num = 3001;
+insert into factura_lineas (factura_id, n, servicio_codigo, descripcion, cantidad, precio) select id, 1, 'MI:IM:LA', 'Servicio', 1, 1850 from facturas where num = 3001;
 reset sifi.migracion;
 
 create temp table resultados (n serial, caso text, ok boolean, obtenido text);
@@ -71,7 +71,9 @@ insert into reglas values
   ('referencias.editar', 'eliminar_maestro', $$select public.eliminar_maestro('contrato', '1')$$, '{admin,operaciones}'),
   ('referencias.editar', 'eliminar_maestro', $$select public.eliminar_maestro('proyecto', '1')$$, '{admin,operaciones}'),
   ('factura.cobro', 'marcar_facturas_cobradas', $$select public.marcar_facturas_cobradas(array[1]::bigint[], '2026-01-01')$$, '{finanzas,admin}'),
-  ('factura.cobro', 'quitar_cobro_facturas', $$select public.quitar_cobro_facturas(array[1]::bigint[], 'Motivo de prueba')$$, '{finanzas,admin}');
+  ('factura.cobro', 'quitar_cobro_facturas', $$select public.quitar_cobro_facturas(array[1]::bigint[], 'Motivo de prueba')$$, '{finanzas,admin}'),
+  ('factura.asignar', 'asignar_lineas_factura', $$select public.asignar_lineas_factura(array[1]::bigint[], 1, null)$$, '{finanzas,admin}'),
+  ('factura.asignar', 'quitar_lineas_factura', $$select public.quitar_lineas_factura(array[1]::bigint[], 'Motivo de prueba')$$, '{finanzas,admin}');
 grant select on reglas, usuarios_rol to public;
 
 -- Ejecuta una sentencia como el usuario, siempre deshaciéndola. Devuelve el mensaje del error ('OK' si no hubo).
@@ -123,7 +125,7 @@ begin
     case when err <> '' then err else format('filas tocadas: %s', got) end);
 end $f$;
 
--- ---------- 1. RPC protegidas: 17 sentencias x 5 roles ----------
+-- ---------- 1. RPC protegidas: 19 sentencias x 5 roles ----------
 select pg_temp.puerta('R1. ' || r.rol || ' × ' || x.funcion || ' ' || left(regexp_replace(x.sentencia, '^select public\.[a-z_]+', ''), 28),
                       r.rol, x.sentencia, r.rol = any (x.roles))
 from reglas x cross join usuarios_rol r
@@ -153,11 +155,11 @@ select 'R4. Los roles de usuario_roles son solo los cinco nuevos',
 create temp table politicas (tabla text, inserta text, edita text, roles text[]);
 insert into politicas values
   ('clientes', $$insert into clientes (nombre) values ('Cliente RLS')$$, $$update clientes set notas = 'x' where id = 1$$, '{admin}'),
-  ('servicios', $$insert into servicios (codigo, nombre, unidad) values ('ZZ:ZZ:ZZ', 'Servicio RLS', 'Hora')$$, $$update servicios set nombre = 'Help desk' where codigo = 'MI:HD:LA'$$, '{admin}'),
+  ('servicios', $$insert into servicios (codigo, nombre, unidad) values ('BI:AL:HW', 'Servicio RLS', 'Hora')$$, $$update servicios set nombre = nombre where codigo = 'MI:IM:LA'$$, '{admin}'),
   ('proveedores', $$insert into proveedores (nombre) values ('Prov RLS')$$, $$update proveedores set nombre = 'Prov Uno' where id = 1$$, '{admin}'),
-  ('categorias_gasto', $$insert into categorias_gasto (categoria, subcategoria, naturaleza, grupo) values ('Gastos Administrativos','RLS','general',null)$$, $$update categorias_gasto set grupo = 'licencias' where id = 1$$, '{admin}'),
+  ('categorias_gasto', $$insert into categorias_gasto (categoria, subcategoria, naturaleza, grupo) values ('Préstamos Otorgados','Bank account','general',null)$$, $$update categorias_gasto set grupo = 'licencias' where id = 1$$, '{admin}'),
   ('parametros', $$insert into parametros (id) values (2)$$, $$update parametros set alerta_dias = 30 where id = 1$$, '{admin}'),
-  ('contratos', $$insert into contratos (cliente_id, servicio_codigo, inicio, fin, fee) values (1,'BI:OS:LA','2026-01-01','2027-12-31',100)$$, $$update contratos set notas = 'x' where id = 1$$, '{admin,operaciones}'),
+  ('contratos', $$insert into contratos (cliente_id, servicio_codigo, inicio, fin, fee) values (1,'BI:AL:LA','2026-01-01','2027-12-31',100)$$, $$update contratos set notas = 'x' where id = 1$$, '{admin,operaciones}'),
   ('proyectos', $$insert into proyectos (cliente_id, nombre, inicio) values (1, 'Proyecto RLS', '2026-01-01')$$, $$update proyectos set nombre = nombre where id = 1$$, '{admin,operaciones}'),
   ('tecnicos', $$insert into tecnicos (nombre, puesto, tipo, costo_hora) values ('Tec RLS','Soporte','planilla',20)$$, $$update tecnicos set puesto = 'Soporte' where id = 1$$, '{admin,finanzas}');
 grant select on politicas to public;
@@ -214,7 +216,7 @@ create function pg_temp.lin(serv text, descr text, cant numeric, precio numeric)
   $f$ select jsonb_build_object('servicio_codigo', serv, 'descripcion', descr, 'cantidad', cant, 'precio', precio, 'monto', round(cant * precio, 2)) $f$;
 create function pg_temp.doc(num int, fecha date) returns jsonb language sql as
   $f$ select jsonb_build_object('tipo', 'factura', 'accion', 'crear', 'num', num, 'fecha', fecha, 'cliente_id', 1,
-                                'lineas', jsonb_build_array(pg_temp.lin('MI:HD:LA', 'Servicio cargado', 1, 200))) $f$;
+                                'lineas', jsonb_build_array(pg_temp.lin('MI:IM:LA', 'Servicio cargado', 1, 200))) $f$;
 create function pg_temp.lote(archivo text, hash text) returns jsonb language sql as
   $f$ select jsonb_build_object('archivo', archivo, 'hash', hash, 'periodo_reporte', 'Periodo de prueba', 'base', 'accrual', 'filas', 1, 'rechazadas', 0) $f$;
 grant execute on function pg_temp.lin(text, text, numeric, numeric), pg_temp.doc(int, date), pg_temp.lote(text, text) to public;

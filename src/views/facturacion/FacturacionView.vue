@@ -14,7 +14,7 @@ import {
   estadoCobro,
   ETIQUETA_COBRO,
   FILTRO_COBRO,
-  segmentoCorto,
+  segmentoFactura,
   textoOrigen,
   vacioListado,
 } from '@/dominio/factura'
@@ -36,7 +36,7 @@ const columnasBase: Columna<FilaFactura>[] = [
   { clave: 'num', etiqueta: 'Factura', valor: (f) => f.num, orden: (f) => f.num },
   { clave: 'fecha', etiqueta: 'Fecha', valor: (f) => f.fecha },
   { clave: 'cliente', etiqueta: 'Cliente', valor: (f) => f.cliente_efectivo_nombre },
-  { clave: 'segmento', etiqueta: 'Segmento', valor: (f) => segmentoCorto(f.segmento) },
+  { clave: 'segmento', etiqueta: 'Segmento', valor: (f) => segmentoFactura(f) },
   { clave: 'origen', etiqueta: 'Origen', valor: (f) => textoOrigen(f.origen, f.lote_codigo) },
   { clave: 'lineas', etiqueta: 'Líneas', numerica: true, valor: (f) => f.n_lineas, orden: (f) => f.n_lineas },
   { clave: 'total', etiqueta: 'Total', numerica: true, valor: (f) => formatoMoneda(f.total), orden: (f) => f.total },

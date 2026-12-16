@@ -1,5 +1,6 @@
 import { leerTodasLasFilas } from '@/servicios/paginado'
 import { supabase } from '@/servicios/supabase'
+import type { DestinoLineas } from '@/dominio/factura'
 
 /** Fila de v_facturas_listado: una factura con su cliente, referencia y total ya calculados. */
 export interface FilaFactura {
@@ -35,6 +36,8 @@ export interface FilaFactura {
   cobrada: boolean
   cobro_registrado_en: string | null
   cobro_registrado_por_nombre: string | null
+  /** Código del destino común de las líneas, 'repartida' si van a destinos distintos o solo algunas están asignadas; null si ninguna. */
+  destino: string | null
 }
 
 /** Fila de v_factura_lineas. */
@@ -50,6 +53,15 @@ export interface FilaLinea {
   cantidad: number | null
   precio: number | null
   subtotal: number | null
+  cliente_id: number
+  num: number
+  fecha: string
+  mes: string
+  estado: string
+  mes_cerrado: boolean
+  contrato_id: number | null
+  proyecto_id: number | null
+  destino_codigo: string | null
 }
 
 /** Todas las facturas: el histórico pasa de 1,000 filas, así que se lee por páginas (H-E1). */
@@ -79,6 +91,39 @@ export async function marcarFacturasPagadas(ids: readonly number[], fecha: strin
 /** Quita la marca de pagada (todo o nada); el motivo queda en la bitácora. Devuelve cuántas quitó. */
 export async function quitarPagoFacturas(ids: readonly number[], motivo: string): Promise<number> {
   const { data, error } = await supabase.rpc('quitar_cobro_facturas', { p_ids: [...ids], p_motivo: motivo })
+  if (error) throw error
+  return data as number
+}
+
+/** Líneas emitidas de un cliente en meses abiertos (las únicas que se pueden asignar), de la factura más nueva a la más antigua. */
+export function listarLineasCliente(clienteId: number): Promise<FilaLinea[]> {
+  return leerTodasLasFilas<FilaLinea>((desde, hasta) =>
+    supabase
+      .from('v_factura_lineas')
+      .select('*')
+      .eq('cliente_id', clienteId)
+      .eq('estado', 'emitida')
+      .eq('mes_cerrado', false)
+      .order('num', { ascending: false })
+      .order('n')
+      .range(desde, hasta),
+  )
+}
+
+/** Asigna las líneas a un proyecto o contrato (todo o nada). Devuelve cuántas cambió. */
+export async function asignarLineas(ids: readonly number[], destino: Pick<DestinoLineas, 'tipo' | 'id'>): Promise<number> {
+  const { data, error } = await supabase.rpc('asignar_lineas_factura', {
+    p_ids: [...ids],
+    p_proyecto_id: destino.tipo === 'proyecto' ? destino.id : null,
+    p_contrato_id: destino.tipo === 'contrato' ? destino.id : null,
+  })
+  if (error) throw error
+  return data as number
+}
+
+/** Quita el destino de las líneas (todo o nada); el motivo queda en la bitácora. Devuelve cuántas quitó. */
+export async function quitarLineas(ids: readonly number[], motivo: string): Promise<number> {
+  const { data, error } = await supabase.rpc('quitar_lineas_factura', { p_ids: [...ids], p_motivo: motivo })
   if (error) throw error
   return data as number
 }

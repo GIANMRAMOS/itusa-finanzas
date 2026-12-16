@@ -139,6 +139,22 @@ onMounted(async () => {
     @guardar="guardar"
     @cerrar="cerrar"
   >
+    <div v-if="esEdicion && contratoActual" class="app-acts s2">
+      <RouterLink
+        v-if="puede('egreso.registrar')"
+        :to="{ name: 'egresos-nuevo', query: { contrato: contratoActual.codigo } }"
+        class="itu-btn itu-btn--secondary"
+      >
+        Registrar egreso
+      </RouterLink>
+      <RouterLink
+        v-if="puede('factura.asignar')"
+        :to="{ name: 'contratos-facturacion', params: { id: contratoActual.id } }"
+        class="itu-btn itu-btn--secondary"
+      >
+        Facturación
+      </RouterLink>
+    </div>
     <div v-if="contratoActual?.migrado" class="itu-note s2" role="note">
       <div>{{ NOTA_CONTRATO_MIGRADO }}</div>
     </div>

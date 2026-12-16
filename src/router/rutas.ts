@@ -159,6 +159,13 @@ export const rutas: RouteRecordRaw[] = [
             props: true,
             meta: { titulo: 'Contrato', seccion: 'Maestros', panel: true },
           },
+          {
+            path: ':id/facturacion',
+            name: 'contratos-facturacion',
+            component: () => import('@/views/facturacion/AsignarLineasPanel.vue'),
+            props: (ruta) => ({ tipo: 'contrato', id: ruta.params.id }),
+            meta: { titulo: 'Facturación del contrato', seccion: 'Maestros', panel: true, roles: ['finanzas', 'admin'] },
+          },
         ],
       },
       {
@@ -180,6 +187,13 @@ export const rutas: RouteRecordRaw[] = [
             component: () => import('@/views/maestros/proyectos/ProyectoDetallePanel.vue'),
             props: true,
             meta: { titulo: 'Proyecto', seccion: 'Maestros', panel: true },
+          },
+          {
+            path: ':id/facturacion',
+            name: 'proyectos-facturacion',
+            component: () => import('@/views/facturacion/AsignarLineasPanel.vue'),
+            props: (ruta) => ({ tipo: 'proyecto', id: ruta.params.id }),
+            meta: { titulo: 'Facturación del proyecto', seccion: 'Maestros', panel: true, roles: ['finanzas', 'admin'] },
           },
           {
             path: ':id/editar',

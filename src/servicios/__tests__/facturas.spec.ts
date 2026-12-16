@@ -7,7 +7,7 @@ import {
   responderTablaPaginada,
   supabaseFalso,
 } from '@/__tests__/apoyo/supabaseFalso'
-import { listarFacturas, listarLineas, marcarFacturasPagadas, quitarPagoFacturas } from '../facturas'
+import { asignarLineas, listarFacturas, listarLineas, listarLineasCliente, marcarFacturasPagadas, quitarLineas, quitarPagoFacturas } from '../facturas'
 import { listarPeriodos } from '../periodos'
 
 vi.mock('@/servicios/supabase', async () => ({
@@ -87,5 +87,50 @@ describe('pago de facturas (F11)', () => {
   ])('%s propaga el error crudo para que el store lo traduzca', async (rpc, llamar) => {
     responderRpc(rpc, null, { code: 'P0001', message: 'FACTURA_YA_COBRADA', details: '3884' })
     await expect(llamar()).rejects.toMatchObject({ code: 'P0001', message: 'FACTURA_YA_COBRADA' })
+  })
+})
+
+describe('vínculo de líneas a proyecto o contrato (017)', () => {
+  it('listarLineasCliente lee las líneas emitidas del cliente en meses abiertos, de la factura más nueva a la más antigua', async () => {
+    responderTabla('v_factura_lineas', [{ id: 1, num: 3889, n: 1 }])
+    expect(await listarLineasCliente(4)).toEqual([{ id: 1, num: 3889, n: 1 }])
+    expect(supabaseFalso.from).toHaveBeenCalledWith('v_factura_lineas')
+    expect(constructorDe().eq).toHaveBeenCalledWith('cliente_id', 4)
+    expect(constructorDe().eq).toHaveBeenCalledWith('estado', 'emitida')
+    expect(constructorDe().eq).toHaveBeenCalledWith('mes_cerrado', false)
+    expect(constructorDe().order).toHaveBeenCalledWith('num', { ascending: false })
+    expect(constructorDe().order).toHaveBeenCalledWith('n')
+  })
+
+  it('listarLineasCliente pide la segunda página cuando la primera trae 1,000 filas', async () => {
+    responderTablaPaginada('v_factura_lineas', [Array.from({ length: 1000 }, (_, i) => ({ id: i + 1 })), [{ id: 1001 }]])
+    expect(await listarLineasCliente(4)).toHaveLength(1001)
+    expect(constructorDe(1).range).toHaveBeenCalledWith(1000, 1999)
+  })
+
+  it('asignarLineas a un proyecto envía p_proyecto_id y p_contrato_id nulo, y devuelve cuántas cambió', async () => {
+    responderRpc('asignar_lineas_factura', 2)
+    expect(await asignarLineas([11, 12], { tipo: 'proyecto', id: 7 })).toBe(2)
+    expect(supabaseFalso.rpc).toHaveBeenCalledWith('asignar_lineas_factura', { p_ids: [11, 12], p_proyecto_id: 7, p_contrato_id: null })
+  })
+
+  it('asignarLineas a un contrato envía p_contrato_id y p_proyecto_id nulo', async () => {
+    responderRpc('asignar_lineas_factura', 1)
+    await asignarLineas([11], { tipo: 'contrato', id: 3 })
+    expect(supabaseFalso.rpc).toHaveBeenCalledWith('asignar_lineas_factura', { p_ids: [11], p_proyecto_id: null, p_contrato_id: 3 })
+  })
+
+  it('quitarLineas envía los ids y el motivo, y devuelve cuántas quitó', async () => {
+    responderRpc('quitar_lineas_factura', 1)
+    expect(await quitarLineas([13], 'Va a otro proyecto')).toBe(1)
+    expect(supabaseFalso.rpc).toHaveBeenCalledWith('quitar_lineas_factura', { p_ids: [13], p_motivo: 'Va a otro proyecto' })
+  })
+
+  it.each([
+    ['asignar_lineas_factura', () => asignarLineas([1], { tipo: 'proyecto', id: 1 })],
+    ['quitar_lineas_factura', () => quitarLineas([1], 'Motivo suficiente')],
+  ])('%s propaga el error crudo para que el store lo traduzca', async (rpc, llamar) => {
+    responderRpc(rpc, null, { code: 'P0001', message: 'LINEA_YA_ASIGNADA', details: '3889-1 → PRY-1287' })
+    await expect(llamar()).rejects.toMatchObject({ code: 'P0001', message: 'LINEA_YA_ASIGNADA' })
   })
 })

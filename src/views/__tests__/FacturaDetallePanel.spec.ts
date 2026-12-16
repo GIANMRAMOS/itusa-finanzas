@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { reiniciarSupabaseFalso, responderTabla, supabaseFalso } from '@/__tests__/apoyo/supabaseFalso'
-import { abrirFacturacion, datosDeFacturacion, desmontar, textosDeAcciones } from '@/__tests__/apoyo/montarFacturacion'
+import { abrirFacturacion, datosDeFacturacion, desmontar, FACTURAS, textosDeAcciones } from '@/__tests__/apoyo/montarFacturacion'
 
 vi.mock('@/servicios/supabase', async () => ({
   supabase: (await import('@/__tests__/apoyo/supabaseFalso')).supabaseFalso,
@@ -80,5 +80,26 @@ describe('Sin acciones de escritura', () => {
     responderTabla('v_factura_lineas', null, { code: '42501' })
     await abrirFacturacion('/facturacion/3889', ['finanzas'])
     expect(document.querySelector('.app-drawer .itu-note--error')?.textContent).toContain('No tienes permiso para esta acción.')
+  })
+})
+
+describe('Destino por línea (017)', () => {
+  it('la tabla de líneas muestra la columna «Destino» con «Sin asignar» o el código del destino', async () => {
+    responderTabla('v_factura_lineas', [
+      { id: 11, factura_id: 5, n: 1, servicio_codigo: 'MI:MS:LA', linea: 'MI', tipo: 'LA', linea_nombre_corto: 'Managed IT', descripcion: 'Soporte mensual', cantidad: 1, precio: 1500, subtotal: 1500, destino_codigo: 'PRY-1287' },
+      { id: 12, factura_id: 5, n: 2, servicio_codigo: 'BI:PC:LA', linea: 'BI', tipo: 'LA', linea_nombre_corto: 'Business IT Support', descripcion: 'Horas extra', cantidad: 5, precio: 100, subtotal: 500, destino_codigo: null },
+    ])
+    await abrirFacturacion('/facturacion/3889', ['finanzas'])
+    const encabezados = Array.from(document.querySelectorAll('.app-drawer th')).map((t) => t.textContent?.trim())
+    expect(encabezados).toContain('Destino')
+    expect(panel()).toContain('PRY-1287')
+    expect(panel()).toContain('Sin asignar')
+  })
+
+  it('una factura repartida se rotula «Repartida» como segmento y referencia', async () => {
+    responderTabla('v_facturas_listado', [{ ...FACTURAS[3], destino: 'repartida', referencia: null, segmento: 'a_demanda' }])
+    await abrirFacturacion('/facturacion/3889', ['finanzas'])
+    expect(panel()).toContain('Repartida')
+    expect(panel()).toContain('Repartida entre varios destinos')
   })
 })

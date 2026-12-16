@@ -9,7 +9,7 @@ import PanelLateral from '@/components/layout/PanelLateral.vue'
 import { TIPOS_SERVICIO } from '@/dominio/catalogos'
 import { formatoMoneda } from '@/dominio/dinero'
 import { traducirError } from '@/dominio/errores'
-import { estadoCobro, ETIQUETA_COBRO, segmentoCorto, textoOrigen } from '@/dominio/factura'
+import { estadoCobro, ETIQUETA_COBRO, segmentoFactura, textoDestino, textoOrigen } from '@/dominio/factura'
 import type { FilaFactura, FilaLinea } from '@/servicios/facturas'
 import { useFacturacionStore } from '@/stores/facturacion'
 
@@ -42,8 +42,8 @@ const filasAtributos = computed(() => {
   return [
     { atributo: 'Cliente', valor: f.cliente_efectivo_nombre },
     { atributo: 'Fecha', valor: f.fecha },
-    { atributo: 'Segmento', valor: segmentoCorto(f.segmento) },
-    { atributo: 'Referencia', valor: f.referencia ?? 'Sin referencia' },
+    { atributo: 'Segmento', valor: segmentoFactura(f) },
+    { atributo: 'Referencia', valor: f.referencia ?? (f.destino === 'repartida' ? 'Repartida entre varios destinos' : 'Sin referencia') },
     { atributo: 'Origen', valor: textoOrigen(f.origen, f.lote_codigo) },
     { atributo: 'Pago', valor: textoPago(f) },
   ]
@@ -69,13 +69,14 @@ const columnasLineas = computed<Columna<FilaLinea>[]>(() => {
     { clave: 'cantidad', etiqueta: 'Cant.', numerica: true, valor: (l) => l.cantidad ?? '—' },
     { clave: 'precio', etiqueta: 'Precio', numerica: true, valor: (l) => dinero(l.precio) },
     { clave: 'subtotal', etiqueta: 'Subtotal', numerica: true, valor: (l) => dinero(l.subtotal) },
+    { clave: 'destino', etiqueta: 'Destino', valor: (l) => textoDestino(l) },
   ]
 })
 
 const pieLineas = computed(() => {
   const f = factura.value
   if (!f) return []
-  return ['', '', '', '', '', '', '', 'Total', formatoMoneda(f.total)]
+  return ['', '', '', '', '', '', '', 'Total', formatoMoneda(f.total), '']
 })
 
 function cerrar(): void {
@@ -112,7 +113,7 @@ onMounted(async () => {
       </div>
       <section class="itu-card itu-card--bordered app-sec w12">
         <div class="app-acts">
-          <EtiquetaEstado :texto="segmentoCorto(factura.segmento)" />
+          <EtiquetaEstado :texto="segmentoFactura(factura)" />
           <EtiquetaEstado :texto="textoOrigen(factura.origen, factura.lote_codigo)" />
           <EtiquetaEstado :texto="ETIQUETA_COBRO[estadoCobro(factura)]" :tono="factura.cobrada_el ? 'ink' : undefined" />
         </div>

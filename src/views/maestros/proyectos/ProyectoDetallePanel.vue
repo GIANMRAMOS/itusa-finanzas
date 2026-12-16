@@ -114,6 +114,20 @@ onMounted(() => {
           >
             Editar proyecto
           </RouterLink>
+          <RouterLink
+            v-if="puede('egreso.registrar')"
+            :to="{ name: 'egresos-nuevo', query: { proyecto: proyecto.codigo } }"
+            class="itu-btn itu-btn--secondary"
+          >
+            Registrar egreso
+          </RouterLink>
+          <RouterLink
+            v-if="puede('factura.asignar')"
+            :to="{ name: 'proyectos-facturacion', params: { id: proyecto.id } }"
+            class="itu-btn itu-btn--secondary"
+          >
+            Facturación
+          </RouterLink>
         </div>
         <TarjetasKpi :items="kpis" />
       </section>

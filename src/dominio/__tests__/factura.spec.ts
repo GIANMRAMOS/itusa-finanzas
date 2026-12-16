@@ -2,18 +2,26 @@ import { describe, expect, it } from 'vitest'
 import {
   ANIO_TODOS,
   claseFilaCobro,
+  dividirLineas,
   dividirSeleccion,
+  esSeleccionable,
+  estadoAsignacion,
   estadoCobro,
   ETIQUETA_COBRO,
   filtrarFacturas,
+  MAX_SELECCION_LINEAS,
   opcionesAnio,
   segmentoCorto,
+  segmentoFactura,
   textoOrigen,
+  textoAsignacion,
   textoCobro,
+  textoDestino,
   textoSegmento,
   totalesListado,
   vacioListado,
   validarFechaCobro,
+  type EstadoAsignacion,
   type FacturaListada,
 } from '../factura'
 
@@ -252,5 +260,70 @@ describe('bordes del pago de la factura (F11)', () => {
       expect(filtrarFacturas(filas, '2026', 'brickell', 'pendientes')).toEqual([])
       expect(filtrarFacturas(filas, '2026', 'BRICKELL', 'pagadas')).toHaveLength(1)
     })
+  })
+})
+
+describe('vínculo de líneas a proyecto o contrato (017)', () => {
+  const libre = { proyecto_id: null, contrato_id: null, mes_cerrado: false }
+  const proyecto = { tipo: 'proyecto', id: 7 } as const
+  const contrato = { tipo: 'contrato', id: 3 } as const
+
+  it('estadoAsignacion: libre, propia, ajena y mes cerrado', () => {
+    expect(estadoAsignacion(libre, proyecto)).toBe('libre')
+    expect(estadoAsignacion({ ...libre, proyecto_id: 7 }, proyecto)).toBe('propia')
+    expect(estadoAsignacion({ ...libre, proyecto_id: 8 }, proyecto)).toBe('ajena')
+    expect(estadoAsignacion({ ...libre, contrato_id: 3 }, contrato)).toBe('propia')
+    expect(estadoAsignacion({ ...libre, contrato_id: 4 }, contrato)).toBe('ajena')
+  })
+
+  it('un contrato y un proyecto con el mismo id no se confunden', () => {
+    expect(estadoAsignacion({ ...libre, contrato_id: 7 }, proyecto)).toBe('ajena')
+    expect(estadoAsignacion({ ...libre, proyecto_id: 3 }, contrato)).toBe('ajena')
+  })
+
+  it('el mes cerrado manda sobre cualquier otro estado', () => {
+    expect(estadoAsignacion({ proyecto_id: null, contrato_id: null, mes_cerrado: true }, proyecto)).toBe('mes_cerrado')
+    expect(estadoAsignacion({ proyecto_id: 7, contrato_id: null, mes_cerrado: true }, proyecto)).toBe('mes_cerrado')
+  })
+
+  it('esSeleccionable: solo las libres y las propias', () => {
+    expect(['libre', 'propia', 'ajena', 'mes_cerrado'].map((e) => esSeleccionable(e as EstadoAsignacion))).toEqual([true, true, false, false])
+  })
+
+  it('dividirLineas reparte la selección en asignables (libres) y quitables (propias) y descarta ajenas y no elegidas', () => {
+    const lineas = [
+      { id: 1, ...libre },
+      { id: 2, ...libre, proyecto_id: 7 },
+      { id: 3, ...libre, proyecto_id: 8 },
+      { id: 4, ...libre },
+      { id: 5, ...libre, mes_cerrado: true },
+    ]
+    const { asignables, quitables } = dividirLineas(lineas, new Set([1, 2, 3, 5]), proyecto)
+    expect(asignables.map((l) => l.id)).toEqual([1])
+    expect(quitables.map((l) => l.id)).toEqual([2])
+  })
+
+  it('textoDestino: código o «Sin asignar»', () => {
+    expect(textoDestino({ destino_codigo: 'PRY-1287' })).toBe('PRY-1287')
+    expect(textoDestino({ destino_codigo: null })).toBe('Sin asignar')
+  })
+
+  it('textoAsignacion: dónde está cada línea frente al destino abierto', () => {
+    const destino = { codigo: 'PRY-1287' }
+    expect(textoAsignacion('libre', { destino_codigo: null }, destino)).toBe('Sin asignar')
+    expect(textoAsignacion('propia', { destino_codigo: 'PRY-1287' }, destino)).toBe('Asignada a PRY-1287')
+    expect(textoAsignacion('ajena', { destino_codigo: 'CTR-007' }, destino)).toBe('Asignada a CTR-007')
+    expect(textoAsignacion('mes_cerrado', { destino_codigo: 'CTR-007' }, destino)).toBe('CTR-007 · mes cerrado')
+    expect(textoAsignacion('mes_cerrado', { destino_codigo: null }, destino)).toBe('Mes cerrado')
+  })
+
+  it('segmentoFactura: «Repartida» si las líneas van a varios destinos; si no, el segmento de siempre', () => {
+    expect(segmentoFactura({ segmento: 'a_demanda', destino: 'repartida' })).toBe('Repartida')
+    expect(segmentoFactura({ segmento: 'proyecto', destino: 'PRY-1287' })).toBe('Proyecto')
+    expect(segmentoFactura({ segmento: 'recurrente' })).toBe('Recurrente')
+  })
+
+  it('el tope de líneas es el de las RPC (1000)', () => {
+    expect(MAX_SELECCION_LINEAS).toBe(1000)
   })
 })

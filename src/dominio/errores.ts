@@ -106,6 +106,15 @@ export type CodigoNegocio =
   | 'FACTURA_YA_COBRADA'
   | 'FACTURA_NO_COBRADA'
   | 'COBRO_ANTES_DE_FACTURA'
+  | 'SELECCION_VACIA'
+  | 'SELECCION_EXCEDE_TOPE'
+  | 'DESTINO_INVALIDO'
+  | 'DESTINO_NO_EXISTE'
+  | 'LINEA_NO_EXISTE'
+  | 'CLIENTE_DISTINTO'
+  | 'LINEA_YA_ASIGNADA'
+  | 'LINEA_SIN_ASIGNAR'
+  | 'FACTURA_DESTINO_DERIVADO'
 
 const MENSAJE_GENERICO = 'No se pudo completar la acción. Intenta de nuevo.'
 const MENSAJE_CONEXION = 'No se pudo conectar con el servidor. Revisa tu conexión.'
@@ -216,6 +225,15 @@ export const MENSAJES_NEGOCIO: Record<CodigoNegocio, string> = {
   FACTURA_YA_COBRADA: 'Alguna factura seleccionada ya estaba pagada. Recarga la lista.',
   FACTURA_NO_COBRADA: 'Alguna factura seleccionada ya estaba pendiente de pago. Recarga la lista.',
   COBRO_ANTES_DE_FACTURA: 'La fecha de cobro no puede ser anterior a la fecha de la factura.',
+  SELECCION_VACIA: 'Selecciona al menos una línea.',
+  SELECCION_EXCEDE_TOPE: 'Selecciona como máximo 1000 líneas por vez.',
+  DESTINO_INVALIDO: 'Elige un proyecto o un contrato (solo uno).',
+  DESTINO_NO_EXISTE: 'El proyecto o contrato ya no existe. Recarga la lista.',
+  LINEA_NO_EXISTE: 'Una línea seleccionada ya no existe. Recarga la lista.',
+  CLIENTE_DISTINTO: 'Las líneas deben ser de facturas del mismo cliente del proyecto o contrato.',
+  LINEA_YA_ASIGNADA: 'Una línea ya está asignada a otro destino. Quítala primero y vuelve a asignarla.',
+  LINEA_SIN_ASIGNAR: 'Una línea seleccionada no tiene destino asignado. Recarga la lista.',
+  FACTURA_DESTINO_DERIVADO: 'El destino de una factura se asigna por líneas.',
 }
 
 const MENSAJES_CODIGO: Record<string, string> = {
@@ -303,6 +321,14 @@ function enriquecerMensaje(codigo: CodigoNegocio, detalles: string | undefined):
       return detalle ? `Facturas ya pendientes de pago: ${detalle}. Recarga la lista.` : null
     case 'COBRO_ANTES_DE_FACTURA':
       return detalle ? `La fecha de cobro es anterior a la fecha de las facturas: ${detalle}.` : null
+    case 'CLIENTE_DISTINTO':
+      return detalle ? `Las facturas ${detalle} no son del cliente del proyecto o contrato.` : null
+    case 'LINEA_YA_ASIGNADA':
+      return detalle ? `Ya están asignadas: ${detalle}. Quítalas primero y vuelve a asignarlas.` : null
+    case 'LINEA_SIN_ASIGNAR':
+      return detalle ? `Sin destino asignado: ${detalle}. Recarga la lista.` : null
+    case 'SELECCION_EXCEDE_TOPE':
+      return detalle ? `Seleccionaste ${detalle} líneas: el máximo es 1000 por vez.` : null
     case 'SERVICIO_NO_EXISTE':
       return detalle ? `El código de servicio ${detalle} no existe.` : null
     case 'MES_EN_CURSO': {

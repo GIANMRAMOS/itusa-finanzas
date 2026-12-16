@@ -118,6 +118,33 @@ export function formEgresoVacio(hoy: string): FormEgreso {
   }
 }
 
+/** Proyecto o contrato desde el que se abrió «Registrar egreso» (query ?proyecto=PRY-1001 o ?contrato=CTR-001). */
+export interface OrigenEgreso {
+  tipo: 'proyecto' | 'contrato'
+  id: number
+  codigo: string
+  clienteId: number
+}
+
+/**
+ * Resuelve el origen de la consulta contra los maestros. `origen` es null si no se pidió ninguno o no existe;
+ * `solicitado` es el código que se pidió (para avisar cuando no existe).
+ */
+export function origenDeConsulta(
+  consulta: Readonly<Record<string, unknown>>,
+  contratos: readonly { id: number; codigo: string; cliente_id: number }[],
+  proyectos: readonly { id: number; codigo: string; cliente_id: number }[],
+): { origen: OrigenEgreso | null; solicitado: string | null } {
+  const texto = (valor: unknown): string | null => (typeof valor === 'string' && valor.trim() !== '' ? valor.trim() : null)
+  const proyecto = texto(consulta.proyecto)
+  const contrato = proyecto ? null : texto(consulta.contrato)
+  const solicitado = proyecto ?? contrato
+  if (!solicitado) return { origen: null, solicitado: null }
+  const fila = proyecto ? proyectos.find((p) => p.codigo === proyecto) : contratos.find((k) => k.codigo === contrato)
+  if (!fila) return { origen: null, solicitado }
+  return { origen: { tipo: proyecto ? 'proyecto' : 'contrato', id: fila.id, codigo: fila.codigo, clienteId: fila.cliente_id }, solicitado }
+}
+
 /** Conceptos que se ofrecen para una subcategoría: los activos (de la combinación y del maestro), por nombre. */
 export function conceptosOfrecibles(conceptos: readonly ConceptoEgreso[], categoriaGastoId: number): ConceptoEgreso[] {
   return conceptos

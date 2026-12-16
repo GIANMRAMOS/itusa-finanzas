@@ -8,6 +8,7 @@ export type Accion =
   | 'carga.contabilizar'
   | 'lote.revertir'
   | 'factura.cobro'
+  | 'factura.asignar'
   | 'egreso.aprobar'
   | 'egreso.eliminar'
   | 'egreso.anular'
@@ -31,6 +32,8 @@ export const MATRIZ_PERMISOS: Readonly<Record<Accion, readonly Rol[]>> = {
   'lote.revertir': ['finanzas', 'admin'],
   // Marcar y quitar «pagada» en Facturación (F11): la única edición permitida sobre una factura importada.
   'factura.cobro': ['finanzas', 'admin'],
+  // Asignar y quitar líneas de factura a un proyecto o contrato (017): es imputar ingresos, igual que el cobro.
+  'factura.asignar': ['finanzas', 'admin'],
   // Incluye aprobar, rechazar y los propios: finanzas hace todo el ciclo del egreso (X9).
   'egreso.aprobar': ['finanzas', 'admin'],
   'egreso.eliminar': ['finanzas', 'admin'],
