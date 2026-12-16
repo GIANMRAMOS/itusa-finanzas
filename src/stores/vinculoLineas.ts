@@ -3,19 +3,30 @@ import { defineStore } from 'pinia'
 import { redondear2 } from '@/dominio/dinero'
 import { dividirLineas, esSeleccionable, estadoAsignacion, type DestinoLineas, type EstadoAsignacion } from '@/dominio/factura'
 import { traducirError } from '@/dominio/errores'
-import { asignarLineas, listarLineasCliente, quitarLineas, type FilaLinea } from '@/servicios/facturas'
+import {
+  asignarLineas,
+  listarFacturasCliente,
+  listarLineas,
+  quitarLineas,
+  type FilaFactura,
+  type FilaLinea,
+} from '@/servicios/facturas'
 import { useContratosStore } from './maestros/contratos'
 import { useProyectosStore } from './maestros/proyectos'
 
 type EstadoCarga = 'inicial' | 'cargando' | 'lista' | 'error'
 
 /**
- * Líneas de factura de un cliente frente a un proyecto o contrato: cuáles están libres, cuáles ya son de este destino y
- * cuáles son de otro, con la selección para asignar o quitar. Tras cada cambio recarga las líneas y los maestros
- * (el facturado del proyecto o contrato cambia).
+ * Facturación de un proyecto o contrato: las facturas de su cliente y, de la factura elegida, sus líneas frente al
+ * destino (libres, propias o de otro), con la selección para asignar o quitar. Tras cada cambio recarga las líneas,
+ * las facturas (cambia su destino) y los maestros (cambia el facturado del proyecto o contrato).
  */
 export const useVinculoLineasStore = defineStore('vinculoLineas', () => {
+  const facturas = ref<FilaFactura[]>([])
+  /** Factura elegida en la lista; sus líneas se muestran debajo. */
+  const facturaId = ref<number | null>(null)
   const lineas = ref<FilaLinea[]>([])
+  const estadoLineas = ref<EstadoCarga>('inicial')
   const destino = ref<DestinoLineas | null>(null)
   const clienteId = ref<number | null>(null)
   const estado = ref<EstadoCarga>('inicial')
@@ -37,24 +48,49 @@ export const useVinculoLineasStore = defineStore('vinculoLineas', () => {
   const totalAsignar = computed(() => redondear2(division.value.asignables.reduce((suma, l) => suma + (l.subtotal ?? 0), 0)))
   const totalQuitar = computed(() => redondear2(division.value.quitables.reduce((suma, l) => suma + (l.subtotal ?? 0), 0)))
 
-  async function leer(): Promise<void> {
+  const factura = computed(() => facturas.value.find((f) => f.id === facturaId.value) ?? null)
+
+  async function leerFacturas(): Promise<void> {
     if (clienteId.value === null) return
-    lineas.value = await listarLineasCliente(clienteId.value)
+    facturas.value = await listarFacturasCliente(clienteId.value)
   }
 
-  /** Abre el panel de un proyecto o contrato: carga las líneas de su cliente en meses abiertos. */
+  async function leerLineas(): Promise<void> {
+    lineas.value = facturaId.value === null ? [] : await listarLineas(facturaId.value)
+  }
+
+  /** Abre el panel de un proyecto o contrato: carga las facturas de su cliente, sin ninguna elegida. */
   async function cargar(cliente: number, nuevoDestino: DestinoLineas): Promise<void> {
     clienteId.value = cliente
     destino.value = nuevoDestino
+    facturaId.value = null
+    lineas.value = []
+    estadoLineas.value = 'inicial'
     seleccion.value = new Set()
     estado.value = 'cargando'
     error.value = null
     try {
-      await leer()
+      await leerFacturas()
       estado.value = 'lista'
     } catch (e) {
       error.value = traducirError(e)
       estado.value = 'error'
+    }
+  }
+
+  /** Elige una factura de la lista y carga sus líneas; la selección de líneas empieza vacía. */
+  async function elegirFactura(id: number): Promise<void> {
+    facturaId.value = id
+    seleccion.value = new Set()
+    estadoLineas.value = 'cargando'
+    error.value = null
+    try {
+      await leerLineas()
+      estadoLineas.value = 'lista'
+    } catch (e) {
+      lineas.value = []
+      error.value = traducirError(e)
+      estadoLineas.value = 'error'
     }
   }
 
@@ -72,7 +108,7 @@ export const useVinculoLineasStore = defineStore('vinculoLineas', () => {
 
   /** Recarga las líneas y los maestros y limpia la selección. */
   async function recargarTodo(): Promise<void> {
-    await Promise.all([leer(), proyectos.cargar(true), contratos.cargar(true)])
+    await Promise.all([leerLineas(), leerFacturas(), proyectos.cargar(true), contratos.cargar(true)])
     limpiarSeleccion()
   }
 
@@ -96,7 +132,11 @@ export const useVinculoLineasStore = defineStore('vinculoLineas', () => {
   }
 
   return {
+    facturas,
+    facturaId,
+    factura,
     lineas,
+    estadoLineas,
     destino,
     estado,
     error,
@@ -106,6 +146,7 @@ export const useVinculoLineasStore = defineStore('vinculoLineas', () => {
     totalQuitar,
     estadoDe,
     cargar,
+    elegirFactura,
     alternar,
     limpiarSeleccion,
     asignar,

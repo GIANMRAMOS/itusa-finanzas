@@ -9,6 +9,7 @@ import {
   estadoCobro,
   ETIQUETA_COBRO,
   filtrarFacturas,
+  filtrarFacturasCliente,
   MAX_SELECCION_LINEAS,
   opcionesAnio,
   segmentoCorto,
@@ -325,5 +326,31 @@ describe('vínculo de líneas a proyecto o contrato (017)', () => {
 
   it('el tope de líneas es el de las RPC (1000)', () => {
     expect(MAX_SELECCION_LINEAS).toBe(1000)
+  })
+})
+
+describe('filtrarFacturasCliente', () => {
+  const f = (num: number, fecha: string, cobrada_el: string | null = null) => ({ num, fecha, cobrada_el })
+  const filas = [f(10, '2026-10-05', '2026-10-20'), f(12, '2026-11-20'), f(11, '2026-11-20', '2026-12-01'), f(9, '2026-09-30')]
+
+  it('ordena de la más reciente a la más antigua (a igual fecha, por número)', () => {
+    expect(filtrarFacturasCliente(filas, '', '').map((x) => x.num)).toEqual([12, 11, 10, 9])
+  })
+
+  it('el rango de fechas es inclusive y cada extremo vacío no limita', () => {
+    expect(filtrarFacturasCliente(filas, '2026-10-05', '2026-11-20').map((x) => x.num)).toEqual([12, 11, 10])
+    expect(filtrarFacturasCliente(filas, '2026-11-01', '').map((x) => x.num)).toEqual([12, 11])
+    expect(filtrarFacturasCliente(filas, '', '2026-09-30').map((x) => x.num)).toEqual([9])
+  })
+
+  it('filtra por pago: pagadas tienen fecha de cobro, pendientes no', () => {
+    expect(filtrarFacturasCliente(filas, '', '', 'pagadas').map((x) => x.num)).toEqual([11, 10])
+    expect(filtrarFacturasCliente(filas, '', '', 'pendientes').map((x) => x.num)).toEqual([12, 9])
+  })
+
+  it('no modifica el arreglo recibido', () => {
+    const copia = [...filas]
+    filtrarFacturasCliente(filas, '', '')
+    expect(filas).toEqual(copia)
   })
 })

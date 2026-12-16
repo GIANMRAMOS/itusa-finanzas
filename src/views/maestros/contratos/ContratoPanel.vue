@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import Campo from '@/components/form/Campo.vue'
 import PanelFormulario from '@/components/form/PanelFormulario.vue'
 import ZonaEliminar from '@/components/form/ZonaEliminar.vue'
+import EgresosDelOrigen from '@/views/egresos/EgresosDelOrigen.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import {
   etiquetaEstadoContrato,
@@ -192,6 +193,7 @@ onMounted(async () => {
     <Campo id="ctr-horas" v-model="form.horas" etiqueta="Horas referenciales al mes (informativo)" tipo="numero" :deshabilitado="soloLectura" />
     <Campo id="ctr-estado" :model-value="estadoCalculado" etiqueta="Estado" tipo="lectura" />
     <Campo id="ctr-notas" v-model="form.notas" etiqueta="Notas" tipo="area" ancho2 :deshabilitado="soloLectura" />
+    <EgresosDelOrigen v-if="esEdicion && idActual !== null" tipo="contrato" :id="idActual" />
     <ZonaEliminar v-if="esEdicion" tipo="contrato" :clave="idActual" :nombre="contratoActual?.codigo" @eliminado="alEliminar" />
   </PanelFormulario>
 </template>

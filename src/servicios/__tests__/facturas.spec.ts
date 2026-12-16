@@ -7,7 +7,7 @@ import {
   responderTablaPaginada,
   supabaseFalso,
 } from '@/__tests__/apoyo/supabaseFalso'
-import { asignarLineas, listarFacturas, listarLineas, listarLineasCliente, marcarFacturasPagadas, quitarLineas, quitarPagoFacturas } from '../facturas'
+import { asignarLineas, listarFacturas, listarLineas, listarFacturasCliente, marcarFacturasPagadas, quitarLineas, quitarPagoFacturas } from '../facturas'
 import { listarPeriodos } from '../periodos'
 
 vi.mock('@/servicios/supabase', async () => ({
@@ -91,20 +91,17 @@ describe('pago de facturas (F11)', () => {
 })
 
 describe('vínculo de líneas a proyecto o contrato (017)', () => {
-  it('listarLineasCliente lee las líneas emitidas del cliente en meses abiertos, de la factura más nueva a la más antigua', async () => {
-    responderTabla('v_factura_lineas', [{ id: 1, num: 3889, n: 1 }])
-    expect(await listarLineasCliente(4)).toEqual([{ id: 1, num: 3889, n: 1 }])
-    expect(supabaseFalso.from).toHaveBeenCalledWith('v_factura_lineas')
+  it('listarFacturasCliente lee las facturas del cliente, de la más nueva a la más antigua', async () => {
+    responderTabla('v_facturas_listado', [{ id: 5, num: 3889 }])
+    expect(await listarFacturasCliente(4)).toEqual([{ id: 5, num: 3889 }])
+    expect(supabaseFalso.from).toHaveBeenCalledWith('v_facturas_listado')
     expect(constructorDe().eq).toHaveBeenCalledWith('cliente_id', 4)
-    expect(constructorDe().eq).toHaveBeenCalledWith('estado', 'emitida')
-    expect(constructorDe().eq).toHaveBeenCalledWith('mes_cerrado', false)
     expect(constructorDe().order).toHaveBeenCalledWith('num', { ascending: false })
-    expect(constructorDe().order).toHaveBeenCalledWith('n')
   })
 
-  it('listarLineasCliente pide la segunda página cuando la primera trae 1,000 filas', async () => {
-    responderTablaPaginada('v_factura_lineas', [Array.from({ length: 1000 }, (_, i) => ({ id: i + 1 })), [{ id: 1001 }]])
-    expect(await listarLineasCliente(4)).toHaveLength(1001)
+  it('listarFacturasCliente pide la segunda página cuando la primera trae 1,000 filas', async () => {
+    responderTablaPaginada('v_facturas_listado', [Array.from({ length: 1000 }, (_, i) => ({ id: i + 1 })), [{ id: 1001 }]])
+    expect(await listarFacturasCliente(4)).toHaveLength(1001)
     expect(constructorDe(1).range).toHaveBeenCalledWith(1000, 1999)
   })
 

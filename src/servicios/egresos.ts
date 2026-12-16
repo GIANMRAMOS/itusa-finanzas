@@ -102,6 +102,20 @@ export function listarEgresos(): Promise<FilaEgreso[]> {
   )
 }
 
+/** Egresos vinculados a un proyecto o a un contrato, del más reciente al más antiguo (ficha de origen). */
+export function listarEgresosDeOrigen(tipo: 'proyecto' | 'contrato', id: number): Promise<FilaEgreso[]> {
+  const columna = tipo === 'proyecto' ? 'proyecto_id' : 'contrato_id'
+  return leerTodasLasFilas<FilaEgreso>((desde, hasta) =>
+    supabase
+      .from('v_egresos_listado')
+      .select('*')
+      .eq(columna, id)
+      .order('fecha', { ascending: false })
+      .order('id', { ascending: false })
+      .range(desde, hasta),
+  )
+}
+
 /** Registra un egreso (queda aprobado o pendiente según el umbral). Devuelve su id. */
 export async function registrarEgreso(
   datos: DatosEgresoRpc,

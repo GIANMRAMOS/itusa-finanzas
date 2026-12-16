@@ -13,7 +13,7 @@ import ProyectosView from '@/views/maestros/ProyectosView.vue'
 import ContratoPanel from '@/views/maestros/contratos/ContratoPanel.vue'
 import ProyectoDetallePanel from '@/views/maestros/proyectos/ProyectoDetallePanel.vue'
 import { crearRouterDePrueba } from './enrutadorFalso'
-import { CLIENTES, CONTRATOS, PERIODOS, PROYECTOS, SERVICIOS } from './montarFacturacion'
+import { CLIENTES, CONTRATOS, FACTURAS, PERIODOS, PROYECTOS, SERVICIOS } from './montarFacturacion'
 import { configurarUsuario, responderRpc, responderTabla, sesionGuardada } from './supabaseFalso'
 
 const lineaBase = {
@@ -40,6 +40,7 @@ export function datosDeVinculo(): void {
   responderTabla('v_contratos', CONTRATOS)
   responderTabla('v_proyectos', PROYECTOS)
   responderTabla('v_periodos', PERIODOS)
+  responderTabla('v_facturas_listado', FACTURAS)
   responderTabla('v_factura_lineas', LINEAS_CLIENTE)
   responderTabla('parametros', { umbral: 1000, alerta_dias: 30, migrado_hasta: '2026-08-01', actualizado_en: '2026-12-01T00:00:00Z' })
   responderRpc('fecha_hoy', '2026-12-05')

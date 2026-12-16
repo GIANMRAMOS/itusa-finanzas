@@ -191,7 +191,8 @@ describe('Bitácora: 0, 40 y 41 filas', () => {
     expect(w.findAll('#bit-registro tbody tr')).toHaveLength(40)
     const texto = pie(w).exists() ? pie(w).text() : ''
     expect(texto).not.toContain('de 41')
-    expect(w.text()).not.toContain('41')
+    // Solo el registro: la barra superior muestra el commit desplegado, que puede contener «41».
+    expect(w.get('#bit-registro').text()).not.toContain('41')
   })
 
   it('con 41 filas la página 2 trae la fila restante', async () => {

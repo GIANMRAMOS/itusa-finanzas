@@ -4,7 +4,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { abrirVinculo, datosDeVinculo, desmontarVinculo, textosDeAcciones } from '@/__tests__/apoyo/montarVinculoLineas'
-import { reiniciarSupabaseFalso } from '@/__tests__/apoyo/supabaseFalso'
+import { EGRESOS } from '@/__tests__/apoyo/montarEgresos'
+import { reiniciarSupabaseFalso, responderTabla, supabaseFalso } from '@/__tests__/apoyo/supabaseFalso'
 
 vi.mock('@/servicios/supabase', async () => ({
   supabase: (await import('@/__tests__/apoyo/supabaseFalso')).supabaseFalso,
@@ -58,5 +59,50 @@ describe('contrato', () => {
     await abrirVinculo('/maestros/contratos/1', ['operaciones'])
     expect(textosDeAcciones()).not.toContain('Registrar egreso')
     expect(textosDeAcciones()).not.toContain('Facturación')
+  })
+})
+
+describe('egresos vinculados en la ficha', () => {
+  const seccion = (): string => document.querySelector('[aria-labelledby="egresos-origen-titulo"]')?.textContent ?? ''
+  const filtrosPedidos = (): unknown[][] =>
+    supabaseFalso.from.mock.results
+      .filter((_, i) => supabaseFalso.from.mock.calls[i]?.[0] === 'v_egresos_listado')
+      .flatMap((r) => (r.value as { eq: { mock: { calls: unknown[][] } } }).eq.mock.calls)
+
+  it('el proyecto lista sus egresos, cuenta cuántos son y suma solo los aprobados', async () => {
+    responderTabla('v_egresos_listado', [EGRESOS[0], EGRESOS[1]])
+    await abrirVinculo('/maestros/proyectos/1', ['finanzas'])
+    expect(seccion()).toContain('Egresos del proyecto')
+    expect(seccion()).toContain('2 egresos')
+    expect(seccion()).toContain('E-00001')
+    expect(seccion()).toContain('E-00002')
+    expect(seccion()).toContain('Total aprobado')
+    expect(seccion()).toContain('$186.50')
+    expect(filtrosPedidos()).toContainEqual(['proyecto_id', 1])
+  })
+
+  it('sin egresos muestra el vacío con la pista de «Registrar egreso»', async () => {
+    responderTabla('v_egresos_listado', [])
+    await abrirVinculo('/maestros/proyectos/1', ['finanzas'])
+    expect(seccion()).toContain('Todavía no hay egresos vinculados')
+    expect(seccion()).not.toContain('Total aprobado')
+  })
+
+  it('si la lectura falla avisa con un error y no rompe la ficha', async () => {
+    responderTabla('v_egresos_listado', null, { message: 'caída' })
+    await abrirVinculo('/maestros/proyectos/1', ['finanzas'])
+    expect(document.querySelector('[aria-labelledby="egresos-origen-titulo"] .itu-note--error')).not.toBeNull()
+    expect(document.body.textContent).toContain('Presupuesto contra real')
+  })
+
+  it('el contrato en edición filtra por contrato_id; el contrato nuevo no muestra la sección', async () => {
+    responderTabla('v_egresos_listado', [EGRESOS[0]])
+    await abrirVinculo('/maestros/contratos/1', ['finanzas'])
+    expect(seccion()).toContain('Egresos del contrato')
+    expect(seccion()).toContain('1 egreso')
+    expect(filtrosPedidos()).toContainEqual(['contrato_id', 1])
+    desmontarVinculo()
+    await abrirVinculo('/maestros/contratos/nuevo', ['finanzas'])
+    expect(seccion()).toBe('')
   })
 })

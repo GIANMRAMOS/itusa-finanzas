@@ -7,6 +7,7 @@ import TarjetasKpi from '@/components/datos/TarjetasKpi.vue'
 import type { Columna, TarjetaKpi } from '@/components/datos/tipos'
 import ZonaEliminar from '@/components/form/ZonaEliminar.vue'
 import PanelLateral from '@/components/layout/PanelLateral.vue'
+import EgresosDelOrigen from '@/views/egresos/EgresosDelOrigen.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import { formatoMoneda, formatoPorcentaje } from '@/dominio/dinero'
 import {
@@ -186,6 +187,8 @@ onMounted(() => {
           :filas-abribles="false"
         />
       </section>
+
+      <EgresosDelOrigen tipo="proyecto" :id="proyecto.id" />
 
       <ZonaEliminar tipo="proyecto" :clave="proyecto.id" :nombre="proyecto.codigo" @eliminado="alEliminar" />
     </template>

@@ -96,16 +96,14 @@ export async function quitarPagoFacturas(ids: readonly number[], motivo: string)
 }
 
 /** Líneas emitidas de un cliente en meses abiertos (las únicas que se pueden asignar), de la factura más nueva a la más antigua. */
-export function listarLineasCliente(clienteId: number): Promise<FilaLinea[]> {
-  return leerTodasLasFilas<FilaLinea>((desde, hasta) =>
+/** Facturas emitidas de un cliente (todas las fechas), para elegir la que se reparte a un proyecto o contrato. */
+export function listarFacturasCliente(clienteId: number): Promise<FilaFactura[]> {
+  return leerTodasLasFilas<FilaFactura>((desde, hasta) =>
     supabase
-      .from('v_factura_lineas')
+      .from('v_facturas_listado')
       .select('*')
       .eq('cliente_id', clienteId)
-      .eq('estado', 'emitida')
-      .eq('mes_cerrado', false)
       .order('num', { ascending: false })
-      .order('n')
       .range(desde, hasta),
   )
 }

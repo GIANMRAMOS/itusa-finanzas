@@ -86,6 +86,23 @@ export function filtrarFacturas<T extends FacturaListada>(
     .sort((a, b) => b.num - a.num)
 }
 
+/**
+ * Facturas de un cliente para elegir la que se reparte a un proyecto o contrato: rango de fechas (inclusive, vacío =
+ * sin límite) y estado de pago; de la más reciente a la más antigua.
+ */
+export function filtrarFacturasCliente<T extends { num: number; fecha: string; cobrada_el: string | null }>(
+  filas: readonly T[],
+  desde: string,
+  hasta: string,
+  cobro: FiltroCobro = 'todas',
+): T[] {
+  return filas
+    .filter((f) => !desde || f.fecha >= desde)
+    .filter((f) => !hasta || f.fecha <= hasta)
+    .filter((f) => cobro === 'todas' || (cobro === 'pagadas') === (f.cobrada_el !== null))
+    .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.num - a.num)
+}
+
 /** Totales del listado filtrado: cuántas facturas, cuántas pendientes de pago y cuántas pagadas, y el monto. */
 export function totalesListado(
   filas: readonly FacturaListada[],

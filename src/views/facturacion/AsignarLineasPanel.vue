@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import EtiquetaEstado from '@/components/datos/EtiquetaEstado.vue'
 import TablaDatos from '@/components/datos/TablaDatos.vue'
@@ -9,18 +9,27 @@ import PanelLateral from '@/components/layout/PanelLateral.vue'
 import { usePermisos } from '@/composables/usePermisos'
 import { formatoMoneda } from '@/dominio/dinero'
 import { traducirError } from '@/dominio/errores'
-import { esSeleccionable, textoAsignacion, type DestinoLineas } from '@/dominio/factura'
+import {
+  esSeleccionable,
+  estadoCobro,
+  FILTRO_COBRO,
+  filtrarFacturasCliente,
+  textoAsignacion,
+  textoDestino,
+  type DestinoLineas,
+  type FiltroCobro,
+} from '@/dominio/factura'
 import { validarMotivo } from '@/dominio/validacion'
-import type { FilaLinea } from '@/servicios/facturas'
+import type { FilaFactura, FilaLinea } from '@/servicios/facturas'
 import { useAvisosStore } from '@/stores/avisos'
 import { useContratosStore } from '@/stores/maestros/contratos'
 import { useProyectosStore } from '@/stores/maestros/proyectos'
 import { useVinculoLineasStore } from '@/stores/vinculoLineas'
 
 /*
- * Facturación de un proyecto o contrato: muestra las líneas de factura de su cliente en meses abiertos. Las libres se
- * asignan a este destino, las propias se quitan (con motivo) y las que son de otro destino quedan bloqueadas: para
- * moverlas hay que quitarlas primero desde su destino actual.
+ * Facturación de un proyecto o contrato: arriba, las facturas de su cliente (filtro por fechas y pago); al elegir una,
+ * abajo aparecen sus líneas. Las libres se asignan a este destino, las propias se quitan (con motivo) y las que son de
+ * otro destino o de un mes cerrado quedan bloqueadas: para moverlas hay que quitarlas primero desde su destino actual.
  */
 const props = defineProps<{ tipo: 'proyecto' | 'contrato'; id: string }>()
 
@@ -54,10 +63,41 @@ const validacionMotivo = computed(() => validarMotivo(motivo.value))
 const asignables = computed(() => store.division.asignables)
 const quitables = computed(() => store.division.quitables)
 
+// Filtros de la lista de facturas (fechas inclusive; vacío = sin límite).
+const desde = ref('')
+const hasta = ref('')
+const filtroCobro = ref<FiltroCobro>('todas')
+const facturasVisibles = computed(() => filtrarFacturasCliente(store.facturas, desde.value, hasta.value, filtroCobro.value))
+const hayFiltros = computed(() => desde.value !== '' || hasta.value !== '' || filtroCobro.value !== 'todas')
+
+function limpiarFiltros(): void {
+  desde.value = ''
+  hasta.value = ''
+  filtroCobro.value = 'todas'
+}
+
+const columnasFacturas: Columna<FilaFactura>[] = [
+  { clave: 'num', etiqueta: 'Factura', valor: (f) => f.num, orden: (f) => f.num },
+  { clave: 'fecha', etiqueta: 'Fecha', valor: (f) => f.fecha },
+  { clave: 'descripciones', etiqueta: 'Detalle', valor: (f) => f.descripciones ?? '' },
+  { clave: 'n_lineas', etiqueta: 'Líneas', numerica: true, valor: (f) => f.n_lineas },
+  { clave: 'total', etiqueta: 'Total', numerica: true, valor: (f) => formatoMoneda(f.total), orden: (f) => f.total },
+  { clave: 'pago', etiqueta: 'Pago', valor: (f) => (estadoCobro(f) === 'pagada' ? 'Pagada' : 'Pendiente') },
+  { clave: 'destino', etiqueta: 'Destino', valor: (f) => (f.destino === 'repartida' ? 'Repartida' : textoDestino({ destino_codigo: f.destino })) },
+]
+
+const seccionLineas = ref<HTMLElement | null>(null)
+
+/** Elige la factura y lleva la vista a sus líneas. */
+async function elegir(f: FilaFactura): Promise<void> {
+  cancelarQuitar()
+  await store.elegirFactura(f.id)
+  await nextTick()
+  seccionLineas.value?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+}
+
 const columnas = computed<Columna<FilaLinea>[]>(() => [
   ...(puedeAsignar.value ? [{ clave: 'sel', etiqueta: '', sinOrden: true, valor: () => '' }] : []),
-  { clave: 'factura', etiqueta: 'Factura', valor: (l) => l.num, orden: (l) => l.num },
-  { clave: 'fecha', etiqueta: 'Fecha', valor: (l) => l.fecha },
   { clave: 'n', etiqueta: 'Línea', numerica: true, valor: (l) => l.n },
   { clave: 'servicio', etiqueta: 'Servicio', valor: (l) => l.servicio_codigo ?? '—' },
   { clave: 'descripcion', etiqueta: 'Descripción', valor: (l) => l.descripcion },
@@ -126,12 +166,88 @@ onMounted(async () => {
       <span>Recarga la lista.</span>
     </div>
     <template v-else-if="maestro && destino">
-      <section class="itu-card itu-card--bordered app-sec w12">
-        <p class="app-txt">
-          Líneas de facturas de {{ maestro.cliente_nombre }} en meses abiertos. Una línea va completa a un solo destino:
-          para moverla, quítala primero.
-        </p>
-        <div v-if="store.error || errorServidor" class="itu-note itu-note--error" role="alert">
+      <section class="itu-card itu-card--bordered app-sec w12" aria-labelledby="vinc-facturas-titulo">
+        <div class="app-sec-head">
+          <div>
+            <h2 id="vinc-facturas-titulo" class="itu-section-title">① Elige la factura</h2>
+            <p class="app-txt">Facturas de {{ maestro.cliente_nombre }}. Al elegir una, abajo aparecen sus líneas.</p>
+          </div>
+          <span v-if="store.estado === 'lista'" class="app-paso__meta">
+            {{ plural(facturasVisibles.length, 'factura', 'facturas') }}
+          </span>
+        </div>
+        <div v-if="store.estado === 'error'" class="itu-note itu-note--error" role="alert">
+          <div>{{ store.error }}</div>
+        </div>
+        <div class="itu-filters">
+          <label class="itu-filter app-fsel">
+            <span class="itu-filter__label">Desde:</span>
+            <input id="vinc-desde" v-model="desde" type="date" :max="hasta || undefined" />
+          </label>
+          <label class="itu-filter app-fsel">
+            <span class="itu-filter__label">Hasta:</span>
+            <input id="vinc-hasta" v-model="hasta" type="date" :min="desde || undefined" />
+          </label>
+          <label class="itu-filter app-fsel">
+            <span class="itu-filter__label">Pago:</span>
+            <select id="vinc-pago" v-model="filtroCobro">
+              <option v-for="o in FILTRO_COBRO" :key="o.valor" :value="o.valor">{{ o.texto }}</option>
+            </select>
+          </label>
+          <button v-if="hayFiltros" type="button" class="itu-btn itu-btn--secondary itu-btn--s" @click="limpiarFiltros">
+            Limpiar filtros
+          </button>
+        </div>
+        <div id="vinc-facturas">
+          <TablaDatos
+            :columnas="columnasFacturas"
+            :filas="facturasVisibles"
+            :clave-fila="(f) => f.id"
+            :cargando="store.estado === 'cargando'"
+            :tamano-pagina="10"
+            :clase-fila="(f) => (f.id === store.facturaId ? 'hl' : '')"
+            :vacio="
+              store.facturas.length === 0
+                ? { titulo: 'Sin facturas', sub: 'Este cliente todavía no tiene facturas.' }
+                : { titulo: 'No hay facturas con estos filtros', sub: 'Cambia las fechas o el pago, o limpia los filtros.' }
+            "
+            @abrir="elegir"
+          >
+            <template #celda-descripciones="{ fila }">
+              <span class="vinc-detalle" :title="fila.descripciones ?? ''">{{ fila.descripciones ?? '' }}</span>
+            </template>
+            <template #celda-pago="{ fila }">
+              <EtiquetaEstado :texto="estadoCobro(fila) === 'pagada' ? 'Pagada' : 'Pendiente'" />
+            </template>
+            <template #celda-destino="{ fila }">
+              <EtiquetaEstado
+                :texto="fila.destino === 'repartida' ? 'Repartida' : textoDestino({ destino_codigo: fila.destino })"
+                :tono="fila.destino ? 'ink' : 'mut'"
+              />
+            </template>
+          </TablaDatos>
+        </div>
+      </section>
+
+      <section
+        v-if="store.factura"
+        ref="seccionLineas"
+        class="itu-card itu-card--bordered app-sec w12"
+        aria-labelledby="vinc-lineas-titulo"
+      >
+        <div class="app-sec-head">
+          <div>
+            <h2 id="vinc-lineas-titulo" class="itu-section-title">② Líneas de la factura {{ store.factura.num }}</h2>
+            <p class="app-txt">
+              {{ store.factura.fecha }} · {{ formatoMoneda(store.factura.total) }}. Marca las líneas que son de
+              {{ destino.codigo }}: cada línea va completa a un solo destino; para moverla, quítala primero.
+            </p>
+          </div>
+        </div>
+        <div v-if="store.factura.mes_cerrado" class="itu-note" role="note">
+          <div>Esta factura es de un mes cerrado: sus líneas no se pueden asignar ni quitar.</div>
+        </div>
+        <div v-if="store.estadoLineas === 'error' || errorServidor" class="itu-note itu-note--error" role="alert">
           <div>{{ errorServidor ?? store.error }}</div>
         </div>
 
@@ -142,7 +258,7 @@ onMounted(async () => {
           aria-label="Acciones sobre las líneas seleccionadas"
         >
           <button type="button" class="itu-btn itu-btn--s" :disabled="asignables.length === 0 || trabajando" @click="asignar">
-            Asignar a {{ destino.codigo }} ({{ asignables.length }} · {{ formatoMoneda(store.totalAsignar) }})
+            Cargar a {{ destino.codigo }} ({{ asignables.length }} · {{ formatoMoneda(store.totalAsignar) }})
           </button>
           <button
             type="button"
@@ -173,33 +289,48 @@ onMounted(async () => {
           </div>
         </div>
 
-        <TablaDatos
-          :columnas="columnas"
-          :filas="store.lineas"
-          :clave-fila="(l) => l.id"
-          :cargando="store.estado === 'cargando'"
-          :filas-abribles="false"
-          :vacio="{ titulo: 'Sin líneas', sub: 'Este cliente no tiene líneas de factura en meses abiertos.' }"
-        >
-          <template #celda-sel="{ fila }">
-            <label v-if="seleccionable(fila)" class="itu-check" :class="{ 'itu-check--on': store.seleccion.has(fila.id) }">
-              <input
-                type="checkbox"
-                :checked="store.seleccion.has(fila.id)"
-                :aria-label="`Seleccionar la línea ${fila.n} de la factura ${fila.num}`"
-                @change="store.alternar(fila)"
+        <div id="vinc-lineas">
+          <TablaDatos
+            :columnas="columnas"
+            :filas="store.lineas"
+            :clave-fila="(l) => l.id"
+            :cargando="store.estadoLineas === 'cargando'"
+            :filas-abribles="false"
+            :tamano-pagina="0"
+            :vacio="{ titulo: 'Sin líneas', sub: 'Esta factura no tiene líneas.' }"
+          >
+            <template #celda-sel="{ fila }">
+              <label v-if="seleccionable(fila)" class="itu-check" :class="{ 'itu-check--on': store.seleccion.has(fila.id) }">
+                <input
+                  type="checkbox"
+                  :checked="store.seleccion.has(fila.id)"
+                  :aria-label="`Seleccionar la línea ${fila.n} de la factura ${fila.num}`"
+                  @change="store.alternar(fila)"
+                />
+                <span class="itu-check__box"></span>
+              </label>
+            </template>
+            <template #celda-destino="{ fila }">
+              <EtiquetaEstado
+                :texto="destino ? textoAsignacion(store.estadoDe(fila), fila, destino) : ''"
+                :tono="tonoDe(fila)"
               />
-              <span class="itu-check__box"></span>
-            </label>
-          </template>
-          <template #celda-destino="{ fila }">
-            <EtiquetaEstado
-              :texto="destino ? textoAsignacion(store.estadoDe(fila), fila, destino) : ''"
-              :tono="tonoDe(fila)"
-            />
-          </template>
-        </TablaDatos>
+            </template>
+          </TablaDatos>
+        </div>
       </section>
     </template>
   </PanelLateral>
 </template>
+
+<style scoped>
+/* El detalle de la factura puede ser largo: dos líneas como máximo (el texto completo queda en el título). */
+.vinc-detalle {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-width: 8rem;
+}
+</style>
